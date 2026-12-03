@@ -29,6 +29,7 @@
   .pill{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.14);backdrop-filter:blur(6px);font-size:13px;font-weight:600;border:1px solid rgba(255,255,255,.18)}
   .dot{width:8px;height:8px;border-radius:50%;background:#fbbf24}
   .dot.live{background:#22c55e;box-shadow:0 0 0 0 rgba(34,197,94,.6);animation:pulse 2s infinite}
+  .dot.err{background:#ef4444}
   @keyframes pulse{70%{box-shadow:0 0 0 8px rgba(34,197,94,0)}100%{box-shadow:0 0 0 0 rgba(34,197,94,0)}}
   .icon-btn{border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.12);color:#fff;border-radius:12px;padding:8px 12px;cursor:pointer;font-weight:600;font-size:13px}
   .countdown{margin-top:16px;display:flex;align-items:baseline;gap:8px}
@@ -61,16 +62,19 @@
   .date{text-align:center;border-radius:14px;padding:8px 0;color:#fff;align-self:start}
   .date b{display:block;font-size:24px;line-height:1;letter-spacing:-.02em}
   .date span{font-size:11px;text-transform:uppercase;font-weight:700;letter-spacing:.06em;opacity:.9}
+  .body{min-width:0}
   .body .row{display:flex;justify-content:space-between;align-items:center;gap:8px}
   .wd{font-size:13px;color:var(--muted);font-weight:600;text-transform:capitalize}
-  .edit-hint{font-size:12px;color:var(--blue);font-weight:700;opacity:.0;transition:.2s}
-  .day:hover .edit-hint{opacity:1}
   .city{font-weight:800;font-size:17px;margin:2px 0 8px;letter-spacing:-.01em}
   .tags{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
   .tag{font-size:12.5px;font-weight:700;padding:4px 10px;border-radius:999px}
   .detail{font-size:14.5px;color:#334155;white-space:pre-wrap;word-break:break-word}
   .detail.empty{color:#94a3b8;font-style:italic}
   .meta{font-size:11.5px;color:#94a3b8;margin-top:8px}
+  .badge-today{position:absolute;top:-9px;right:14px;background:var(--blue);color:#fff;font-size:11px;font-weight:800;padding:3px 9px;border-radius:999px}
+  .add-day{width:100%;margin:6px 0 4px;border:2px dashed #cbd5e1;background:transparent;border-radius:var(--radius);padding:14px;font-weight:800;color:var(--muted);cursor:pointer;font-size:15px}
+  .add-day:hover{border-color:var(--blue);color:var(--blue)}
+
   /* ---------- PESSOAS / CLIMA ---------- */
   .who-opts .opt{padding:9px 14px}
   .who-opts .opt i{width:10px;height:10px;border-radius:50%;display:inline-block;background:var(--c)}
@@ -78,19 +82,56 @@
   .wx.prev{background:#e0f2fe;color:#075985}
   .wx em{font-style:normal;font-weight:600;opacity:.7}
   .wx-legend{display:inline-flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:6px}
+
   /* ---------- SUGESTÕES ---------- */
   .notes{margin-top:10px;display:flex;flex-direction:column;gap:6px}
   .note{display:flex;gap:8px;align-items:flex-start;font-size:13.5px;background:color-mix(in srgb,var(--pc) 8%,#fff);border-left:3px solid var(--pc);border-radius:8px;padding:7px 10px}
   .note .who{font-weight:800;color:var(--pc);white-space:nowrap}
   .note .txt{flex:1;color:#334155;word-break:break-word}
   .note a{color:var(--pc);font-weight:700;text-decoration:none;white-space:nowrap}
-  .note .x{border:0;background:none;color:#94a3b8;cursor:pointer;font-size:16px;line-height:1;padding:0 2px}
+  .note .x,.doc-row .x{border:0;background:none;color:#94a3b8;cursor:pointer;font-size:18px;line-height:1;padding:0 4px}
   .note-add{display:flex;gap:8px;margin-top:8px}
   .note-add input{flex:1}
   .note-add button{border:0;border-radius:14px;padding:0 16px;font-weight:800;color:#fff;cursor:pointer}
   .me{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;margin-top:6px;color:var(--muted)}
   .me i{width:10px;height:10px;border-radius:50%;display:inline-block}
-  .badge-today{position:absolute;top:-9px;right:14px;background:var(--blue);color:#fff;font-size:11px;font-weight:800;padding:3px 9px;border-radius:999px}
+
+  /* ---------- DOCUMENTOS ---------- */
+  .docs{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+  .doc-chip{display:inline-flex;align-items:center;gap:6px;max-width:100%;border:1.5px solid color-mix(in srgb,var(--dc) 35%,#fff);background:color-mix(in srgb,var(--dc) 8%,#fff);color:var(--dc);border-radius:12px;padding:6px 10px;font-weight:700;font-size:13px;cursor:pointer;text-align:left}
+  .doc-chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .doc-chip b{font-family:ui-monospace,Menlo,Consolas,monospace;background:#fff;border-radius:6px;padding:1px 6px;color:var(--ink);font-size:12.5px;white-space:nowrap}
+  .doc-link{font-size:12.5px;font-weight:700;color:var(--blue);text-decoration:none;align-self:center}
+  .doc-miss{display:inline-flex;align-items:center;gap:6px;margin-top:10px;font-size:12.5px;font-weight:700;color:#94a3b8;border:1.5px dashed #cbd5e1;border-radius:12px;padding:5px 10px}
+  .doc-row{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #f1f5f9}
+  .doc-row .by{font-size:12px;font-weight:700;white-space:nowrap}
+  .doc-row .grow{flex:1;min-width:0}
+  .hint{font-size:13px;color:#475569;background:#f8fafc;border-radius:12px;padding:8px 12px;margin-bottom:8px}
+  .hint:empty{display:none}
+  .docform{border:1.5px solid var(--line);border-radius:16px;padding:12px;margin-top:10px;display:flex;flex-direction:column;gap:10px}
+  .filepick{display:block;border:1.5px dashed #cbd5e1;border-radius:14px;padding:14px;text-align:center;font-weight:700;color:var(--muted);cursor:pointer;font-size:14px}
+  .filepick input{display:none}
+  .filepick.has{border-color:var(--blue);color:var(--blue);background:#eff6ff}
+  .dgroup{margin-top:6px}
+  .dgroup .dh{display:flex;align-items:center;gap:8px;font-weight:800;font-size:14px;margin:16px 4px 8px;color:#334155}
+  .dgroup .dh small{color:var(--muted);font-weight:600;text-transform:capitalize}
+  .dcard{background:var(--card);border-radius:16px;padding:12px 14px;box-shadow:var(--shadow);margin-bottom:8px;display:flex;flex-direction:column;gap:6px}
+  .dcard .s{font-size:12px;color:var(--muted)}
+
+  /* ---------- TRAJETO / VOOS POR PESSOA ---------- */
+  .route{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+  .route .pl{color:var(--pc)}
+  .route .arr{font-size:14px;opacity:.75}
+  .fpanel{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:10px;padding:8px 10px;background:#f8fafc;border-radius:12px}
+  .fpanel .fp-l{font-size:12.5px;font-weight:800;color:#334155;margin-right:2px}
+  .fp{border:1.5px dashed color-mix(in srgb,var(--pc) 55%,#fff);background:#fff;color:var(--pc);border-radius:999px;padding:4px 10px;font-weight:800;font-size:12.5px;cursor:pointer}
+  .fp.ok{border-style:solid;background:var(--pc);color:#fff}
+  .pd{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;color:#fff;font-size:10.5px;font-weight:800;font-style:normal;margin-left:-3px;border:1.5px solid #fff}
+  .pd:first-of-type{margin-left:2px}
+  .route-pick small{display:block;font-size:12px;color:var(--muted);font-weight:800;margin:10px 0 6px}
+  .warn{color:#b45309}
+  .fbtn{margin-top:12px;width:100%;border:0;border-radius:14px;padding:12px;font-weight:800;background:#e0f2fe;color:#075985;cursor:pointer;font-size:14.5px}
+  #docFilter{margin:14px 0 2px}
 
   /* ---------- SHEET (editor) ---------- */
   .backdrop{position:fixed;inset:0;background:rgba(15,23,42,.45);opacity:0;pointer-events:none;transition:.25s;z-index:40}
@@ -118,14 +159,16 @@
   .btn{flex:1;border:0;border-radius:14px;padding:14px;font-weight:800;font-size:15px;cursor:pointer}
   .btn.primary{background:var(--ink);color:#fff}
   .btn.ghost{background:#f1f5f9}
+  .btn:disabled{opacity:.5;cursor:wait}
   .hidden{display:none!important}
 
-  /* ---------- FOOTER / TOAST ---------- */
+  /* ---------- FOOTER ---------- */
   .foot{text-align:center;color:var(--muted);font-size:12.5px;margin-top:24px}
   .foot button{border:0;background:none;color:var(--blue);font-weight:700;cursor:pointer;font-size:12.5px}
+
   /* ---------- TABS ---------- */
   .tabbar{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:4px;padding:5px;background:rgba(15,23,42,.88);backdrop-filter:blur(12px);border-radius:999px;z-index:30;box-shadow:0 10px 30px -8px rgba(15,23,42,.5)}
-  .tab{border:0;background:none;color:#cbd5e1;padding:10px 20px;border-radius:999px;font-weight:700;font-size:14.5px;cursor:pointer;display:flex;gap:7px;align-items:center;transition:.2s}
+  .tab{border:0;background:none;color:#cbd5e1;padding:10px 16px;border-radius:999px;font-weight:700;font-size:14.5px;cursor:pointer;display:flex;gap:6px;align-items:center;transition:.2s;white-space:nowrap}
   .tab.on{background:#fff;color:var(--ink)}
 
   /* ---------- CONTAS ---------- */
@@ -183,7 +226,8 @@
   .q-search{margin-top:6px}
   .q-credit{text-align:center;font-size:12px;color:var(--muted);margin-top:14px}
   .q-credit a{color:var(--blue);font-weight:700}
-  .toast{position:fixed;left:50%;bottom:90px;transform:translate(-50%,120px);background:var(--ink);color:#fff;padding:12px 18px;border-radius:14px;font-weight:600;font-size:14px;z-index:60;transition:.3s;box-shadow:var(--shadow)}
+
+  .toast{position:fixed;left:50%;bottom:90px;transform:translate(-50%,120px);background:var(--ink);color:#fff;padding:12px 18px;border-radius:14px;font-weight:600;font-size:14px;z-index:60;transition:.3s;box-shadow:var(--shadow);max-width:90vw;text-align:center}
   .toast.show{transform:translate(-50%,0)}
 </style>
 </head>
@@ -192,12 +236,12 @@
 <header class="hero">
   <div class="hero-inner">
     <div class="hero-top">
-      <span class="pill" id="syncPill"><span class="dot" id="syncDot"></span><span id="syncText">Modo demonstração</span></span>
+      <span class="pill" id="syncPill"><span class="dot" id="syncDot"></span><span id="syncText">Carregando…</span></span>
       <button class="icon-btn" id="shareBtn">↗ Compartilhar</button>
     </div>
     <div class="eyebrow">Planejamento de viagem • Estados Unidos</div>
     <h1>Roteiro EUA 2027</h1>
-    <p>Miami, Orlando e Nova York • 17 jan – 04 fev</p>
+    <p id="heroSub">Miami, Orlando e Nova York</p>
     <div class="countdown" id="countdown"></div>
   </div>
   <div class="deco">✈️</div>
@@ -208,12 +252,25 @@
   <section class="stats" id="stats"></section>
   <nav class="filters" id="filters"></nav>
   <section id="list"></section>
+  <button class="add-day" id="addDayBtn">+ Adicionar dia</button>
   <div class="foot">
-    Toque em um dia para editar a cidade, o que fazer e os detalhes.<br>
+    Toque em um dia para editar a cidade, o que fazer, sugestões e documentos.<br>
     <span class="wx-legend"><span class="wx prev">Azul = previsão real</span><span class="wx">Cinza = média dos últimos 3 anos</span></span><br>
     Clima: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a><br>
     <button id="resetBtn">Restaurar roteiro original</button>
   </div>
+</div>
+
+<div id="viewDocs" class="hidden">
+  <section class="bal">
+    <div class="lbl">Documentos da viagem</div>
+    <div class="big" id="docCount">0</div>
+    <div class="who">Ingressos, voos, hotéis e reservas</div>
+    <div class="row-btns"><button class="btn ghost" id="docOffline">⬇️ Salvar todos neste aparelho (usar sem internet)</button></div>
+    <div class="hint" id="docOffStatus"></div>
+  </section>
+  <nav class="opts" id="docFilter"></nav>
+  <section id="docList"></section>
 </div>
 
 <div id="viewContas" class="hidden">
@@ -241,6 +298,7 @@
 
 <nav class="tabbar">
   <button class="tab on" data-view="Roteiro">🗓️ Roteiro</button>
+  <button class="tab" data-view="Docs">📎 Docs</button>
   <button class="tab" data-view="Contas">💵 Contas</button>
 </nav>
 
@@ -249,27 +307,20 @@
 <aside class="sheet" id="expSheet" role="dialog" aria-modal="true">
   <div class="grab"></div>
   <h2 id="eTitle">Nova despesa</h2>
-
   <div class="label">Descrição</div>
   <input type="text" id="eDesc" placeholder="Ex.: Jantar Cheesecake Factory">
-
   <div class="label">Valor total</div>
   <div class="money"><span>US$</span><input type="text" id="eTotal" inputmode="decimal" placeholder="0,00"></div>
-
   <div class="label" id="ePayerLbl">Quem pagou</div>
   <div class="opts" id="ePayer"></div>
-
   <div id="eSplitWrap">
     <div class="label">Como dividir</div>
     <div class="opts" id="eModes"></div>
     <div id="eSplit" style="margin-top:12px"></div>
   </div>
-
   <div class="preview" id="ePreview"></div>
-
   <div class="label">Data</div>
   <input type="date" id="eDate">
-
   <div class="actions">
     <button class="btn danger hidden" id="eDel">🗑</button>
     <button class="btn ghost" id="eCancel">Cancelar</button>
@@ -277,25 +328,29 @@
   </div>
 </aside>
 
-<!-- Editor -->
+<!-- Editor do dia -->
 <div class="backdrop" id="backdrop"></div>
 <aside class="sheet" id="sheet" role="dialog" aria-modal="true">
   <div class="grab"></div>
   <h2 id="sTitle"></h2>
   <div class="sub" id="sSub"></div>
-
   <div class="label">Cidade</div>
   <div class="opts" id="sCities"></div>
   <input type="text" id="sCityOther" class="hidden" placeholder="Qual cidade?" style="margin-top:8px">
-
   <div class="label">O que fazer</div>
   <div class="opts" id="sTypes"></div>
-
+  <div id="routeBox" class="hidden">
+    <div class="label">✈️ Trajeto</div>
+    <div class="route-pick"><small>DE</small><div class="opts" id="rFrom"></div>
+      <input type="text" id="rFromOther" class="hidden" placeholder="Qual cidade?" style="margin-top:8px"></div>
+    <div class="route-pick"><small>PARA</small><div class="opts" id="rTo"></div>
+      <input type="text" id="rToOther" class="hidden" placeholder="Qual cidade?" style="margin-top:8px"></div>
+    <button class="fbtn" id="rAddFlight">✈️ Adicionar voo deste trajeto</button>
+  </div>
   <div id="parkBox" class="hidden">
     <div class="label">Qual parque? <span style="text-transform:none;letter-spacing:0;font-weight:600">(toque para adicionar)</span></div>
     <div class="opts" id="sParks"></div>
   </div>
-
   <div class="label">Detalhes</div>
   <textarea id="sDetail" placeholder="Ex.: Epic Universe — chegar na abertura, almoço no parque…"></textarea>
 
@@ -311,9 +366,46 @@
   </div>
   <div class="me" id="sMe"></div>
 
+  <div class="label">📎 Documentos do dia</div>
+  <div class="hint" id="sDocHint"></div>
+  <div id="sFlightPanel"></div>
+  <div id="sDocs"></div>
+  <button class="mini" id="sDocNew" style="margin-top:8px">+ Anexar PDF, foto ou código</button>
+  <div id="sDocForm" class="docform hidden">
+    <div class="opts" id="dKinds"></div>
+    <div><div class="label" style="margin:4px 0 6px">De quem é este documento?</div>
+      <div class="opts who-opts" id="dWho"></div>
+      <div class="hint" id="dCover" style="margin:8px 0 0"></div></div>
+    <input type="text" id="dTitle" placeholder="Título (ex.: Ingressos Epic Universe)">
+    <input type="text" id="dCode" placeholder="Código do voo ou da reserva (opcional)" autocapitalize="characters">
+    <label class="filepick" id="dPick"><input type="file" id="dFile" accept="application/pdf,image/*"><span id="dFileLbl">📄 Escolher PDF ou foto (opcional)</span></label>
+    <div class="hint" id="dProg"></div>
+    <div class="row-btns" style="margin:0">
+      <button class="btn ghost" id="dCancel">Cancelar</button>
+      <button class="btn primary" id="dSave">Anexar</button>
+    </div>
+  </div>
+
   <div class="actions">
+    <button class="btn danger" id="delDayBtn" title="Excluir este dia">🗑</button>
     <button class="btn ghost" id="cancelBtn">Cancelar</button>
     <button class="btn primary" id="saveBtn">Salvar</button>
+  </div>
+</aside>
+
+<!-- Novo dia -->
+<div class="backdrop" id="ndBackdrop"></div>
+<aside class="sheet" id="ndSheet" role="dialog" aria-modal="true">
+  <div class="grab"></div>
+  <h2>Adicionar dia</h2>
+  <div class="label">Data</div>
+  <input type="date" id="ndDate">
+  <div class="label">Cidade</div>
+  <div class="opts" id="ndCities"></div>
+  <input type="text" id="ndCityOther" class="hidden" placeholder="Qual cidade?" style="margin-top:8px">
+  <div class="actions">
+    <button class="btn ghost" id="ndCancel">Cancelar</button>
+    <button class="btn primary" id="ndSave">Adicionar</button>
   </div>
 </aside>
 
@@ -333,7 +425,6 @@
 </aside>
 
 <div class="toast" id="toast"></div>
-
 <script type="module">
 /* =========================================================
    CONFIGURAÇÃO
@@ -344,16 +435,16 @@
    ========================================================= */
 const FIREBASE_CONFIG = null;
 /* Exemplo:
-const FIREBASE_CONFIG = {apiKey: "AIzaSyAWgv7yMRXnpURGJ-m6kpI-iajEYYdvD90",
+const FIREBASE_CONFIG = {
+ apiKey: "AIzaSyAWgv7yMRXnpURGJ-m6kpI-iajEYYdvD90",
   authDomain: "roteiro-eua.firebaseapp.com",
   projectId: "roteiro-eua",
   storageBucket: "roteiro-eua.firebasestorage.app",
   messagingSenderId: "1031239062170",
-  appId: "1:1031239062170:web:5e30324450bc60b1978523"};
+  appId: "1:1031239062170:web:5e30324450bc60b1978523"
+};
 */
 const TRIP_ID = "eua-2027";
-const TRIP_START = "2027-01-17";
-const TRIP_END = "2027-02-04";
 
 /* ---------- Catálogos ---------- */
 const CITIES = {
@@ -374,7 +465,7 @@ const PARKS = ["Epic Universe","Islands of Adventure","Universal Studios","Magic
 
 /* ---------- Roteiro original (do PDF) ---------- */
 const SEED = [
-  ["2027-01-17","Miami",    ["voo"],              "Chegada em Miami (18h30) / Ida para Orlando"],
+  ["2027-01-17","Miami",    ["voo"],              "Chegada em Miami (18h30) / Ida para Orlando", ["Brasil","Miami"]],
   ["2027-01-18","Orlando",  ["outros"],           "Chegada de Joana e Igor em Miami às 19h30"],
   ["2027-01-19","Orlando",  ["voo","compras"],    "Ida para a casa em Orlando / Mercado"],
   ["2027-01-20","Orlando",  ["parque"],           "Epic Universe"],
@@ -392,8 +483,8 @@ const SEED = [
   ["2027-02-01","Nova York",["compras","voo"],    "Outlet Jersey Gardens / Voo à noite para Orlando"],
   ["2027-02-02","Orlando",  ["livre"],            ""],
   ["2027-02-03","Orlando",  ["livre"],            ""],
-  ["2027-02-04","Miami",    ["voo"],              "Ida para Miami / Voo de volta para o Brasil (19h30)"],
-].map(([id,city,types,detail]) => ({ id, city, types, detail, by:"", at:0 }));
+  ["2027-02-04","Miami",    ["voo"],              "Ida para Miami / Voo de volta para o Brasil (19h30)", ["Miami","Brasil"]],
+].map(([id,city,types,detail,r]) => ({ id, city, types, detail, by:"", at:0, ...(r?{from:r[0],to:r[1]}:{}) }));
 
 /* ---------- Estado ---------- */
 let days = [];
@@ -408,9 +499,14 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt
 const dt = id => new Date(id + "T12:00:00");
 const weekday = id => dt(id).toLocaleDateString("pt-BR",{weekday:"long"});
 const mon = id => dt(id).toLocaleDateString("pt-BR",{month:"short"}).replace(".","");
+const shortDate = id => dt(id).toLocaleDateString("pt-BR",{day:"2-digit",month:"short"}).replace(".","").replace(" de "," ");
 const todayId = () => { const d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); };
+const addDays = (id, n) => { const x = dt(id); x.setDate(x.getDate()+n); return x.toISOString().slice(0,10); };
+const tripStart = () => days[0]?.id || SEED[0].id;
+const tripEnd = () => days[days.length-1]?.id || SEED[SEED.length-1].id;
 const cityColor = c => CITIES[c]?.color || OTHER_CITY_COLOR;
 const cityEmoji = c => CITIES[c]?.emoji || "📍";
+const uid = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2,6);
 function ago(ts){
   if(!ts) return "";
   const s = Math.round((Date.now()-ts)/1000);
@@ -419,25 +515,49 @@ function ago(ts){
   if(s<86400) return `há ${Math.floor(s/3600)} h`;
   return new Date(ts).toLocaleDateString("pt-BR");
 }
-function toast(msg){ const t=$("#toast"); t.textContent=msg; t.classList.add("show"); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove("show"),2200); }
+function toast(msg){ const t=$("#toast"); t.textContent=msg; t.classList.add("show"); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove("show"),2600); }
+
+/* ---------- Trajeto (dias de voo/deslocamento) ---------- */
+const PLACES = ["Brasil", ...Object.keys(CITIES)];
+const placeColor = c => c==="Brasil" ? "#16a34a" : cityColor(c);
+function routeDefaults(d){
+  const i = days.findIndex(x=>x.id===d.id);
+  const prev = i>0 ? days[i-1].city : "Brasil";
+  const next = i>=0 && i<days.length-1 ? days[i+1].city : "Brasil";
+  const from = d.from || prev;
+  const to = d.to || (d.city!==from ? d.city : next);
+  return { from, to };
+}
+function routeOf(d){
+  if(!d.types.includes("voo")) return null;
+  const r = routeDefaults(d);
+  return r.from && r.to && r.from!==r.to ? r : null;
+}
+const routeTxt = r => r ? `${r.from} → ${r.to}` : "";
+function routeHtml(r){
+  return `<span class="route"><span class="pl" style="--pc:${placeColor(r.from)}">${esc(r.from)}</span><span class="arr">✈️</span><span class="pl" style="--pc:${placeColor(r.to)}">${esc(r.to)}</span></span>`;
+}
 
 /* ---------- Render ---------- */
+function renderHero(){
+  const cs = [...new Set(days.map(d=>d.city))];
+  const list = cs.length>1 ? cs.slice(0,-1).join(", ")+" e "+cs[cs.length-1] : (cs[0]||"");
+  $("#heroSub").textContent = `${list} • ${shortDate(tripStart())} – ${shortDate(tripEnd())}`;
+}
 function renderCountdown(){
-  const t = dt(todayId()), s = dt(TRIP_START), e = dt(TRIP_END);
+  const t = dt(todayId()), s = dt(tripStart()), e = dt(tripEnd());
   const diff = Math.round((s - t)/86400000);
   const el = $("#countdown");
   if(diff > 0) el.innerHTML = `<b>${diff}</b><span>dias para embarcar</span>`;
   else if(t <= e) el.innerHTML = `<b>Dia ${Math.round((t-s)/86400000)+1}</b><span>de ${days.length} • boa viagem!</span>`;
   else el.innerHTML = `<b>✔</b><span>Viagem concluída</span>`;
 }
-
 function renderStats(){
   const n = k => days.filter(d => d.types.includes(k)).length;
   $("#stats").innerHTML = [
     [days.length,"dias"],[n("parque"),"🎢 parques"],[n("compras"),"🛍️ compras"],[n("livre"),"🌴 livres"]
   ].map(([v,l]) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`).join("");
 }
-
 function renderFilters(){
   const cities = ["Todas", ...new Set(days.map(d=>d.city))];
   if(!cities.includes(filter)) filter = "Todas";
@@ -489,7 +609,7 @@ async function addNote(){
   if(!nm){ $("#sWho").scrollIntoView({block:"center",behavior:"smooth"}); return toast("Escolha quem é você primeiro"); }
   if(!txt) return;
   localStorage.setItem("roteiro-nome", nm);
-  const n = { id:"n"+Date.now().toString(36)+Math.random().toString(36).slice(2,5), day:editing.id, text:txt, by:nm, at:Date.now() };
+  const n = { id:uid("n"), day:editing.id, text:txt, by:nm, at:Date.now() };
   $("#sNoteTxt").value = "";
   try{ await store.saveNote(n); }catch(err){ console.error(err); toast("Erro ao salvar sugestão"); }
 }
@@ -499,6 +619,266 @@ $("#sNotes").addEventListener("click", async e => {
   const b = e.target.closest("[data-del]"); if(!b) return;
   if(confirm("Remover esta sugestão?")) await store.delNote(b.dataset.del);
 });
+
+/* =========================================================
+   DOCUMENTOS (ingressos, voos, hotéis…)
+   Os arquivos ficam no próprio Firestore, divididos em partes
+   de ~700 KB (o plano gratuito do Firebase não inclui Storage).
+   Depois de abertos uma vez, ficam guardados no aparelho.
+   ========================================================= */
+const DOCK = {
+  ingresso: { label:"Ingresso",   emoji:"🎟️", color:"#7c3aed" },
+  voo:      { label:"Voo",        emoji:"✈️", color:"#0284c7" },
+  hotel:    { label:"Hotel/Casa", emoji:"🏨", color:"#ea580c" },
+  carro:    { label:"Carro",      emoji:"🚗", color:"#475569" },
+  outro:    { label:"Outro",      emoji:"📄", color:"#64748b" },
+};
+const MAX_FILE = 8 * 1024 * 1024;   // 8 MB
+const PART = 700_000;               // bytes por parte (limite do Firestore: 1 MB por documento)
+let docs = [];
+let dKind = "outro", dFileSel = null, dBusy = false, dWho = new Set();
+const ALL = () => Object.keys(TRAVELERS);
+const whoOf = a => a.who?.length ? a.who : ALL();
+const meName = () => { const n = localStorage.getItem("roteiro-nome"); return TRAVELERS[n] ? n : ""; };
+const flightCover = dayId => new Set(docs.filter(a=>a.day===dayId && a.kind==="voo").flatMap(whoOf));
+function whoDots(a){
+  const w = whoOf(a);
+  if(w.length === ALL().length) return ` <i style="font-style:normal;font-size:11.5px;opacity:.8">· todos</i>`;
+  return w.map(n => `<i class="pd" style="background:${TRAVELERS[n]||"#64748b"}">${esc(n[0])}</i>`).join("");
+}
+function flightPanel(d){
+  if(!routeOf(d)) return "";       // só quando há troca de cidade (ex.: Orlando → Nova York)
+  const cov = flightCover(d.id);
+  return `<div class="fpanel"><span class="fp-l">✈️ Voo de cada um:</span>${ALL().map(n =>
+    `<button class="fp ${cov.has(n)?"ok":""}" style="--pc:${TRAVELERS[n]}" data-fday="${d.id}" data-fwho="${n}" title="${cov.has(n)?"Abrir voo de "+n:"Adicionar voo de "+n}">${cov.has(n)?"✓":"+"} ${n}</button>`).join("")}</div>`;
+}
+function onFlightChip(dayId, who){
+  const cov = docs.filter(a=>a.day===dayId && a.kind==="voo" && whoOf(a).includes(who));
+  if(cov.length){ openDoc(cov[0].id); return; }
+  if(!editing || editing.id!==dayId) openEditor(dayId);
+  openDocForm("voo", [who]);
+}
+
+// Cache local (IndexedDB) — arquivos e, no modo demonstração, as partes
+const idb = (() => {
+  let p;
+  const open = () => p ||= new Promise((res, rej) => {
+    const r = indexedDB.open("roteiro-arquivos", 1);
+    r.onupgradeneeded = () => { r.result.createObjectStore("files"); r.result.createObjectStore("parts"); };
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  });
+  const run = async (st, mode, fn) => { const db = await open(); return new Promise((res, rej) => {
+    const t = db.transaction(st, mode), req = fn(t.objectStore(st));
+    t.oncomplete = () => res(req?.result); t.onerror = () => rej(t.error); }); };
+  return {
+    get: (st,k) => run(st,"readonly", s => s.get(k)).catch(() => undefined),
+    put: (st,k,v) => run(st,"readwrite", s => s.put(v,k)).catch(() => undefined),
+    del: (st,k) => run(st,"readwrite", s => s.delete(k)).catch(() => undefined),
+  };
+})();
+function bytesToB64(u8){ let s=""; for(let i=0;i<u8.length;i+=0x8000) s += String.fromCharCode.apply(null, u8.subarray(i,i+0x8000)); return btoa(s); }
+function b64ToBytes(b){ const s=atob(b), u=new Uint8Array(s.length); for(let i=0;i<s.length;i++) u[i]=s.charCodeAt(i); return u; }
+const fmtSize = n => n>=1048576 ? (n/1048576).toFixed(1).replace(".",",")+" MB" : Math.max(1,Math.round(n/1024))+" KB";
+
+// Fotos grandes são reduzidas (até 2000 px) para economizar espaço
+async function prepFile(f){
+  if(!f.type.startsWith("image/") || f.size < 1.5e6) return f;
+  try{
+    const bmp = await createImageBitmap(f);
+    const sc = Math.min(1, 2000/Math.max(bmp.width, bmp.height));
+    const c = document.createElement("canvas"); c.width = Math.round(bmp.width*sc); c.height = Math.round(bmp.height*sc);
+    c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+    const b = await new Promise(r => c.toBlob(r, "image/jpeg", .85));
+    return b && b.size < f.size ? new File([b], f.name.replace(/\.\w+$/,"")+".jpg", {type:"image/jpeg"}) : f;
+  }catch{ return f; }
+}
+async function getDocBlob(a, prog){
+  const cached = await idb.get("files", a.id);
+  if(cached) return cached;
+  const chunks = [];
+  for(let i=0;i<a.parts;i++){ prog?.(i+1, a.parts); chunks.push(b64ToBytes(await store.getPart(a.id, i))); }
+  const blob = new Blob(chunks, {type: a.mime || "application/octet-stream"});
+  await idb.put("files", a.id, blob);
+  return blob;
+}
+async function openDoc(id){
+  const a = docs.find(x=>x.id===id); if(!a) return;
+  if(!a.parts){
+    if(a.code){ try{ await navigator.clipboard.writeText(a.code); toast(`Código ${a.code} copiado`); }catch{ toast(`Código: ${a.code}`); } }
+    return;
+  }
+  const w = window.open("", "_blank");     // abre já (evita bloqueio de pop-up no celular)
+  const say = t => { try{ w.document.body.innerHTML = `<p style="font:16px -apple-system,sans-serif;padding:24px">${t}</p>`; }catch{} };
+  if(w) say("Abrindo " + esc(a.title) + "…");
+  try{
+    const blob = await getDocBlob(a, (i,n) => w && say(`Baixando ${i}/${n}…`));
+    const url = URL.createObjectURL(blob);
+    if(w) w.location.href = url;
+    else { const l = document.createElement("a"); l.href = url; l.download = a.fname || "documento"; document.body.appendChild(l); l.click(); l.remove(); }
+    setTimeout(() => URL.revokeObjectURL(url), 5*60_000);
+  }catch(err){ console.error(err); try{ w?.close(); }catch{} toast("Não foi possível abrir o arquivo"); }
+}
+const flightUrl = c => "https://www.google.com/search?q=" + encodeURIComponent("voo " + c);
+function docChip(a){
+  const k = DOCK[a.kind] || DOCK.outro;
+  const link = a.kind==="voo" && a.code ? `<a class="doc-link" href="${flightUrl(a.code)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">status ↗</a>` : "";
+  return `<button class="doc-chip" style="--dc:${k.color}" data-doc="${a.id}" title="${a.parts?"Abrir arquivo":"Copiar código"}">${k.emoji} <span>${esc(a.title||k.label)}</span>${a.code?` <b>${esc(a.code)}</b>`:""}${a.parts?" 📄":""}${whoDots(a)}</button>${link}`;
+}
+const docsOf = dayId => docs.filter(a=>a.day===dayId).sort((a,b)=>a.at-b.at);
+function cityChanges(d){ const i = days.findIndex(x=>x.id===d.id); return i>0 && days[i-1].city !== d.city; }
+function docNeeds(d){
+  const out = [];
+  if(d.types.includes("voo")){
+    const r = routeOf(d);
+    out.push(["voo", r ? `✈️ ${esc(routeTxt(r))}: cada um anexa o próprio voo (PDF ou só o código).` : "✈️ Dia de deslocamento: escolha o trajeto e anexe o voo de cada um."]);
+    if(r && r.to!=="Brasil") out.push(["hotel", `🏨 Chegando em ${esc(r.to)}: anexe também a reserva do hotel/casa, se houver.`]);
+  } else if(cityChanges(d)) out.push(["hotel", `🏨 Mudança para ${esc(d.city)}: anexe a reserva do hotel/casa.`]);
+  if(d.types.includes("parque")) out.unshift(["ingresso","🎟️ Dia de parque: anexe os ingressos."]);
+  return out;
+}
+function docsCardHtml(d){
+  const list = docsOf(d.id);
+  if(list.length) return `<div class="docs">${list.map(docChip).join("")}</div>`;
+  const need = docNeeds(d).filter(x => x[0]!=="voo");   // voo já tem o painel por pessoa
+  return need.length ? `<span class="doc-miss">📎 ${need[0][0]==="ingresso"?"Anexar ingressos":"Anexar hotel / reserva"}</span>` : "";
+}
+function drawDocs(){
+  if(!editing) return;
+  const d = { ...editing, types: draft.types, city: draft.city, from: draft.from, to: draft.to };
+  $("#sFlightPanel").innerHTML = flightPanel(d);
+  $("#sDocHint").innerHTML = docNeeds(d).map(x=>x[1]).join("<br>");
+  const list = docsOf(editing.id);
+  $("#sDocs").innerHTML = list.length ? list.map(a => `<div class="doc-row"><div class="grow">${docChip(a)}</div>
+      <span class="by" style="color:${personColor(a.by)}" title="Quem anexou">por ${esc(a.by||"—")}</span>
+      <button class="x" data-ddel="${a.id}" title="Remover">×</button></div>`).join("")
+    : `<div style="color:#94a3b8;font-size:13.5px">Nenhum documento neste dia.</div>`;
+}
+function drawDocForm(){
+  $("#dWho").innerHTML = ALL().map(n => `<button class="opt ${dWho.has(n)?"on":""}" style="--c:${TRAVELERS[n]}" data-dw="${n}"><i></i>${n}</button>`).join("")
+    + `<button class="opt ${dWho.size===ALL().length?"on":""}" data-dw="__all">👥 Todos</button>`;
+  if(dKind==="voo" && editing){
+    const cov = flightCover(editing.id), dup = [...dWho].filter(n=>cov.has(n));
+    $("#dCover").innerHTML = (cov.size ? `Já têm voo neste dia: <b>${[...cov].join(", ")}</b>.` : "Ninguém anexou voo neste dia ainda.")
+      + (dup.length ? `<br><span class="warn">⚠️ ${dup.join(", ")} já ${dup.length>1?"têm":"tem"} voo aqui — confira para não duplicar.</span>` : "")
+      + `<br>Se o PDF tiver mais de um passageiro, marque todos eles.`;
+  } else $("#dCover").textContent = dKind==="ingresso" ? "Ingressos de todos num PDF só? Deixe “Todos”. Separados? Marque a pessoa." : "";
+  $("#dKinds").innerHTML = Object.entries(DOCK).map(([k,v]) =>
+    `<button class="opt ${dKind===k?"on":""}" style="--c:${v.color}" data-kind="${k}">${v.emoji} ${v.label}</button>`).join("");
+  $("#dCode").placeholder = dKind==="voo" ? "Código do voo (ex.: LA8180) — opcional" : dKind==="ingresso" ? "Código do ingresso / pedido (opcional)" : "Código da reserva / localizador (opcional)";
+}
+function resetDocForm(show){
+  dFileSel = null; $("#dFile").value = ""; $("#dTitle").value = ""; $("#dCode").value = ""; $("#dProg").textContent = "";
+  $("#dFileLbl").textContent = "📄 Escolher PDF ou foto (opcional)"; $("#dPick").classList.remove("has");
+  if(editing){ const d = { ...editing, types: draft.types, city: draft.city, from: draft.from, to: draft.to }; dKind = docNeeds(d)[0]?.[0] || "outro"; }
+  setWhoDefault();
+  drawDocForm();
+  $("#sDocForm").classList.toggle("hidden", !show);
+  $("#sDocNew").classList.toggle("hidden", !!show);
+}
+function setWhoDefault(){
+  const me = meName();
+  if(dKind==="voo"){
+    const cov = editing ? flightCover(editing.id) : new Set();
+    dWho = new Set(me && !cov.has(me) ? [me] : ALL().filter(n=>!cov.has(n)).slice(0,1));
+  } else dWho = new Set(ALL());
+}
+function openDocForm(kind, who){
+  resetDocForm(true);
+  if(kind){ dKind = kind; setWhoDefault(); }
+  if(who) dWho = new Set(who);
+  if(kind==="voo" && editing){
+    const r = routeOf({ ...editing, types: draft.types, city: draft.city, from: draft.from, to: draft.to });
+    if(r && !$("#dTitle").value) $("#dTitle").value = `Voo ${r.from} → ${r.to}`;
+  }
+  drawDocForm();
+  setTimeout(() => $("#sDocForm").scrollIntoView({block:"center",behavior:"smooth"}), 50);
+}
+$("#sDocNew").onclick = () => openDocForm();
+$("#dWho").addEventListener("click", e => {
+  const b = e.target.closest("[data-dw]"); if(!b) return;
+  const n = b.dataset.dw;
+  if(n==="__all") dWho = dWho.size===ALL().length ? new Set() : new Set(ALL());
+  else dWho.has(n) ? dWho.delete(n) : dWho.add(n);
+  drawDocForm();
+});
+$("#dCancel").onclick = () => resetDocForm(false);
+$("#dKinds").addEventListener("click", e => { const b=e.target.closest("[data-kind]"); if(b){ dKind=b.dataset.kind; setWhoDefault(); drawDocForm(); } });
+$("#dFile").addEventListener("change", e => {
+  dFileSel = e.target.files[0] || null;
+  $("#dPick").classList.toggle("has", !!dFileSel);
+  $("#dFileLbl").textContent = dFileSel ? `✓ ${dFileSel.name} (${fmtSize(dFileSel.size)})` : "📄 Escolher PDF ou foto (opcional)";
+  if(dFileSel && !$("#dTitle").value) $("#dTitle").value = dFileSel.name.replace(/\.\w+$/,"").replace(/[_-]+/g," ");
+});
+$("#dSave").onclick = async () => {
+  if(dBusy) return;
+  const nm = $("#sName").value.trim();
+  if(!nm){ $("#sWho").scrollIntoView({block:"center",behavior:"smooth"}); return toast("Escolha quem é você primeiro"); }
+  const code = $("#dCode").value.trim().toUpperCase().replace(/\s+/g," ");
+  if(!dFileSel && !code) return toast("Escolha um arquivo ou informe um código");
+  if(!dWho.size) return toast("Marque de quem é o documento");
+  if(dKind==="voo"){
+    const dup = [...dWho].filter(n => flightCover(editing.id).has(n));
+    if(dup.length && !confirm(`${dup.join(", ")} já ${dup.length>1?"têm":"tem"} voo anexado neste dia. Anexar mesmo assim?`)) return;
+  }
+  const who = ALL().filter(n => dWho.has(n));
+  const a = { id:uid("a"), day:editing.id, kind:dKind, title:$("#dTitle").value.trim() || DOCK[dKind].label, code, who, by:nm, at:Date.now(), parts:0 };
+  dBusy = true; $("#dSave").disabled = true;
+  try{
+    if(dFileSel){
+      const f = await prepFile(dFileSel);
+      if(f.size > MAX_FILE) throw new Error(`Arquivo grande demais (${fmtSize(f.size)}). Limite: 8 MB.`);
+      const u8 = new Uint8Array(await f.arrayBuffer());
+      const n = Math.ceil(u8.length / PART);
+      for(let i=0;i<n;i++){
+        $("#dProg").textContent = `Enviando ${i+1}/${n}…`;
+        await store.putPart(a.id, i, bytesToB64(u8.subarray(i*PART, (i+1)*PART)));
+      }
+      Object.assign(a, { parts:n, size:f.size, mime:f.type || "application/pdf", fname:f.name });
+      await idb.put("files", a.id, new Blob([u8], {type:a.mime}));
+    }
+    await store.saveDoc(a);       // a ficha só aparece depois que todas as partes subiram
+    toast("Documento anexado ✓");
+    resetDocForm(false);
+  }catch(err){ console.error(err); $("#dProg").textContent = "⚠️ " + (err.message || "Erro ao enviar"); }
+  dBusy = false; $("#dSave").disabled = false;
+};
+$("#sDocs").addEventListener("click", async e => {
+  const del = e.target.closest("[data-ddel]");
+  if(del){ const a = docs.find(x=>x.id===del.dataset.ddel); if(a && confirm(`Remover "${a.title}"?`)){ await store.delDoc(a); idb.del("files", a.id); toast("Removido"); } return; }
+  const c = e.target.closest("[data-doc]"); if(c) openDoc(c.dataset.doc);
+});
+let docFilt = localStorage.getItem("doc-filtro") || "Todos";
+const docsVisible = () => docFilt==="Todos" ? docs : docs.filter(a => whoOf(a).includes(docFilt));
+function renderDocsTab(){
+  if(docFilt!=="Todos" && !TRAVELERS[docFilt]) docFilt = "Todos";
+  $("#docFilter").innerHTML = ["Todos", ...ALL()].map(n =>
+    `<button class="opt ${docFilt===n?"on":""}" style="--c:${TRAVELERS[n]||"#0f172a"}" data-df="${n}">${n==="Todos"?"👥 Todos":`<i class="pd" style="background:${TRAVELERS[n]};margin:0">${n[0]}</i> ${n}`}</button>`).join("");
+  const vis = docsVisible();
+  $("#docCount").textContent = vis.length;
+  $("#docOffline").textContent = docFilt==="Todos" ? "⬇️ Salvar todos neste aparelho (usar sem internet)" : `⬇️ Salvar os documentos de ${docFilt} neste aparelho`;
+  const byDay = {};
+  vis.forEach(a => (byDay[a.day] ||= []).push(a));
+  const ids = Object.keys(byDay).sort();
+  $("#docList").innerHTML = ids.length ? ids.map(id => {
+    const d = days.find(x=>x.id===id);
+    const r = d && routeOf(d);
+    return `<div class="dgroup"><div class="dh">${shortDate(id)} <small>${weekday(id)}${d?" • "+esc(r?routeTxt(r):d.city):""}</small></div>
+      ${byDay[id].sort((a,b)=>a.at-b.at).map(a => `<div class="dcard"><div class="docs" style="margin:0">${docChip(a)}</div>
+        <div class="s">De: <b>${whoOf(a).length===ALL().length?"todos":whoOf(a).join(", ")}</b> • anexado por <b style="color:${personColor(a.by)}">${esc(a.by||"—")}</b> • ${ago(a.at)}${a.size?" • "+fmtSize(a.size):""}</div></div>`).join("")}</div>`;
+  }).join("") : `<div class="empty-box">Nenhum documento ainda.<br>Abra um dia do roteiro e toque em <b>+ Anexar PDF, foto ou código</b>.</div>`;
+}
+$("#docList").addEventListener("click", e => { const c = e.target.closest("[data-doc]"); if(c) openDoc(c.dataset.doc); });
+$("#docFilter").addEventListener("click", e => { const b = e.target.closest("[data-df]"); if(!b) return; docFilt = b.dataset.df; localStorage.setItem("doc-filtro", docFilt); renderDocsTab(); });
+$("#docOffline").onclick = async () => {
+  const files = docsVisible().filter(a=>a.parts);
+  if(!files.length) return toast("Nenhum arquivo para salvar");
+  let ok = 0;
+  for(const a of files){
+    $("#docOffStatus").textContent = `Salvando ${ok+1}/${files.length}: ${a.title}…`;
+    try{ await getDocBlob(a); ok++; }catch(err){ console.error(err); }
+  }
+  $("#docOffStatus").textContent = `✓ ${ok} de ${files.length} arquivos guardados neste aparelho. Eles abrem mesmo sem internet (com a página já aberta).`;
+};
 
 /* ---------- Previsão do tempo (Open-Meteo, grátis, sem chave) ----------
    • Até 16 dias à frente: previsão real.
@@ -530,14 +910,12 @@ async function coordsOf(city){
   if(!j.results?.length) return null;
   const v = [j.results[0].latitude, j.results[0].longitude]; cacheSet(k, v); return v;
 }
-const addDays = (id, n) => { const x = dt(id); x.setDate(x.getDate()+n); return x.toISOString().slice(0,10); };
 async function loadCityWeather(city, ids){
   const ll = await coordsOf(city); if(!ll) return;
   const [lat, lon] = ll, out = {};
   const today = todayId(), limit = addDays(today, FORECAST_DAYS-1);
   const near = ids.filter(id => id>=today && id<=limit);
   const far  = ids.filter(id => !near.includes(id));
-
   if(near.length){
     const k = `wx-prev-${city}`; let v = cacheGet(k, 3*36e5);
     if(!v){
@@ -549,10 +927,11 @@ async function loadCityWeather(city, ids){
   }
   if(far.length){
     const yNow = +today.slice(0,4), years = [yNow-3, yNow-2, yNow-1];
-    const k = `wx-clima-${city}-${TRIP_START}-${years[0]}`; let v = cacheGet(k, 30*864e5);
+    const S = far[0], E = far[far.length-1];
+    const k = `wx-clima-${city}-${S}-${E}-${years[0]}`; let v = cacheGet(k, 30*864e5);
     if(!v){
       v = {};
-      const startMD = TRIP_START.slice(5), endMD = TRIP_END.slice(5), cross = endMD < startMD;
+      const startMD = S.slice(5), endMD = E.slice(5), cross = endMD < startMD;
       for(const y of years){
         const s = `${y}-${startMD}`, e = `${cross?y+1:y}-${endMD}`;
         const j = await getJSON(`https://archive-api.open-meteo.com/v1/archive?latitude=${lat}&longitude=${lon}&start_date=${s}&end_date=${e}&daily=temperature_2m_max,temperature_2m_min,precipitation_sum&timezone=auto`);
@@ -598,10 +977,12 @@ function renderList(){
         </div>
         <div class="body">
           <div class="row"><span class="wd">${weekday(d.id)}</span>${weatherHtml(d)}</div>
-          <div class="city">${esc(d.city)}</div>
+          <div class="city">${routeOf(d) ? routeHtml(routeOf(d)) : esc(d.city)}</div>
           ${tags?`<div class="tags">${tags}</div>`:""}
           <div class="detail ${d.detail?"":"empty"}">${d.detail?esc(d.detail):"Sem detalhes — toque para adicionar"}</div>
           ${queueBtn(d)}
+          ${flightPanel(d)}
+          ${docsCardHtml(d)}
           ${notesHtml(d.id,false)}
           ${d.by||d.at?`<div class="meta">Editado ${d.by?"por "+esc(d.by)+" ":""}${ago(d.at)}</div>`:""}
         </div>
@@ -609,16 +990,17 @@ function renderList(){
   });
   $("#list").innerHTML = html;
 }
+function renderAll(){ renderHero(); renderCountdown(); renderStats(); renderFilters(); renderList(); renderDocsTab(); loadWeather(); }
 
-function renderAll(){ renderCountdown(); renderStats(); renderFilters(); renderList(); loadWeather(); }
-
-/* ---------- Editor ---------- */
+/* ---------- Editor do dia ---------- */
 function openEditor(id){
   editing = days.find(d => d.id===id);
   if(!editing) return;
   draft = { ...editing, types:[...editing.types] };
+  Object.assign(draft, routeDefaults(draft));
+  if(draft.from===draft.to){ const i = days.findIndex(x=>x.id===id); draft.from = i>0 ? days[i-1].city : "Brasil"; if(draft.from===draft.to) draft.to = draft.city; }
   $("#sTitle").textContent = dt(id).toLocaleDateString("pt-BR",{day:"2-digit",month:"long"});
-  $("#sSub").textContent = weekday(id);
+  $("#sSub").textContent = weekday(id) + (routeOf(editing) ? " • " + routeTxt(routeOf(editing)) : "");
   $("#sDetail").value = draft.detail;
   const saved = localStorage.getItem("roteiro-nome") || "";
   $("#sName").value = TRAVELERS[saved] ? saved : "";
@@ -627,13 +1009,15 @@ function openEditor(id){
   $("#sCityOther").value = known ? "" : draft.city;
   $("#sCityOther").classList.toggle("hidden", known);
   $("#sNoteTxt").value = "";
-  drawEditor(); drawNotes();
+  drawEditor(); drawNotes(); resetDocForm(false); drawDocs();
   $("#sheet").classList.add("open"); $("#backdrop").classList.add("open");
   document.body.style.overflow="hidden";
 }
 function closeEditor(){
+  if(dBusy) return toast("Aguarde o envio do documento terminar");
   $("#sheet").classList.remove("open"); $("#backdrop").classList.remove("open");
   document.body.style.overflow=""; editing = draft = null;
+  renderList();
 }
 function drawEditor(){
   const known = Object.keys(CITIES).includes(draft.city);
@@ -643,9 +1027,12 @@ function drawEditor(){
   $("#sTypes").innerHTML = Object.entries(TYPES).map(([k,v]) =>
     `<button class="opt ${draft.types.includes(k)?"on":""}" style="--c:${v.color}" data-type="${k}">${v.emoji} ${v.label}</button>`).join("");
   $("#parkBox").classList.toggle("hidden", !draft.types.includes("parque"));
+  $("#routeBox").classList.toggle("hidden", !draft.types.includes("voo"));
+  drawPlaces("rFrom", "rFromOther", draft.from);
+  drawPlaces("rTo", "rToOther", draft.to);
   $("#sParks").innerHTML = PARKS.map(p => `<button class="mini" data-park="${p}">+ ${p}</button>`).join("");
+  drawDocs();
 }
-
 $("#sCities").addEventListener("click", e => {
   const b = e.target.closest("[data-city]"); if(!b) return;
   if(b.dataset.city==="__other"){
@@ -659,6 +1046,25 @@ $("#sCities").addEventListener("click", e => {
   drawEditor();
 });
 $("#sCityOther").addEventListener("input", e => { draft.city = e.target.value.trim() || "Outra"; });
+function drawPlaces(box, other, val){
+  const known = PLACES.includes(val);
+  $("#"+box).innerHTML = PLACES.map(c => `<button class="opt ${val===c?"on":""}" style="--c:${placeColor(c)}" data-place="${c}">${c==="Brasil"?"🇧🇷":cityEmoji(c)} ${c}</button>`).join("")
+    + `<button class="opt ${!known?"on":""}" style="--c:${OTHER_CITY_COLOR}" data-place="__other">📍 Outra</button>`;
+  $("#"+other).classList.toggle("hidden", known);
+  if(!known && document.activeElement !== $("#"+other)) $("#"+other).value = val || "";
+}
+[["rFrom","rFromOther","from"],["rTo","rToOther","to"]].forEach(([box, other, key]) => {
+  $("#"+box).addEventListener("click", e => {
+    const b = e.target.closest("[data-place]"); if(!b) return;
+    draft[key] = b.dataset.place==="__other" ? ($("#"+other).value.trim() || "Outra") : b.dataset.place;
+    draft.detail = $("#sDetail").value;
+    drawEditor();
+    if(b.dataset.place==="__other") $("#"+other).focus();
+  });
+  $("#"+other).addEventListener("input", e => { draft[key] = e.target.value.trim() || "Outra"; drawDocs(); });
+});
+$("#rAddFlight").onclick = () => openDocForm("voo");
+$("#sFlightPanel").addEventListener("click", e => { const b = e.target.closest("[data-fwho]"); if(b) onFlightChip(b.dataset.fday, b.dataset.fwho); });
 $("#sTypes").addEventListener("click", e => {
   const b = e.target.closest("[data-type]"); if(!b) return;
   const k = b.dataset.type;
@@ -674,8 +1080,8 @@ $("#sParks").addEventListener("click", e => {
 $("#cancelBtn").onclick = closeEditor;
 $("#backdrop").onclick = closeEditor;
 document.addEventListener("keydown", e => { if(e.key==="Escape" && editing) closeEditor(); });
-
 $("#saveBtn").onclick = async () => {
+  if(dBusy) return toast("Aguarde o envio do documento terminar");
   const name = $("#sName").value.trim();
   if(name) localStorage.setItem("roteiro-nome", name);
   const updated = {
@@ -683,7 +1089,8 @@ $("#saveBtn").onclick = async () => {
     city: draft.city || "Outra",
     types: draft.types,
     detail: $("#sDetail").value.trim(),
-    by: name, at: Date.now()
+    by: name, at: Date.now(),
+    ...(draft.types.includes("voo") ? { from: draft.from, to: draft.to } : {})
   };
   const id = updated.id;
   closeEditor();
@@ -691,8 +1098,58 @@ $("#saveBtn").onclick = async () => {
   catch(err){ console.error(err); toast("Erro ao salvar — veja o console"); }
   setTimeout(()=>{ const el=document.querySelector(`[data-id="${id}"]`); el?.classList.add("flash"); }, 50);
 };
+$("#delDayBtn").onclick = async () => {
+  if(dBusy) return;
+  const id = editing.id;
+  const nN = notes.filter(n=>n.day===id).length, nD = docsOf(id).length;
+  const extra = nN||nD ? `\n\nTambém serão apagados: ${nN} sugestão(ões) e ${nD} documento(s).` : "";
+  if(!confirm(`Excluir o dia ${shortDate(id)} do roteiro?${extra}`)) return;
+  if(days.length <= 1) return toast("O roteiro precisa ter pelo menos 1 dia");
+  closeEditor();
+  try{ await store.delDay(id); toast("Dia excluído"); }catch(err){ console.error(err); toast("Erro ao excluir"); }
+};
+
+/* ---------- Adicionar dia ---------- */
+let ndCity = null;
+function drawNdCities(){
+  const known = Object.keys(CITIES).includes(ndCity);
+  $("#ndCities").innerHTML =
+    Object.entries(CITIES).map(([c,v]) => `<button class="opt ${ndCity===c?"on":""}" style="--c:${v.color}" data-city="${c}">${v.emoji} ${c}</button>`).join("") +
+    `<button class="opt ${!known?"on":""}" style="--c:${OTHER_CITY_COLOR}" data-city="__other">📍 Outra</button>`;
+  $("#ndCityOther").classList.toggle("hidden", known);
+}
+function nearestCity(id){ let c = days[0]?.city || "Orlando"; for(const d of days){ if(d.id<=id) c = d.city; } return c; }
+$("#addDayBtn").onclick = () => {
+  const next = addDays(tripEnd(), 1);
+  $("#ndDate").value = next;
+  ndCity = nearestCity(next); $("#ndCityOther").value = "";
+  drawNdCities();
+  $("#ndSheet").classList.add("open"); $("#ndBackdrop").classList.add("open"); document.body.style.overflow="hidden";
+};
+$("#ndDate").addEventListener("change", e => { if(e.target.value){ ndCity = nearestCity(e.target.value); drawNdCities(); } });
+$("#ndCities").addEventListener("click", e => {
+  const b = e.target.closest("[data-city]"); if(!b) return;
+  ndCity = b.dataset.city==="__other" ? ($("#ndCityOther").value.trim() || "") : b.dataset.city;
+  drawNdCities(); if(b.dataset.city==="__other") $("#ndCityOther").focus();
+});
+$("#ndCityOther").addEventListener("input", e => { ndCity = e.target.value.trim(); });
+const closeNd = () => { $("#ndSheet").classList.remove("open"); $("#ndBackdrop").classList.remove("open"); document.body.style.overflow=""; };
+$("#ndCancel").onclick = closeNd; $("#ndBackdrop").onclick = closeNd;
+$("#ndSave").onclick = async () => {
+  const id = $("#ndDate").value;
+  if(!id) return toast("Escolha a data");
+  if(days.some(d=>d.id===id)) return toast("Esse dia já está no roteiro");
+  const city = (ndCity || "").trim() || "Outra";
+  const d = { id, city, types:[], detail:"", by: localStorage.getItem("roteiro-nome") || "", at: Date.now() };
+  closeNd();
+  try{ await store.save(d); }catch(err){ console.error(err); return toast("Erro ao adicionar"); }
+  toast("Dia adicionado ✓");
+  setTimeout(() => { document.querySelector(`[data-id="${id}"]`)?.scrollIntoView({block:"center",behavior:"smooth"}); openEditor(id); }, 150);
+};
 
 $("#list").addEventListener("click", e => {
+  const dc = e.target.closest("[data-doc]"); if(dc){ e.stopPropagation(); openDoc(dc.dataset.doc); return; }
+  const fw = e.target.closest("[data-fwho]"); if(fw){ e.stopPropagation(); onFlightChip(fw.dataset.fday, fw.dataset.fwho); return; }
   const q = e.target.closest("[data-queue]"); if(q){ e.stopPropagation(); openQueue(q.dataset.queue); return; }
   const c = e.target.closest(".day"); if(c) openEditor(c.dataset.id);
 });
@@ -711,7 +1168,6 @@ const QPARKS = {   // nome no roteiro → como aparece na API
 };
 const TPW = "https://api.themeparks.wiki/v1";
 let qPark = null, qSort = "wait", qData = null, qTimer = null;
-
 function parksOfDay(d){
   const txt = (d.detail + " " + notes.filter(n=>n.day===d.id).map(n=>n.text).join(" ")).toLowerCase();
   const found = Object.keys(QPARKS).filter(p => txt.includes(p.toLowerCase()));
@@ -743,7 +1199,7 @@ function openQueue(dayId){
   const ps = parksOfDay(d);
   qPark = ps[0] || localStorage.getItem("qp-last") || "Epic Universe";
   $("#qParks").innerHTML = Object.keys(QPARKS).map(p =>
-    `<button class="opt ${ps.includes(p)?"":"dim"}" data-qp="${p}" style="${ps.length&&!ps.includes(p)?"opacity:.55":""}">${p}</button>`).join("");
+    `<button class="opt" data-qp="${p}" style="${ps.length&&!ps.includes(p)?"opacity:.55":""}">${p}</button>`).join("");
   $("#qSearch").value = "";
   $("#qSheet").classList.add("open"); $("#qBackdrop").classList.add("open"); document.body.style.overflow="hidden";
   loadQueue();
@@ -801,19 +1257,20 @@ document.querySelectorAll("[data-qsort]").forEach(b => b.onclick = () => {
 $("#qRefresh").onclick = loadQueue;
 $("#qClose").onclick = closeQueue;
 $("#qBackdrop").onclick = closeQueue;
+
 $("#filters").addEventListener("click", e => { const c = e.target.closest("[data-c]"); if(c){ filter=c.dataset.c; renderFilters(); renderList(); } });
 $("#shareBtn").onclick = async () => {
-  const url = location.href;
+  const url = location.href.split("#")[0];
   if(navigator.share){ try{ await navigator.share({title:"Roteiro EUA 2027", url}); }catch{} }
   else { await navigator.clipboard?.writeText(url); toast("Link copiado"); }
 };
 $("#resetBtn").onclick = async () => {
-  if(!confirm("Restaurar o roteiro original? As edições de todos serão substituídas.")) return;
+  if(!confirm("Restaurar o roteiro original do PDF?\n\nAs cidades, atividades e detalhes de TODOS os dias voltam ao original e os dias adicionados são removidos. Sugestões, documentos e contas são mantidos.")) return;
   await store.reset(); toast("Roteiro restaurado");
 };
 
 /* =========================================================
-   CONTAS COMPARTILHADAS
+   CONTAS COMPARTILHADAS (somente Gustavo e Igor)
    Saldo > 0  → Igor deve ao Gustavo | Saldo < 0 → Gustavo deve ao Igor
    ========================================================= */
 const PEOPLE = { G:{ name:"Gustavo", color:"#2563eb" }, I:{ name:"Igor", color:"#ea580c" } };
@@ -826,11 +1283,9 @@ const MODES = {
 };
 let expenses = [];
 let eDraft = null;
-
 const toCents = v => { if(v==null||v==="") return 0; const n = parseFloat(String(v).replace(/\s/g,"").replace(/\.(?=\d{3}(\D|$))/g,"").replace(",", ".")); return isFinite(n) ? Math.round(n*100) : 0; };
 const fmt = c => "US$ " + (c/100).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2});
 const fmtIn = c => c ? (c/100).toFixed(2).replace(".", ",") : "";
-
 // Calcula a parte (consumo real) de cada um, em centavos
 function computeShares(d){
   const T = d.total, p = d.params || {};
@@ -854,7 +1309,6 @@ function computeShares(d){
 }
 // Efeito no saldo: quem pagou ganha crédito = parte do outro
 const effect = d => { const s = computeShares(d); if(s.err) return 0; return d.payer==="G" ? s.I : -s.G; };
-
 function renderContas(){
   const bal = expenses.reduce((a,d)=>a+effect(d),0);
   const paid = { G:0, I:0 }, used = { G:0, I:0 };
@@ -872,7 +1326,6 @@ function renderContas(){
   }
   $("#people").innerHTML = ["G","I"].map(k => `<div class="pcard"><div class="nm"><span class="av" style="background:${PEOPLE[k].color}">${PEOPLE[k].name[0]}</span>${PEOPLE[k].name}</div>
     <div class="kv">Pagou <b>${fmt(paid[k])}</b></div><div class="kv">Consumiu <b>${fmt(used[k])}</b></div></div>`).join("");
-
   const list = [...expenses].sort((a,b)=> (b.date||"").localeCompare(a.date||"") || b.at-a.at);
   $("#expList").innerHTML = list.length ? list.map(d => {
     const s = computeShares(d), ef = effect(d);
@@ -886,7 +1339,6 @@ function renderContas(){
       <div class="v">${fmt(d.total)}${owes}</div></article>`;
   }).join("") : `<div class="empty-box">Nenhuma despesa ainda.<br>Toque em <b>+ Nova despesa</b> para começar.</div>`;
 }
-
 function openExp(id, preset){
   const ex = id ? expenses.find(e=>e.id===id) : null;
   eDraft = ex ? structuredClone(ex) : { id:null, desc:"", total:0, payer:"G", mode:"igual", params:{ rest:"igual", who:"I" }, date:todayId(), ...preset };
@@ -904,7 +1356,6 @@ function openExp(id, preset){
   document.body.style.overflow="hidden";
 }
 function closeExp(){ $("#expSheet").classList.remove("open"); $("#expBackdrop").classList.remove("open"); document.body.style.overflow=""; eDraft=null; }
-
 function drawExp(){
   const d = eDraft, p = d.params;
   $("#ePayer").innerHTML = ["G","I"].map(k=>`<button class="opt ${d.payer===k?"on":""}" style="--c:${PEOPLE[k].color}" data-payer="${k}">${PEOPLE[k].name}</button>`).join("");
@@ -938,7 +1389,6 @@ function drawPreview(){
   else txt += `<br>${ef===0?"Não gera dívida.":`➜ ${ef>0?"Igor":"Gustavo"} fica devendo <b>${fmt(Math.abs(ef))}</b> a ${ef>0?"Gustavo":"Igor"}`}`;
   $("#ePreview").innerHTML = txt;
 }
-
 $("#ePayer").addEventListener("click", e => { const b=e.target.closest("[data-payer]"); if(b){ eDraft.payer=b.dataset.payer; drawExp(); } });
 $("#eModes").addEventListener("click", e => { const b=e.target.closest("[data-mode]"); if(b){ eDraft.mode=b.dataset.mode; drawExp(); } });
 $("#eSplit").addEventListener("click", e => {
@@ -965,7 +1415,7 @@ $("#eSave").onclick = async () => {
   d.date = $("#eDate").value;
   if(!d.total) return toast("Informe o valor");
   const s = computeShares(d); if(s.err) return toast(s.err.replace(/<[^>]+>/g,""));
-  d.id = d.id || ("e" + Date.now().toString(36) + Math.random().toString(36).slice(2,6));
+  d.id = d.id || uid("e");
   d.by = localStorage.getItem("roteiro-nome") || ""; d.at = Date.now();
   const rec = structuredClone(d); closeExp();
   try{ await store.saveExp(rec); toast("Despesa salva ✓"); }catch(err){ console.error(err); toast("Erro ao salvar"); }
@@ -983,49 +1433,57 @@ $("#settleBtn").onclick = () => {
 $("#expList").addEventListener("click", e => { const c=e.target.closest(".exp"); if(c) openExp(c.dataset.eid); });
 
 /* ---------- Abas ---------- */
+const VIEWS = ["Roteiro","Docs","Contas"];
 function showView(v){
   document.querySelectorAll(".tab").forEach(t=>t.classList.toggle("on", t.dataset.view===v));
-  $("#viewRoteiro").classList.toggle("hidden", v!=="Roteiro");
-  $("#viewContas").classList.toggle("hidden", v!=="Contas");
-  history.replaceState(null,"", v==="Contas" ? "#contas" : "#");
+  VIEWS.forEach(x => $("#view"+x).classList.toggle("hidden", x!==v));
+  history.replaceState(null,"", v==="Roteiro" ? location.pathname : "#"+v.toLowerCase());
   window.scrollTo({top:0});
 }
 document.querySelector(".tabbar").addEventListener("click", e => { const t=e.target.closest(".tab"); if(t) showView(t.dataset.view); });
-if(location.hash==="#contas") showView("Contas");
+{ const h = location.hash.slice(1); const v = VIEWS.find(x=>x.toLowerCase()===h); if(v) showView(v); }
 
 /* ---------- Armazenamento ---------- */
-function setSync(live, text){
-  $("#syncDot").classList.toggle("live", live);
+function setSync(state, text){
+  $("#syncDot").classList.toggle("live", state==="live");
+  $("#syncDot").classList.toggle("err", state==="err");
   $("#syncText").textContent = text;
 }
 const sortDays = arr => arr.sort((a,b)=>a.id.localeCompare(b.id));
 
-// Modo local (demonstração): salva só neste navegador
-function localStore(){
+// Modo local (demonstração ou falha do Firebase): salva só neste navegador
+function localStore(label = "Modo demonstração", state = "demo"){
   const KEY = "roteiro-" + TRIP_ID;
-  const load = () => { try{ return JSON.parse(localStorage.getItem(KEY)); }catch{ return null; } };
-  const persist = () => localStorage.setItem(KEY, JSON.stringify(days));
-  days = sortDays(load() || structuredClone(SEED));
-  window.addEventListener("storage", e => { if(e.key===KEY){ days = sortDays(load()||structuredClone(SEED)); renderAll(); } });
-  const EKEY = KEY + "-despesas";
-  const loadE = () => { try{ return JSON.parse(localStorage.getItem(EKEY)) || []; }catch{ return []; } };
-  const persistE = () => localStorage.setItem(EKEY, JSON.stringify(expenses));
-  expenses = loadE();
-  window.addEventListener("storage", e => { if(e.key===EKEY){ expenses = loadE(); renderContas(); } });
-  const NKEY = KEY + "-notas";
-  const loadN = () => { try{ return JSON.parse(localStorage.getItem(NKEY)) || []; }catch{ return []; } };
-  const persistN = () => localStorage.setItem(NKEY, JSON.stringify(notes));
-  notes = loadN();
-  window.addEventListener("storage", e => { if(e.key===NKEY){ notes = loadN(); renderList(); drawNotes(); } });
-  setSync(false, "Modo demonstração");
+  const lsGet = (k, def) => { try{ return JSON.parse(localStorage.getItem(k)) ?? def; }catch{ return def; } };
+  const lsSet = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+  const EKEY = KEY+"-despesas", NKEY = KEY+"-notas", AKEY = KEY+"-anexos";
+  days = sortDays(lsGet(KEY, null) || structuredClone(SEED));
+  expenses = lsGet(EKEY, []); notes = lsGet(NKEY, []); docs = lsGet(AKEY, []);
+  window.addEventListener("storage", e => {
+    if(e.key===KEY){ days = sortDays(lsGet(KEY,null)||structuredClone(SEED)); renderAll(); }
+    if(e.key===EKEY){ expenses = lsGet(EKEY,[]); renderContas(); }
+    if(e.key===NKEY){ notes = lsGet(NKEY,[]); renderList(); drawNotes(); }
+    if(e.key===AKEY){ docs = lsGet(AKEY,[]); renderList(); drawDocs(); renderDocsTab(); }
+  });
+  setSync(state, label);
   renderAll(); renderContas();
+  const docsChanged = () => { lsSet(AKEY, docs); renderList(); drawDocs(); renderDocsTab(); };
   return {
-    async saveNote(n){ notes = [...notes, n]; persistN(); renderList(); drawNotes(); },
-    async delNote(id){ notes = notes.filter(x=>x.id!==id); persistN(); renderList(); drawNotes(); },
-    async saveExp(d){ expenses = [...expenses.filter(x=>x.id!==d.id), d]; persistE(); renderContas(); },
-    async delExp(id){ expenses = expenses.filter(x=>x.id!==id); persistE(); renderContas(); },
-    async save(d){ days = sortDays(days.map(x => x.id===d.id ? d : x)); persist(); renderAll(); },
-    async reset(){ days = structuredClone(SEED); persist(); renderAll(); }
+    async save(d){ days = sortDays([...days.filter(x=>x.id!==d.id), d]); lsSet(KEY, days); renderAll(); },
+    async delDay(id){
+      for(const a of docs.filter(a=>a.day===id)) await this.delDoc(a);
+      notes = notes.filter(n=>n.day!==id); lsSet(NKEY, notes);
+      days = days.filter(x=>x.id!==id); lsSet(KEY, days); renderAll();
+    },
+    async reset(){ days = structuredClone(SEED); lsSet(KEY, days); renderAll(); },
+    async saveNote(n){ notes = [...notes, n]; lsSet(NKEY, notes); renderList(); drawNotes(); },
+    async delNote(id){ notes = notes.filter(x=>x.id!==id); lsSet(NKEY, notes); renderList(); drawNotes(); },
+    async saveExp(d){ expenses = [...expenses.filter(x=>x.id!==d.id), d]; lsSet(EKEY, expenses); renderContas(); },
+    async delExp(id){ expenses = expenses.filter(x=>x.id!==id); lsSet(EKEY, expenses); renderContas(); },
+    async putPart(aid, i, data){ await idb.put("parts", `${aid}_${i}`, data); },
+    async getPart(aid, i){ const v = await idb.get("parts", `${aid}_${i}`); if(v==null) throw new Error("parte ausente"); return v; },
+    async saveDoc(a){ docs = [...docs.filter(x=>x.id!==a.id), a]; docsChanged(); },
+    async delDoc(a){ for(let i=0;i<(a.parts||0);i++) await idb.del("parts", `${a.id}_${i}`); docs = docs.filter(x=>x.id!==a.id); docsChanged(); },
   };
 }
 
@@ -1033,39 +1491,55 @@ function localStore(){
 async function firebaseStore(){
   const V = "10.12.2";
   const { initializeApp } = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-app.js`);
-  const { getFirestore, collection, doc, setDoc, onSnapshot, writeBatch, deleteDoc } =
+  const { getFirestore, collection, doc, setDoc, getDoc, onSnapshot, writeBatch, deleteDoc } =
     await import(`https://www.gstatic.com/firebasejs/${V}/firebase-firestore.js`);
   const db = getFirestore(initializeApp(FIREBASE_CONFIG));
-  const col = collection(db, "viagens", TRIP_ID, "dias");
-  const seed = async () => { const b = writeBatch(db); SEED.forEach(d => b.set(doc(col, d.id), d)); await b.commit(); };
-
-  setSync(false, "Conectando…");
+  const C = name => collection(db, "viagens", TRIP_ID, name);
+  const col = C("dias"), ncol = C("notas"), ecol = C("despesas"), acol = C("anexos"), pcol = C("anexos_partes");
+  const fail = err => {
+    console.error(err);
+    setSync("err", err?.code==="permission-denied" ? "Sem permissão — confira as Regras do Firestore" : "Sem conexão com o Firebase");
+  };
+  const seed = async () => {
+    const b = writeBatch(db);
+    days.filter(d => !SEED.some(s=>s.id===d.id)).forEach(d => b.delete(doc(col, d.id)));
+    SEED.forEach(d => b.set(doc(col, d.id), d));
+    await b.commit();
+  };
+  setSync("demo", "Conectando…");
   onSnapshot(col, snap => {
-    if(snap.empty){ seed(); return; }
+    if(snap.empty){ seed().catch(fail); return; }
     days = sortDays(snap.docs.map(s => s.data()));
-    setSync(true, "Ao vivo • compartilhado");
-    if(!editing) renderAll();
-  }, err => { console.error(err); setSync(false, "Sem conexão"); });
-
-  const ncol = collection(db, "viagens", TRIP_ID, "notas");
-  onSnapshot(ncol, snap => { notes = snap.docs.map(s => s.data()); renderList(); drawNotes(); }, err => console.error(err));
-  const ecol = collection(db, "viagens", TRIP_ID, "despesas");
-  onSnapshot(ecol, snap => { expenses = snap.docs.map(s => s.data()); if(!eDraft) renderContas(); },
-             err => console.error(err));
-
-  return {
+    setSync("live", "Ao vivo • compartilhado");
+    if(!editing) renderAll(); else { renderHero(); renderStats(); }
+  }, fail);
+  onSnapshot(ncol, snap => { notes = snap.docs.map(s => s.data()); if(!editing) renderList(); drawNotes(); }, fail);
+  onSnapshot(ecol, snap => { expenses = snap.docs.map(s => s.data()); if(!eDraft) renderContas(); }, fail);
+  onSnapshot(acol, snap => { docs = snap.docs.map(s => s.data()); if(!editing) renderList(); drawDocs(); renderDocsTab(); }, fail);
+  const api = {
     save: d => setDoc(doc(col, d.id), d),
+    async delDay(id){
+      for(const a of docs.filter(a=>a.day===id)) await api.delDoc(a);
+      for(const n of notes.filter(n=>n.day===id)) await deleteDoc(doc(ncol, n.id));
+      await deleteDoc(doc(col, id));
+    },
+    reset: seed,
     saveExp: d => setDoc(doc(ecol, d.id), d),
     delExp: id => deleteDoc(doc(ecol, id)),
     saveNote: n => setDoc(doc(ncol, n.id), n),
     delNote: id => deleteDoc(doc(ncol, id)),
-    reset: seed
+    putPart: (aid, i, data) => setDoc(doc(pcol, `${aid}_${i}`), { a:aid, i, data }),
+    async getPart(aid, i){ const s = await getDoc(doc(pcol, `${aid}_${i}`)); if(!s.exists()) throw new Error("parte ausente"); return s.data().data; },
+    saveDoc: a => setDoc(doc(acol, a.id), a),
+    async delDoc(a){ for(let i=0;i<(a.parts||0);i++) await deleteDoc(doc(pcol, `${a.id}_${i}`)); await deleteDoc(doc(acol, a.id)); },
   };
+  return api;
 }
 
 /* ---------- Início ---------- */
-store = FIREBASE_CONFIG ? await firebaseStore().catch(err => { console.error(err); toast("Firebase indisponível — modo local"); return localStore(); })
-                        : localStore();
+store = FIREBASE_CONFIG
+  ? await firebaseStore().catch(err => { console.error(err); return localStore("⚠️ Firebase falhou — salvando só neste aparelho", "err"); })
+  : localStore();
 setInterval(renderCountdown, 60_000);
 setInterval(() => { wxKey = ""; loadWeather(); }, 3*36e5);
 </script>
