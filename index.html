@@ -1,0 +1,1073 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1e3a8a">
+<title>Roteiro EUA 2027 — Miami · Orlando · Nova York</title>
+<style>
+  :root{
+    --bg:#f1f5f9; --card:#fff; --ink:#0f172a; --muted:#64748b; --line:#e2e8f0;
+    --navy:#1e3a8a; --blue:#2563eb; --radius:18px;
+    --shadow:0 1px 2px rgba(15,23,42,.06),0 8px 24px -12px rgba(15,23,42,.18);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0}
+  body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--ink);line-height:1.4}
+  button,input,textarea{font:inherit;color:inherit}
+
+  /* ---------- HERO ---------- */
+  .hero{background:radial-gradient(1200px 400px at 10% -10%,#3b82f6 0%,transparent 60%),
+        radial-gradient(800px 300px at 100% 0%,#f97316 0%,transparent 55%),
+        linear-gradient(135deg,#1e3a8a,#312e81);
+        color:#fff;padding:22px 18px 70px;position:relative;overflow:hidden}
+  .hero-inner{max-width:780px;margin:0 auto;position:relative;z-index:1}
+  .eyebrow{font-size:12px;letter-spacing:.14em;text-transform:uppercase;opacity:.8;font-weight:600}
+  .hero h1{font-size:clamp(26px,6vw,38px);margin:6px 0 4px;letter-spacing:-.02em}
+  .hero p{margin:0;opacity:.85;font-size:15px}
+  .hero-top{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px}
+  .pill{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.14);backdrop-filter:blur(6px);font-size:13px;font-weight:600;border:1px solid rgba(255,255,255,.18)}
+  .dot{width:8px;height:8px;border-radius:50%;background:#fbbf24}
+  .dot.live{background:#22c55e;box-shadow:0 0 0 0 rgba(34,197,94,.6);animation:pulse 2s infinite}
+  @keyframes pulse{70%{box-shadow:0 0 0 8px rgba(34,197,94,0)}100%{box-shadow:0 0 0 0 rgba(34,197,94,0)}}
+  .icon-btn{border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.12);color:#fff;border-radius:12px;padding:8px 12px;cursor:pointer;font-weight:600;font-size:13px}
+  .countdown{margin-top:16px;display:flex;align-items:baseline;gap:8px}
+  .countdown b{font-size:40px;letter-spacing:-.03em;line-height:1}
+  .deco{position:absolute;right:-10px;bottom:-18px;font-size:120px;opacity:.12;transform:rotate(-12deg)}
+
+  /* ---------- STATS ---------- */
+  .wrap{max-width:780px;margin:-48px auto 0;padding:0 14px 110px;position:relative;z-index:2}
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;background:var(--card);border-radius:var(--radius);padding:12px;box-shadow:var(--shadow)}
+  .stat{text-align:center;padding:6px 2px}
+  .stat b{display:block;font-size:22px;letter-spacing:-.02em}
+  .stat span{font-size:11.5px;color:var(--muted)}
+
+  /* ---------- FILTER ---------- */
+  .filters{display:flex;gap:8px;overflow-x:auto;padding:16px 2px 6px;scrollbar-width:none;position:sticky;top:0;z-index:5;background:linear-gradient(var(--bg) 80%,transparent)}
+  .filters::-webkit-scrollbar{display:none}
+  .chip{flex:0 0 auto;border:1px solid var(--line);background:#fff;border-radius:999px;padding:8px 14px;font-size:14px;font-weight:600;cursor:pointer;display:inline-flex;gap:6px;align-items:center;transition:.15s}
+  .chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+
+  /* ---------- TIMELINE ---------- */
+  .segment{display:flex;align-items:center;gap:10px;margin:18px 4px 8px;font-weight:700;font-size:14px;color:var(--muted)}
+  .segment::after{content:"";flex:1;height:1px;background:var(--line)}
+  .segment .sw{width:10px;height:10px;border-radius:3px}
+  .day{display:grid;grid-template-columns:64px 1fr;gap:12px;background:var(--card);border-radius:var(--radius);padding:14px;margin-bottom:10px;box-shadow:var(--shadow);cursor:pointer;position:relative;border:2px solid transparent;transition:transform .12s,border-color .2s}
+  .day:active{transform:scale(.99)}
+  .day:hover{border-color:#cbd5e1}
+  .day.today{border-color:var(--blue)}
+  .day.flash{animation:flash 1.2s}
+  @keyframes flash{0%{background:#fef9c3}100%{background:#fff}}
+  .date{text-align:center;border-radius:14px;padding:8px 0;color:#fff;align-self:start}
+  .date b{display:block;font-size:24px;line-height:1;letter-spacing:-.02em}
+  .date span{font-size:11px;text-transform:uppercase;font-weight:700;letter-spacing:.06em;opacity:.9}
+  .body .row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .wd{font-size:13px;color:var(--muted);font-weight:600;text-transform:capitalize}
+  .edit-hint{font-size:12px;color:var(--blue);font-weight:700;opacity:.0;transition:.2s}
+  .day:hover .edit-hint{opacity:1}
+  .city{font-weight:800;font-size:17px;margin:2px 0 8px;letter-spacing:-.01em}
+  .tags{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+  .tag{font-size:12.5px;font-weight:700;padding:4px 10px;border-radius:999px}
+  .detail{font-size:14.5px;color:#334155;white-space:pre-wrap;word-break:break-word}
+  .detail.empty{color:#94a3b8;font-style:italic}
+  .meta{font-size:11.5px;color:#94a3b8;margin-top:8px}
+  /* ---------- PESSOAS / CLIMA ---------- */
+  .who-opts .opt{padding:9px 14px}
+  .who-opts .opt i{width:10px;height:10px;border-radius:50%;display:inline-block;background:var(--c)}
+  .wx{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;font-weight:700;padding:3px 9px;border-radius:999px;background:#f1f5f9;color:#334155;white-space:nowrap}
+  .wx.prev{background:#e0f2fe;color:#075985}
+  .wx em{font-style:normal;font-weight:600;opacity:.7}
+  .wx-legend{display:inline-flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:6px}
+  /* ---------- SUGESTÕES ---------- */
+  .notes{margin-top:10px;display:flex;flex-direction:column;gap:6px}
+  .note{display:flex;gap:8px;align-items:flex-start;font-size:13.5px;background:color-mix(in srgb,var(--pc) 8%,#fff);border-left:3px solid var(--pc);border-radius:8px;padding:7px 10px}
+  .note .who{font-weight:800;color:var(--pc);white-space:nowrap}
+  .note .txt{flex:1;color:#334155;word-break:break-word}
+  .note a{color:var(--pc);font-weight:700;text-decoration:none;white-space:nowrap}
+  .note .x{border:0;background:none;color:#94a3b8;cursor:pointer;font-size:16px;line-height:1;padding:0 2px}
+  .note-add{display:flex;gap:8px;margin-top:8px}
+  .note-add input{flex:1}
+  .note-add button{border:0;border-radius:14px;padding:0 16px;font-weight:800;color:#fff;cursor:pointer}
+  .me{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;margin-top:6px;color:var(--muted)}
+  .me i{width:10px;height:10px;border-radius:50%;display:inline-block}
+  .badge-today{position:absolute;top:-9px;right:14px;background:var(--blue);color:#fff;font-size:11px;font-weight:800;padding:3px 9px;border-radius:999px}
+
+  /* ---------- SHEET (editor) ---------- */
+  .backdrop{position:fixed;inset:0;background:rgba(15,23,42,.45);opacity:0;pointer-events:none;transition:.25s;z-index:40}
+  .backdrop.open{opacity:1;pointer-events:auto}
+  .sheet{position:fixed;left:0;right:0;bottom:0;max-height:92vh;overflow:auto;background:#fff;border-radius:24px 24px 0 0;padding:10px 18px calc(18px + env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .3s cubic-bezier(.2,.8,.2,1);z-index:50}
+  .sheet.open{transform:none}
+  @media(min-width:720px){
+    .sheet{left:50%;right:auto;bottom:auto;top:50%;width:560px;border-radius:24px;transform:translate(-50%,-45%) scale(.96);opacity:0;pointer-events:none;transition:.25s}
+    .sheet.open{transform:translate(-50%,-50%) scale(1);opacity:1;pointer-events:auto}
+    .grab{display:none}
+  }
+  .grab{width:42px;height:5px;border-radius:3px;background:#cbd5e1;margin:0 auto 12px}
+  .sheet h2{margin:0;font-size:20px;letter-spacing:-.01em}
+  .sheet .sub{color:var(--muted);font-size:14px;margin:2px 0 6px;text-transform:capitalize}
+  .label{font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:18px 0 8px}
+  .opts{display:flex;flex-wrap:wrap;gap:8px}
+  .opt{border:1.5px solid var(--line);background:#fff;border-radius:14px;padding:10px 14px;font-weight:700;font-size:14px;cursor:pointer;display:inline-flex;gap:6px;align-items:center;transition:.12s}
+  .opt.on{border-color:var(--c,#0f172a);background:color-mix(in srgb,var(--c,#0f172a) 12%,#fff);color:var(--c,#0f172a)}
+  .mini{border:1px dashed #cbd5e1;background:#f8fafc;border-radius:999px;padding:6px 11px;font-size:13px;font-weight:600;cursor:pointer}
+  .mini:hover{background:#eef2ff}
+  input[type=text],textarea{width:100%;border:1.5px solid var(--line);border-radius:14px;padding:12px 14px;font-size:16px;outline:none;background:#fff}
+  input[type=text]:focus,textarea:focus{border-color:var(--blue)}
+  textarea{min-height:96px;resize:vertical}
+  .actions{display:flex;gap:10px;margin-top:20px;position:sticky;bottom:0;background:#fff;padding-top:8px}
+  .btn{flex:1;border:0;border-radius:14px;padding:14px;font-weight:800;font-size:15px;cursor:pointer}
+  .btn.primary{background:var(--ink);color:#fff}
+  .btn.ghost{background:#f1f5f9}
+  .hidden{display:none!important}
+
+  /* ---------- FOOTER / TOAST ---------- */
+  .foot{text-align:center;color:var(--muted);font-size:12.5px;margin-top:24px}
+  .foot button{border:0;background:none;color:var(--blue);font-weight:700;cursor:pointer;font-size:12.5px}
+  /* ---------- TABS ---------- */
+  .tabbar{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:4px;padding:5px;background:rgba(15,23,42,.88);backdrop-filter:blur(12px);border-radius:999px;z-index:30;box-shadow:0 10px 30px -8px rgba(15,23,42,.5)}
+  .tab{border:0;background:none;color:#cbd5e1;padding:10px 20px;border-radius:999px;font-weight:700;font-size:14.5px;cursor:pointer;display:flex;gap:7px;align-items:center;transition:.2s}
+  .tab.on{background:#fff;color:var(--ink)}
+
+  /* ---------- CONTAS ---------- */
+  .bal{background:var(--card);border-radius:var(--radius);padding:18px;box-shadow:var(--shadow);text-align:center}
+  .bal .lbl{font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+  .bal .big{font-size:clamp(26px,7vw,34px);font-weight:800;letter-spacing:-.03em;margin:6px 0 2px}
+  .bal .who{font-size:15px;color:#334155}
+  .bal.zero .big{color:#059669}
+  .flow{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:12px}
+  .av{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:800;font-size:16px}
+  .arrow{flex:0 1 120px;height:2px;background:linear-gradient(90deg,#cbd5e1,#0f172a);position:relative}
+  .arrow::after{content:"";position:absolute;right:-2px;top:-5px;border:6px solid transparent;border-left-color:#0f172a}
+  .people{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+  .pcard{background:var(--card);border-radius:var(--radius);padding:14px;box-shadow:var(--shadow)}
+  .pcard .nm{display:flex;align-items:center;gap:8px;font-weight:800;margin-bottom:8px}
+  .pcard .av{width:28px;height:28px;font-size:12px}
+  .kv{display:flex;justify-content:space-between;font-size:13.5px;color:var(--muted);padding:2px 0}
+  .kv b{color:var(--ink)}
+  .row-btns{display:flex;gap:10px;margin:14px 0 4px}
+  .exp{display:grid;grid-template-columns:44px 1fr auto;gap:12px;align-items:center;background:var(--card);border-radius:16px;padding:12px 14px;margin-bottom:8px;box-shadow:var(--shadow);cursor:pointer;border:2px solid transparent}
+  .exp:hover{border-color:#cbd5e1}
+  .exp .ic{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;font-size:20px;background:#f1f5f9}
+  .exp .t{font-weight:700;font-size:15px}
+  .exp .s{font-size:12.5px;color:var(--muted)}
+  .exp .v{text-align:right;font-weight:800}
+  .exp .v small{display:block;font-weight:700;font-size:12px}
+  .empty-box{text-align:center;color:var(--muted);padding:30px 10px;font-size:14px}
+  .how{background:var(--card);border-radius:16px;padding:12px 16px;margin-top:16px;box-shadow:var(--shadow);font-size:13.5px;color:#334155}
+  .how summary{font-weight:700;cursor:pointer}
+  .how li{margin:4px 0}
+  .money{position:relative}
+  .money span{position:absolute;left:14px;top:50%;transform:translateY(-50%);color:var(--muted);font-weight:700}
+  .money input{padding-left:46px!important}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .two small{display:block;font-size:12px;color:var(--muted);font-weight:700;margin-bottom:4px}
+  .preview{margin-top:16px;background:#f8fafc;border:1px solid var(--line);border-radius:14px;padding:12px 14px;font-size:14px}
+  .preview .err{color:#dc2626;font-weight:700}
+  .btn.danger{background:#fee2e2;color:#b91c1c;flex:0 0 auto;padding:14px 16px}
+  input[type=date]{width:100%;border:1.5px solid var(--line);border-radius:14px;padding:11px 14px;font-size:16px;background:#fff}
+
+  /* ---------- FILAS ---------- */
+  .q-btn{margin-top:10px;display:inline-flex;align-items:center;gap:6px;border:0;border-radius:12px;padding:8px 12px;font-weight:800;font-size:13px;cursor:pointer;background:#ede9fe;color:#6d28d9}
+  .q-btn:hover{background:#ddd6fe}
+  .q-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px;font-size:12.5px;color:var(--muted)}
+  .q-head button{border:1px solid var(--line);background:#fff;border-radius:10px;padding:6px 10px;font-weight:700;cursor:pointer;font-size:12.5px}
+  .q-sum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}
+  .q-sum div{background:#f8fafc;border-radius:12px;padding:10px;text-align:center}
+  .q-sum b{display:block;font-size:20px}
+  .q-sum span{font-size:11.5px;color:var(--muted)}
+  .q-row{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;padding:10px 2px;border-bottom:1px solid #f1f5f9}
+  .q-row .n{font-weight:700;font-size:14.5px}
+  .q-row .st{font-size:12px;color:var(--muted)}
+  .q-min{min-width:62px;text-align:center;font-weight:800;border-radius:10px;padding:6px 8px;font-size:14px}
+  .q-min.g{background:#dcfce7;color:#15803d}.q-min.y{background:#fef9c3;color:#a16207}.q-min.o{background:#ffedd5;color:#c2410c}.q-min.r{background:#fee2e2;color:#b91c1c}.q-min.c{background:#f1f5f9;color:#94a3b8;font-size:12px}
+  .q-search{margin-top:6px}
+  .q-credit{text-align:center;font-size:12px;color:var(--muted);margin-top:14px}
+  .q-credit a{color:var(--blue);font-weight:700}
+  .toast{position:fixed;left:50%;bottom:90px;transform:translate(-50%,120px);background:var(--ink);color:#fff;padding:12px 18px;border-radius:14px;font-weight:600;font-size:14px;z-index:60;transition:.3s;box-shadow:var(--shadow)}
+  .toast.show{transform:translate(-50%,0)}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="hero-inner">
+    <div class="hero-top">
+      <span class="pill" id="syncPill"><span class="dot" id="syncDot"></span><span id="syncText">Modo demonstração</span></span>
+      <button class="icon-btn" id="shareBtn">↗ Compartilhar</button>
+    </div>
+    <div class="eyebrow">Planejamento de viagem • Estados Unidos</div>
+    <h1>Roteiro EUA 2027</h1>
+    <p>Miami, Orlando e Nova York • 17 jan – 04 fev</p>
+    <div class="countdown" id="countdown"></div>
+  </div>
+  <div class="deco">✈️</div>
+</header>
+
+<main class="wrap">
+<div id="viewRoteiro">
+  <section class="stats" id="stats"></section>
+  <nav class="filters" id="filters"></nav>
+  <section id="list"></section>
+  <div class="foot">
+    Toque em um dia para editar a cidade, o que fazer e os detalhes.<br>
+    <span class="wx-legend"><span class="wx prev">Azul = previsão real</span><span class="wx">Cinza = média dos últimos 3 anos</span></span><br>
+    Clima: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a><br>
+    <button id="resetBtn">Restaurar roteiro original</button>
+  </div>
+</div>
+
+<div id="viewContas" class="hidden">
+  <section class="bal" id="balCard"></section>
+  <section class="people" id="people"></section>
+  <div class="row-btns">
+    <button class="btn primary" id="addExpBtn">+ Nova despesa</button>
+    <button class="btn ghost" id="settleBtn">🤝 Registrar acerto</button>
+  </div>
+  <div class="segment">Despesas</div>
+  <section id="expList"></section>
+  <details class="how">
+    <summary>Como o cálculo funciona</summary>
+    <ul>
+      <li><b>Metade cada:</b> o valor é dividido 50/50.</li>
+      <li><b>Por consumo:</b> informe o que foi só de cada um (ex.: o prato de cada). O restante — taxa, gorjeta, entrada dividida — é rateado igual ou proporcional ao consumo.</li>
+      <li><b>Valores exatos:</b> você digita a parte de cada um; o outro campo completa sozinho.</li>
+      <li><b>Só de um:</b> quem pagou cobriu algo que é 100% do outro (ex.: ingresso).</li>
+      <li><b>Acerto:</b> registra quando um devolve dinheiro ao outro e abate do saldo.</li>
+    </ul>
+    Para cada despesa, quem pagou fica com crédito igual à parte do outro. No fim, os créditos se compensam e sobra um único valor a devolver.
+  </details>
+</div>
+</main>
+
+<nav class="tabbar">
+  <button class="tab on" data-view="Roteiro">🗓️ Roteiro</button>
+  <button class="tab" data-view="Contas">💵 Contas</button>
+</nav>
+
+<!-- Editor de despesa -->
+<div class="backdrop" id="expBackdrop"></div>
+<aside class="sheet" id="expSheet" role="dialog" aria-modal="true">
+  <div class="grab"></div>
+  <h2 id="eTitle">Nova despesa</h2>
+
+  <div class="label">Descrição</div>
+  <input type="text" id="eDesc" placeholder="Ex.: Jantar Cheesecake Factory">
+
+  <div class="label">Valor total</div>
+  <div class="money"><span>US$</span><input type="text" id="eTotal" inputmode="decimal" placeholder="0,00"></div>
+
+  <div class="label" id="ePayerLbl">Quem pagou</div>
+  <div class="opts" id="ePayer"></div>
+
+  <div id="eSplitWrap">
+    <div class="label">Como dividir</div>
+    <div class="opts" id="eModes"></div>
+    <div id="eSplit" style="margin-top:12px"></div>
+  </div>
+
+  <div class="preview" id="ePreview"></div>
+
+  <div class="label">Data</div>
+  <input type="date" id="eDate">
+
+  <div class="actions">
+    <button class="btn danger hidden" id="eDel">🗑</button>
+    <button class="btn ghost" id="eCancel">Cancelar</button>
+    <button class="btn primary" id="eSave">Salvar</button>
+  </div>
+</aside>
+
+<!-- Editor -->
+<div class="backdrop" id="backdrop"></div>
+<aside class="sheet" id="sheet" role="dialog" aria-modal="true">
+  <div class="grab"></div>
+  <h2 id="sTitle"></h2>
+  <div class="sub" id="sSub"></div>
+
+  <div class="label">Cidade</div>
+  <div class="opts" id="sCities"></div>
+  <input type="text" id="sCityOther" class="hidden" placeholder="Qual cidade?" style="margin-top:8px">
+
+  <div class="label">O que fazer</div>
+  <div class="opts" id="sTypes"></div>
+
+  <div id="parkBox" class="hidden">
+    <div class="label">Qual parque? <span style="text-transform:none;letter-spacing:0;font-weight:600">(toque para adicionar)</span></div>
+    <div class="opts" id="sParks"></div>
+  </div>
+
+  <div class="label">Detalhes</div>
+  <textarea id="sDetail" placeholder="Ex.: Epic Universe — chegar na abertura, almoço no parque…"></textarea>
+
+  <div class="label">Quem é você?</div>
+  <div class="opts who-opts" id="sWho"></div>
+  <input type="hidden" id="sName">
+
+  <div class="label">💡 Sugestões e observações</div>
+  <div class="notes" id="sNotes"></div>
+  <div class="note-add">
+    <input type="text" id="sNoteTxt" placeholder="Ex.: Almoçar no Toothsome Chocolate Emporium">
+    <button id="sNoteAdd" style="background:var(--ink)">+</button>
+  </div>
+  <div class="me" id="sMe"></div>
+
+  <div class="actions">
+    <button class="btn ghost" id="cancelBtn">Cancelar</button>
+    <button class="btn primary" id="saveBtn">Salvar</button>
+  </div>
+</aside>
+
+<!-- Filas ao vivo -->
+<div class="backdrop" id="qBackdrop"></div>
+<aside class="sheet" id="qSheet" role="dialog" aria-modal="true">
+  <div class="grab"></div>
+  <h2>⏱️ Filas ao vivo</h2>
+  <div class="opts" id="qParks" style="margin-top:10px"></div>
+  <div class="q-head"><span id="qStatus"></span><button id="qRefresh">↻ Atualizar</button></div>
+  <div class="q-sum" id="qSum"></div>
+  <input type="text" id="qSearch" class="q-search" placeholder="Buscar atração…">
+  <div class="opts" style="margin-top:10px"><button class="opt on" data-qsort="wait">Maior espera</button><button class="opt" data-qsort="name">A–Z</button></div>
+  <div id="qList" style="margin-top:6px"></div>
+  <div class="q-credit">Powered by <a href="https://www.themeparks.wiki/" target="_blank" rel="noopener">ThemeParks.wiki</a> • tempos informados pelos próprios parques</div>
+  <div class="actions"><button class="btn ghost" id="qClose">Fechar</button></div>
+</aside>
+
+<div class="toast" id="toast"></div>
+
+<script type="module">
+/* =========================================================
+   CONFIGURAÇÃO
+   Para compartilhar edições entre todos, cole aqui a config
+   do seu projeto Firebase (Console → Configurações do projeto
+   → Seus apps → Web). Deixe null para o modo demonstração
+   (salva só neste navegador).
+   ========================================================= */
+const FIREBASE_CONFIG = null;
+/* Exemplo:
+const FIREBASE_CONFIG = {apiKey: "AIzaSyAWgv7yMRXnpURGJ-m6kpI-iajEYYdvD90",
+  authDomain: "roteiro-eua.firebaseapp.com",
+  projectId: "roteiro-eua",
+  storageBucket: "roteiro-eua.firebasestorage.app",
+  messagingSenderId: "1031239062170",
+  appId: "1:1031239062170:web:5e30324450bc60b1978523"};
+*/
+const TRIP_ID = "eua-2027";
+const TRIP_START = "2027-01-17";
+const TRIP_END = "2027-02-04";
+
+/* ---------- Catálogos ---------- */
+const CITIES = {
+  "Miami":     { emoji:"🌊", color:"#0891b2" },
+  "Orlando":   { emoji:"🎡", color:"#ea580c" },
+  "Nova York": { emoji:"🗽", color:"#4f46e5" },
+};
+const OTHER_CITY_COLOR = "#64748b";
+const TYPES = {
+  parque:  { label:"Parque",       emoji:"🎢", color:"#7c3aed" },
+  compras: { label:"Compras",      emoji:"🛍️", color:"#db2777" },
+  passeio: { label:"Passeio",      emoji:"📸", color:"#0284c7" },
+  livre:   { label:"Dia livre",    emoji:"🌴", color:"#059669" },
+  voo:     { label:"Voo/Desloc.",  emoji:"✈️", color:"#475569" },
+  outros:  { label:"Outros",       emoji:"✨", color:"#d97706" },
+};
+const PARKS = ["Epic Universe","Islands of Adventure","Universal Studios","Magic Kingdom","EPCOT","Hollywood Studios","Animal Kingdom","Disney Springs"];
+
+/* ---------- Roteiro original (do PDF) ---------- */
+const SEED = [
+  ["2027-01-17","Miami",    ["voo"],              "Chegada em Miami (18h30) / Ida para Orlando"],
+  ["2027-01-18","Orlando",  ["outros"],           "Chegada de Joana e Igor em Miami às 19h30"],
+  ["2027-01-19","Orlando",  ["voo","compras"],    "Ida para a casa em Orlando / Mercado"],
+  ["2027-01-20","Orlando",  ["parque"],           "Epic Universe"],
+  ["2027-01-21","Orlando",  ["parque"],           "Islands of Adventure"],
+  ["2027-01-22","Orlando",  ["compras","livre"],  "Outlet / Descanso"],
+  ["2027-01-23","Orlando",  ["parque"],           "Universal Studios"],
+  ["2027-01-24","Orlando",  ["outros","livre"],   "Igreja / Tarde livre / Disney Springs"],
+  ["2027-01-25","Orlando",  ["parque"],           "Parque Disney"],
+  ["2027-01-26","Orlando",  ["livre"],            ""],
+  ["2027-01-27","Orlando",  ["parque"],           "Epic Universe"],
+  ["2027-01-28","Orlando",  ["parque"],           "Islands of Adventure / Universal Studios"],
+  ["2027-01-29","Nova York",["voo","passeio"],    "Voo Orlando – Nova York / Passeios em NY"],
+  ["2027-01-30","Nova York",["passeio"],          ""],
+  ["2027-01-31","Nova York",["passeio"],          ""],
+  ["2027-02-01","Nova York",["compras","voo"],    "Outlet Jersey Gardens / Voo à noite para Orlando"],
+  ["2027-02-02","Orlando",  ["livre"],            ""],
+  ["2027-02-03","Orlando",  ["livre"],            ""],
+  ["2027-02-04","Miami",    ["voo"],              "Ida para Miami / Voo de volta para o Brasil (19h30)"],
+].map(([id,city,types,detail]) => ({ id, city, types, detail, by:"", at:0 }));
+
+/* ---------- Estado ---------- */
+let days = [];
+let filter = "Todas";
+let editing = null;
+let draft = null;
+let store;
+
+/* ---------- Utilidades ---------- */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const dt = id => new Date(id + "T12:00:00");
+const weekday = id => dt(id).toLocaleDateString("pt-BR",{weekday:"long"});
+const mon = id => dt(id).toLocaleDateString("pt-BR",{month:"short"}).replace(".","");
+const todayId = () => { const d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); };
+const cityColor = c => CITIES[c]?.color || OTHER_CITY_COLOR;
+const cityEmoji = c => CITIES[c]?.emoji || "📍";
+function ago(ts){
+  if(!ts) return "";
+  const s = Math.round((Date.now()-ts)/1000);
+  if(s<60) return "agora";
+  if(s<3600) return `há ${Math.floor(s/60)} min`;
+  if(s<86400) return `há ${Math.floor(s/3600)} h`;
+  return new Date(ts).toLocaleDateString("pt-BR");
+}
+function toast(msg){ const t=$("#toast"); t.textContent=msg; t.classList.add("show"); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove("show"),2200); }
+
+/* ---------- Render ---------- */
+function renderCountdown(){
+  const t = dt(todayId()), s = dt(TRIP_START), e = dt(TRIP_END);
+  const diff = Math.round((s - t)/86400000);
+  const el = $("#countdown");
+  if(diff > 0) el.innerHTML = `<b>${diff}</b><span>dias para embarcar</span>`;
+  else if(t <= e) el.innerHTML = `<b>Dia ${Math.round((t-s)/86400000)+1}</b><span>de ${days.length} • boa viagem!</span>`;
+  else el.innerHTML = `<b>✔</b><span>Viagem concluída</span>`;
+}
+
+function renderStats(){
+  const n = k => days.filter(d => d.types.includes(k)).length;
+  $("#stats").innerHTML = [
+    [days.length,"dias"],[n("parque"),"🎢 parques"],[n("compras"),"🛍️ compras"],[n("livre"),"🌴 livres"]
+  ].map(([v,l]) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`).join("");
+}
+
+function renderFilters(){
+  const cities = ["Todas", ...new Set(days.map(d=>d.city))];
+  if(!cities.includes(filter)) filter = "Todas";
+  $("#filters").innerHTML = cities.map(c => {
+    const count = c==="Todas" ? days.length : days.filter(d=>d.city===c).length;
+    return `<button class="chip ${c===filter?"on":""}" data-c="${esc(c)}">${c==="Todas"?"🗺️":cityEmoji(c)} ${esc(c)} <span style="opacity:.55">${count}</span></button>`;
+  }).join("");
+}
+
+/* ---------- Sugestões por dia (cada pessoa com sua cor) ---------- */
+let notes = [];
+const PALETTE = ["#7c3aed","#059669","#db2777","#0891b2","#ca8a04","#dc2626","#4f46e5","#65a30d"];
+const TRAVELERS = { "Gustavo":"#2563eb", "Igor":"#ea580c", "Joana":"#059669", "Vanessa":"#db2777" };
+function drawWho(){
+  const cur = $("#sName").value;
+  $("#sWho").innerHTML = Object.entries(TRAVELERS).map(([n,c]) =>
+    `<button class="opt ${cur===n?"on":""}" style="--c:${c}" data-who="${n}"><i></i>${n}</button>`).join("");
+}
+$("#sWho").addEventListener("click", e => {
+  const b = e.target.closest("[data-who]"); if(!b) return;
+  $("#sName").value = b.dataset.who; localStorage.setItem("roteiro-nome", b.dataset.who);
+  drawWho(); drawNotes();
+});
+function personColor(name){
+  const n = (name||"").trim().toLowerCase();
+  for(const [k,c] of Object.entries(TRAVELERS)) if(n.startsWith(k.toLowerCase())) return c;
+  let h = 0; for(const c of n) h = (h*31 + c.charCodeAt(0)) >>> 0;
+  return PALETTE[h % PALETTE.length];
+}
+const mapUrl = t => "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(t);
+function notesHtml(dayId, editable){
+  const list = notes.filter(n=>n.day===dayId).sort((a,b)=>a.at-b.at);
+  if(!list.length) return editable ? `<div style="color:#94a3b8;font-size:13.5px">Nenhuma sugestão ainda.</div>` : "";
+  return `<div class="notes">${list.map(n=>`<div class="note" style="--pc:${personColor(n.by)}">
+      <span class="who">${esc(n.by||"Anônimo")}</span><span class="txt">${esc(n.text)}</span>
+      <a href="${mapUrl(n.text)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">📍</a>
+      ${editable?`<button class="x" data-del="${n.id}" title="Remover">×</button>`:""}
+    </div>`).join("")}</div>`;
+}
+function drawNotes(){
+  if(!editing) return;
+  $("#sNotes").innerHTML = notesHtml(editing.id, true);
+  const nm = $("#sName").value.trim();
+  $("#sMe").innerHTML = nm ? `<i style="background:${personColor(nm)}"></i>Suas sugestões aparecem nesta cor` : "Escolha quem é você acima para adicionar";
+  $("#sNoteAdd").style.background = nm ? personColor(nm) : "#94a3b8";
+}
+async function addNote(){
+  const nm = $("#sName").value.trim(), txt = $("#sNoteTxt").value.trim();
+  if(!nm){ $("#sWho").scrollIntoView({block:"center",behavior:"smooth"}); return toast("Escolha quem é você primeiro"); }
+  if(!txt) return;
+  localStorage.setItem("roteiro-nome", nm);
+  const n = { id:"n"+Date.now().toString(36)+Math.random().toString(36).slice(2,5), day:editing.id, text:txt, by:nm, at:Date.now() };
+  $("#sNoteTxt").value = "";
+  try{ await store.saveNote(n); }catch(err){ console.error(err); toast("Erro ao salvar sugestão"); }
+}
+$("#sNoteAdd").onclick = addNote;
+$("#sNoteTxt").addEventListener("keydown", e => { if(e.key==="Enter"){ e.preventDefault(); addNote(); } });
+$("#sNotes").addEventListener("click", async e => {
+  const b = e.target.closest("[data-del]"); if(!b) return;
+  if(confirm("Remover esta sugestão?")) await store.delNote(b.dataset.del);
+});
+
+/* ---------- Previsão do tempo (Open-Meteo, grátis, sem chave) ----------
+   • Até 16 dias à frente: previsão real.
+   • Mais longe: média do mesmo dia nos últimos 3 anos (referência).      */
+const COORDS = { "Miami":[25.7617,-80.1918], "Orlando":[28.5384,-81.3789], "Nova York":[40.7128,-74.0060] };
+const FORECAST_DAYS = 16;
+let weather = {};   // weather[city][YYYY-MM-DD] = {kind,max,min,rain,code}
+const wxIcon = (code, rain, min) => {
+  if(code!=null){
+    if(code===0) return "☀️"; if(code<=2) return "🌤️"; if(code===3) return "☁️"; if(code<=48) return "🌫️";
+    if(code>=71 && code<=77 || code===85 || code===86) return "❄️"; if(code>=95) return "⛈️"; return "🌧️";
+  }
+  if(rain>=50) return min<=0 ? "🌨️" : "🌧️"; if(rain>=25) return "🌦️"; return min<=2 ? "🥶" : "⛅";
+};
+function weatherHtml(d){
+  const w = weather[d.city]?.[d.id];
+  if(!w) return "";
+  const t = `${Math.round(w.max)}° / ${Math.round(w.min)}°`;
+  const title = w.kind==="prev" ? `Previsão: chuva ${w.rain}%` : `Média ${w.years}: chuva em ${w.rain}% dos anos`;
+  return `<span class="wx ${w.kind==="prev"?"prev":""}" title="${title}">${wxIcon(w.code,w.rain,w.min)} ${t} <em>💧${w.rain}%</em></span>`;
+}
+function cacheGet(k, ttl){ try{ const c = JSON.parse(localStorage.getItem(k)); if(c && Date.now()-c.t < ttl) return c.v; }catch{} return null; }
+function cacheSet(k, v){ try{ localStorage.setItem(k, JSON.stringify({t:Date.now(), v})); }catch{} }
+async function getJSON(url){ const r = await fetch(url); if(!r.ok) throw new Error(r.status); return r.json(); }
+async function coordsOf(city){
+  if(COORDS[city]) return COORDS[city];
+  const k = "wx-geo-" + city, c = cacheGet(k, 365*864e5); if(c) return c;
+  const j = await getJSON(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1&language=pt`);
+  if(!j.results?.length) return null;
+  const v = [j.results[0].latitude, j.results[0].longitude]; cacheSet(k, v); return v;
+}
+const addDays = (id, n) => { const x = dt(id); x.setDate(x.getDate()+n); return x.toISOString().slice(0,10); };
+async function loadCityWeather(city, ids){
+  const ll = await coordsOf(city); if(!ll) return;
+  const [lat, lon] = ll, out = {};
+  const today = todayId(), limit = addDays(today, FORECAST_DAYS-1);
+  const near = ids.filter(id => id>=today && id<=limit);
+  const far  = ids.filter(id => !near.includes(id));
+
+  if(near.length){
+    const k = `wx-prev-${city}`; let v = cacheGet(k, 3*36e5);
+    if(!v){
+      const j = await getJSON(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=${FORECAST_DAYS}`);
+      v = {}; j.daily.time.forEach((t,i) => v[t] = { kind:"prev", code:j.daily.weather_code[i], max:j.daily.temperature_2m_max[i], min:j.daily.temperature_2m_min[i], rain:j.daily.precipitation_probability_max[i] ?? 0 });
+      cacheSet(k, v);
+    }
+    near.forEach(id => { if(v[id]) out[id] = v[id]; });
+  }
+  if(far.length){
+    const yNow = +today.slice(0,4), years = [yNow-3, yNow-2, yNow-1];
+    const k = `wx-clima-${city}-${TRIP_START}-${years[0]}`; let v = cacheGet(k, 30*864e5);
+    if(!v){
+      v = {};
+      const startMD = TRIP_START.slice(5), endMD = TRIP_END.slice(5), cross = endMD < startMD;
+      for(const y of years){
+        const s = `${y}-${startMD}`, e = `${cross?y+1:y}-${endMD}`;
+        const j = await getJSON(`https://archive-api.open-meteo.com/v1/archive?latitude=${lat}&longitude=${lon}&start_date=${s}&end_date=${e}&daily=temperature_2m_max,temperature_2m_min,precipitation_sum&timezone=auto`);
+        j.daily.time.forEach((t,i) => {
+          const md = t.slice(5), a = v[md] ||= { max:0, min:0, wet:0, n:0 };
+          if(j.daily.temperature_2m_max[i]==null) return;
+          a.max += j.daily.temperature_2m_max[i]; a.min += j.daily.temperature_2m_min[i];
+          a.wet += (j.daily.precipitation_sum[i] ?? 0) >= 1 ? 1 : 0; a.n++;
+        });
+      }
+      cacheSet(k, v);
+    }
+    far.forEach(id => { const a = v[id.slice(5)]; if(a?.n) out[id] = { kind:"clima", code:null, max:a.max/a.n, min:a.min/a.n, rain:Math.round(100*a.wet/a.n), years:`${years[0]}–${years[2]}` }; });
+  }
+  weather[city] = { ...(weather[city]||{}), ...out };
+}
+let wxBusy = false, wxKey = "";
+async function loadWeather(){
+  const key = days.map(d=>d.id+d.city).join("|");
+  if(wxBusy || key===wxKey) return;
+  wxBusy = true; wxKey = key;
+  const byCity = {}; days.forEach(d => (byCity[d.city] ||= []).push(d.id));
+  await Promise.all(Object.entries(byCity).map(([c, ids]) => loadCityWeather(c, ids).catch(err => console.warn("Clima", c, err))));
+  wxBusy = false;
+  if(!editing) renderList();
+  if(key !== days.map(d=>d.id+d.city).join("|")) loadWeather();   // cidade mudou durante o carregamento
+}
+
+function renderList(){
+  const today = todayId();
+  let html = "", lastCity = null;
+  days.filter(d => filter==="Todas" || d.city===filter).forEach(d => {
+    if(d.city !== lastCity){
+      html += `<div class="segment"><span class="sw" style="background:${cityColor(d.city)}"></span>${cityEmoji(d.city)} ${esc(d.city)}</div>`;
+      lastCity = d.city;
+    }
+    const tags = d.types.map(k => TYPES[k] ? `<span class="tag" style="background:color-mix(in srgb,${TYPES[k].color} 12%,#fff);color:${TYPES[k].color}">${TYPES[k].emoji} ${TYPES[k].label}</span>` : "").join("");
+    html += `
+      <article class="day ${d.id===today?"today":""}" data-id="${d.id}">
+        ${d.id===today?'<span class="badge-today">HOJE</span>':""}
+        <div class="date" style="background:${cityColor(d.city)}">
+          <b>${d.id.slice(8)}</b><span>${mon(d.id)}</span>
+        </div>
+        <div class="body">
+          <div class="row"><span class="wd">${weekday(d.id)}</span>${weatherHtml(d)}</div>
+          <div class="city">${esc(d.city)}</div>
+          ${tags?`<div class="tags">${tags}</div>`:""}
+          <div class="detail ${d.detail?"":"empty"}">${d.detail?esc(d.detail):"Sem detalhes — toque para adicionar"}</div>
+          ${queueBtn(d)}
+          ${notesHtml(d.id,false)}
+          ${d.by||d.at?`<div class="meta">Editado ${d.by?"por "+esc(d.by)+" ":""}${ago(d.at)}</div>`:""}
+        </div>
+      </article>`;
+  });
+  $("#list").innerHTML = html;
+}
+
+function renderAll(){ renderCountdown(); renderStats(); renderFilters(); renderList(); loadWeather(); }
+
+/* ---------- Editor ---------- */
+function openEditor(id){
+  editing = days.find(d => d.id===id);
+  if(!editing) return;
+  draft = { ...editing, types:[...editing.types] };
+  $("#sTitle").textContent = dt(id).toLocaleDateString("pt-BR",{day:"2-digit",month:"long"});
+  $("#sSub").textContent = weekday(id);
+  $("#sDetail").value = draft.detail;
+  const saved = localStorage.getItem("roteiro-nome") || "";
+  $("#sName").value = TRAVELERS[saved] ? saved : "";
+  drawWho();
+  const known = Object.keys(CITIES).includes(draft.city);
+  $("#sCityOther").value = known ? "" : draft.city;
+  $("#sCityOther").classList.toggle("hidden", known);
+  $("#sNoteTxt").value = "";
+  drawEditor(); drawNotes();
+  $("#sheet").classList.add("open"); $("#backdrop").classList.add("open");
+  document.body.style.overflow="hidden";
+}
+function closeEditor(){
+  $("#sheet").classList.remove("open"); $("#backdrop").classList.remove("open");
+  document.body.style.overflow=""; editing = draft = null;
+}
+function drawEditor(){
+  const known = Object.keys(CITIES).includes(draft.city);
+  $("#sCities").innerHTML =
+    Object.entries(CITIES).map(([c,v]) => `<button class="opt ${draft.city===c?"on":""}" style="--c:${v.color}" data-city="${c}">${v.emoji} ${c}</button>`).join("") +
+    `<button class="opt ${!known?"on":""}" style="--c:${OTHER_CITY_COLOR}" data-city="__other">📍 Outra</button>`;
+  $("#sTypes").innerHTML = Object.entries(TYPES).map(([k,v]) =>
+    `<button class="opt ${draft.types.includes(k)?"on":""}" style="--c:${v.color}" data-type="${k}">${v.emoji} ${v.label}</button>`).join("");
+  $("#parkBox").classList.toggle("hidden", !draft.types.includes("parque"));
+  $("#sParks").innerHTML = PARKS.map(p => `<button class="mini" data-park="${p}">+ ${p}</button>`).join("");
+}
+
+$("#sCities").addEventListener("click", e => {
+  const b = e.target.closest("[data-city]"); if(!b) return;
+  if(b.dataset.city==="__other"){
+    $("#sCityOther").classList.remove("hidden");
+    draft.city = $("#sCityOther").value.trim() || "Outra";
+    $("#sCityOther").focus();
+  } else {
+    draft.city = b.dataset.city;
+    $("#sCityOther").classList.add("hidden");
+  }
+  drawEditor();
+});
+$("#sCityOther").addEventListener("input", e => { draft.city = e.target.value.trim() || "Outra"; });
+$("#sTypes").addEventListener("click", e => {
+  const b = e.target.closest("[data-type]"); if(!b) return;
+  const k = b.dataset.type;
+  draft.types = draft.types.includes(k) ? draft.types.filter(x=>x!==k) : [...draft.types, k];
+  draft.detail = $("#sDetail").value;
+  drawEditor();
+});
+$("#sParks").addEventListener("click", e => {
+  const b = e.target.closest("[data-park]"); if(!b) return;
+  const ta = $("#sDetail"), p = b.dataset.park;
+  if(!ta.value.includes(p)) ta.value = ta.value.trim() ? `${ta.value.trim()} / ${p}` : p;
+});
+$("#cancelBtn").onclick = closeEditor;
+$("#backdrop").onclick = closeEditor;
+document.addEventListener("keydown", e => { if(e.key==="Escape" && editing) closeEditor(); });
+
+$("#saveBtn").onclick = async () => {
+  const name = $("#sName").value.trim();
+  if(name) localStorage.setItem("roteiro-nome", name);
+  const updated = {
+    id: draft.id,
+    city: draft.city || "Outra",
+    types: draft.types,
+    detail: $("#sDetail").value.trim(),
+    by: name, at: Date.now()
+  };
+  const id = updated.id;
+  closeEditor();
+  try { await store.save(updated); toast("Salvo ✓"); }
+  catch(err){ console.error(err); toast("Erro ao salvar — veja o console"); }
+  setTimeout(()=>{ const el=document.querySelector(`[data-id="${id}"]`); el?.classList.add("flash"); }, 50);
+};
+
+$("#list").addEventListener("click", e => {
+  const q = e.target.closest("[data-queue]"); if(q){ e.stopPropagation(); openQueue(q.dataset.queue); return; }
+  const c = e.target.closest(".day"); if(c) openEditor(c.dataset.id);
+});
+
+/* =========================================================
+   FILAS AO VIVO — ThemeParks.wiki (grátis, sem chave)
+   ========================================================= */
+const QPARKS = {   // nome no roteiro → como aparece na API
+  "Epic Universe":        { match:/epic universe/i,              dest:/universal orlando/i },
+  "Islands of Adventure": { match:/islands of adventure/i,       dest:/universal orlando/i },
+  "Universal Studios":    { match:/universal studios florida/i,  dest:/universal orlando/i },
+  "Magic Kingdom":        { match:/magic kingdom/i,              dest:/walt disney world/i },
+  "EPCOT":                { match:/epcot/i,                      dest:/walt disney world/i },
+  "Hollywood Studios":    { match:/hollywood studios/i,          dest:/walt disney world/i },
+  "Animal Kingdom":       { match:/animal kingdom/i,             dest:/walt disney world/i },
+};
+const TPW = "https://api.themeparks.wiki/v1";
+let qPark = null, qSort = "wait", qData = null, qTimer = null;
+
+function parksOfDay(d){
+  const txt = (d.detail + " " + notes.filter(n=>n.day===d.id).map(n=>n.text).join(" ")).toLowerCase();
+  const found = Object.keys(QPARKS).filter(p => txt.includes(p.toLowerCase()));
+  if(!found.length && /disney/.test(txt)) return ["Magic Kingdom","EPCOT","Hollywood Studios","Animal Kingdom"];
+  return found;
+}
+function queueBtn(d){
+  if(!d.types.includes("parque")) return "";
+  const ps = parksOfDay(d);
+  return `<button class="q-btn" data-queue="${d.id}">⏱️ Filas ao vivo${ps.length?" · "+esc(ps.length===1?ps[0]:ps.length+" parques"):""}</button>`;
+}
+async function parkId(name){
+  const k = "qp-ids", c = cacheGet(k, 7*864e5) || {};
+  if(c[name]) return c[name];
+  const j = await getJSON(`${TPW}/destinations`);
+  const ids = {};
+  for(const [nm, q] of Object.entries(QPARKS)){
+    for(const d of j.destinations || []){
+      if(!q.dest.test(d.name)) continue;
+      const p = (d.parks||[]).find(p => q.match.test(p.name));
+      if(p){ ids[nm] = p.id; break; }
+    }
+  }
+  cacheSet(k, ids);
+  return ids[name];
+}
+function openQueue(dayId){
+  const d = days.find(x=>x.id===dayId);
+  const ps = parksOfDay(d);
+  qPark = ps[0] || localStorage.getItem("qp-last") || "Epic Universe";
+  $("#qParks").innerHTML = Object.keys(QPARKS).map(p =>
+    `<button class="opt ${ps.includes(p)?"":"dim"}" data-qp="${p}" style="${ps.length&&!ps.includes(p)?"opacity:.55":""}">${p}</button>`).join("");
+  $("#qSearch").value = "";
+  $("#qSheet").classList.add("open"); $("#qBackdrop").classList.add("open"); document.body.style.overflow="hidden";
+  loadQueue();
+  clearInterval(qTimer); qTimer = setInterval(loadQueue, 60_000);   // API atualiza a cada ~1 min
+}
+function closeQueue(){ clearInterval(qTimer); $("#qSheet").classList.remove("open"); $("#qBackdrop").classList.remove("open"); document.body.style.overflow=""; }
+async function loadQueue(){
+  document.querySelectorAll("[data-qp]").forEach(b => b.classList.toggle("on", b.dataset.qp===qPark));
+  localStorage.setItem("qp-last", qPark);
+  $("#qStatus").textContent = "Carregando…";
+  try{
+    const id = await parkId(qPark);
+    if(!id) throw new Error("Parque não encontrado na API");
+    const j = await getJSON(`${TPW}/entity/${id}/live`);
+    qData = (j.liveData||[]).filter(x => x.entityType==="ATTRACTION").map(x => ({
+      name: x.name, status: x.status,
+      wait: x.status==="OPERATING" ? (x.queue?.STANDBY?.waitTime ?? null) : null,
+      single: x.queue?.SINGLE_RIDER?.waitTime ?? null,
+      vq: !!(x.queue?.BOARDING_GROUP || x.queue?.RETURN_TIME),
+      upd: x.lastUpdated
+    }));
+    $("#qStatus").textContent = `Atualizado às ${new Date().toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})} • renova a cada 1 min`;
+    drawQueue();
+  }catch(err){
+    console.error(err); qData = null;
+    $("#qStatus").textContent = "Não foi possível carregar agora.";
+    $("#qSum").innerHTML = ""; $("#qList").innerHTML = `<div class="empty-box">Sem conexão com o serviço de filas.<br>Tente novamente em instantes.</div>`;
+  }
+}
+function drawQueue(){
+  if(!qData) return;
+  const open = qData.filter(x=>x.status==="OPERATING"), waits = open.map(x=>x.wait).filter(v=>v!=null);
+  const avg = waits.length ? Math.round(waits.reduce((a,b)=>a+b,0)/waits.length) : 0;
+  $("#qSum").innerHTML = open.length
+    ? `<div><b>${open.length}</b><span>abertas</span></div><div><b>${avg}′</b><span>espera média</span></div><div><b>${waits.length?Math.max(...waits):0}′</b><span>maior espera</span></div>`
+    : `<div style="grid-column:1/-1"><b>🌙</b><span>Parque fechado agora — os tempos aparecem no horário de funcionamento</span></div>`;
+  const term = $("#qSearch").value.trim().toLowerCase();
+  const rank = x => x.status==="OPERATING" ? (x.wait ?? -1) : -2;
+  const list = qData.filter(x => !term || x.name.toLowerCase().includes(term))
+    .sort((a,b) => qSort==="name" ? a.name.localeCompare(b.name) : rank(b)-rank(a) || a.name.localeCompare(b.name));
+  const ST = { DOWN:"Parada temporariamente", CLOSED:"Fechada", REFURBISHMENT:"Em reforma" };
+  $("#qList").innerHTML = list.map(x => {
+    let cls="c", val = ST[x.status] ? (x.status==="DOWN"?"Parada":"Fechada") : "—";
+    if(x.status==="OPERATING" && x.wait!=null){ val = x.wait+" min"; cls = x.wait<=20?"g":x.wait<=45?"y":x.wait<=75?"o":"r"; }
+    else if(x.status==="OPERATING"){ val = x.vq ? "Fila virtual" : "Aberta"; cls="g"; }
+    const extra = [ST[x.status], x.single!=null?`Single rider: ${x.single} min`:"", x.vq?"Fila virtual / horário de retorno":""].filter(Boolean).join(" • ");
+    return `<div class="q-row"><div><div class="n">${esc(x.name)}</div>${extra?`<div class="st">${esc(extra)}</div>`:""}</div><div class="q-min ${cls}">${val}</div></div>`;
+  }).join("") || `<div class="empty-box">Nenhuma atração encontrada.</div>`;
+}
+$("#qParks").addEventListener("click", e => { const b=e.target.closest("[data-qp]"); if(b){ qPark=b.dataset.qp; loadQueue(); } });
+$("#qSearch").addEventListener("input", drawQueue);
+document.querySelectorAll("[data-qsort]").forEach(b => b.onclick = () => {
+  qSort = b.dataset.qsort; document.querySelectorAll("[data-qsort]").forEach(x=>x.classList.toggle("on", x===b)); drawQueue();
+});
+$("#qRefresh").onclick = loadQueue;
+$("#qClose").onclick = closeQueue;
+$("#qBackdrop").onclick = closeQueue;
+$("#filters").addEventListener("click", e => { const c = e.target.closest("[data-c]"); if(c){ filter=c.dataset.c; renderFilters(); renderList(); } });
+$("#shareBtn").onclick = async () => {
+  const url = location.href;
+  if(navigator.share){ try{ await navigator.share({title:"Roteiro EUA 2027", url}); }catch{} }
+  else { await navigator.clipboard?.writeText(url); toast("Link copiado"); }
+};
+$("#resetBtn").onclick = async () => {
+  if(!confirm("Restaurar o roteiro original? As edições de todos serão substituídas.")) return;
+  await store.reset(); toast("Roteiro restaurado");
+};
+
+/* =========================================================
+   CONTAS COMPARTILHADAS
+   Saldo > 0  → Igor deve ao Gustavo | Saldo < 0 → Gustavo deve ao Igor
+   ========================================================= */
+const PEOPLE = { G:{ name:"Gustavo", color:"#2563eb" }, I:{ name:"Igor", color:"#ea580c" } };
+const other = k => k==="G" ? "I" : "G";
+const MODES = {
+  igual:   { label:"Metade cada",    emoji:"½" },
+  consumo: { label:"Por consumo",    emoji:"🍽️" },
+  exato:   { label:"Valores exatos", emoji:"✏️" },
+  um:      { label:"Só de um",       emoji:"👤" },
+};
+let expenses = [];
+let eDraft = null;
+
+const toCents = v => { if(v==null||v==="") return 0; const n = parseFloat(String(v).replace(/\s/g,"").replace(/\.(?=\d{3}(\D|$))/g,"").replace(",", ".")); return isFinite(n) ? Math.round(n*100) : 0; };
+const fmt = c => "US$ " + (c/100).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2});
+const fmtIn = c => c ? (c/100).toFixed(2).replace(".", ",") : "";
+
+// Calcula a parte (consumo real) de cada um, em centavos
+function computeShares(d){
+  const T = d.total, p = d.params || {};
+  switch(d.mode){
+    case "igual": { const g = Math.floor(T/2); return { G:g, I:T-g }; }
+    case "exato": {
+      const g = toCents(p.g), i = toCents(p.i);
+      if(g + i !== T) return { err:`A soma (${fmt(g+i)}) precisa ser igual ao total (${fmt(T)}).` };
+      return { G:g, I:i };
+    }
+    case "consumo": {
+      const g = toCents(p.g), i = toCents(p.i), rest = T - g - i;
+      if(rest < 0) return { err:`O consumo individual (${fmt(g+i)}) passa do total.` };
+      let rg = (p.rest==="prop" && g+i>0) ? Math.round(rest * g/(g+i)) : Math.floor(rest/2);
+      return { G:g+rg, I:i+(rest-rg), rest };
+    }
+    case "um":     return p.who==="G" ? { G:T, I:0 } : { G:0, I:T };
+    case "acerto": return d.payer==="G" ? { G:0, I:T } : { G:T, I:0 };   // dinheiro vai todo para o outro
+  }
+  return { err:"Modo inválido" };
+}
+// Efeito no saldo: quem pagou ganha crédito = parte do outro
+const effect = d => { const s = computeShares(d); if(s.err) return 0; return d.payer==="G" ? s.I : -s.G; };
+
+function renderContas(){
+  const bal = expenses.reduce((a,d)=>a+effect(d),0);
+  const paid = { G:0, I:0 }, used = { G:0, I:0 };
+  expenses.filter(d=>d.mode!=="acerto").forEach(d => { const s = computeShares(d); if(s.err) return; paid[d.payer]+=d.total; used.G+=s.G; used.I+=s.I; });
+  const card = $("#balCard");
+  if(bal === 0){
+    card.className = "bal zero";
+    card.innerHTML = `<div class="lbl">Saldo final</div><div class="big">Tudo certo ✓</div><div class="who">Ninguém deve nada a ninguém</div>`;
+  } else {
+    const from = bal>0 ? "I" : "G", to = other(from);
+    card.className = "bal";
+    card.innerHTML = `<div class="lbl">Saldo final</div><div class="big">${fmt(Math.abs(bal))}</div>
+      <div class="who"><b>${PEOPLE[from].name}</b> deve devolver a <b>${PEOPLE[to].name}</b></div>
+      <div class="flow"><div class="av" style="background:${PEOPLE[from].color}">${PEOPLE[from].name[0]}</div><div class="arrow"></div><div class="av" style="background:${PEOPLE[to].color}">${PEOPLE[to].name[0]}</div></div>`;
+  }
+  $("#people").innerHTML = ["G","I"].map(k => `<div class="pcard"><div class="nm"><span class="av" style="background:${PEOPLE[k].color}">${PEOPLE[k].name[0]}</span>${PEOPLE[k].name}</div>
+    <div class="kv">Pagou <b>${fmt(paid[k])}</b></div><div class="kv">Consumiu <b>${fmt(used[k])}</b></div></div>`).join("");
+
+  const list = [...expenses].sort((a,b)=> (b.date||"").localeCompare(a.date||"") || b.at-a.at);
+  $("#expList").innerHTML = list.length ? list.map(d => {
+    const s = computeShares(d), ef = effect(d);
+    const sub = d.mode==="acerto"
+      ? `${PEOPLE[d.payer].name} pagou a ${PEOPLE[other(d.payer)].name}`
+      : `${PEOPLE[d.payer].name} pagou • ${MODES[d.mode]?.label||""}`;
+    const owes = ef===0 ? "" : `<small style="color:${ef>0?PEOPLE.G.color:PEOPLE.I.color}">${ef>0?"Igor → Gustavo":"Gustavo → Igor"} ${fmt(Math.abs(ef))}</small>`;
+    return `<article class="exp" data-eid="${d.id}">
+      <div class="ic">${d.mode==="acerto"?"🤝":MODES[d.mode]?.emoji||"💵"}</div>
+      <div><div class="t">${esc(d.desc||"Sem descrição")}</div><div class="s">${d.date?dt(d.date).toLocaleDateString("pt-BR",{day:"2-digit",month:"short"})+" • ":""}${sub}${s.err?" • ⚠️ revisar":""}</div></div>
+      <div class="v">${fmt(d.total)}${owes}</div></article>`;
+  }).join("") : `<div class="empty-box">Nenhuma despesa ainda.<br>Toque em <b>+ Nova despesa</b> para começar.</div>`;
+}
+
+function openExp(id, preset){
+  const ex = id ? expenses.find(e=>e.id===id) : null;
+  eDraft = ex ? structuredClone(ex) : { id:null, desc:"", total:0, payer:"G", mode:"igual", params:{ rest:"igual", who:"I" }, date:todayId(), ...preset };
+  eDraft.params = { rest:"igual", who:"I", ...(eDraft.params||{}) };
+  const isAc = eDraft.mode==="acerto";
+  $("#eTitle").textContent = isAc ? (ex?"Editar acerto":"Registrar acerto") : (ex?"Editar despesa":"Nova despesa");
+  $("#eDesc").value = eDraft.desc;
+  $("#eTotal").value = fmtIn(eDraft.total);
+  $("#eDate").value = eDraft.date || "";
+  $("#ePayerLbl").textContent = isAc ? "Quem está devolvendo" : "Quem pagou";
+  $("#eSplitWrap").classList.toggle("hidden", isAc);
+  $("#eDel").classList.toggle("hidden", !ex);
+  drawExp();
+  $("#expSheet").classList.add("open"); $("#expBackdrop").classList.add("open");
+  document.body.style.overflow="hidden";
+}
+function closeExp(){ $("#expSheet").classList.remove("open"); $("#expBackdrop").classList.remove("open"); document.body.style.overflow=""; eDraft=null; }
+
+function drawExp(){
+  const d = eDraft, p = d.params;
+  $("#ePayer").innerHTML = ["G","I"].map(k=>`<button class="opt ${d.payer===k?"on":""}" style="--c:${PEOPLE[k].color}" data-payer="${k}">${PEOPLE[k].name}</button>`).join("");
+  $("#eModes").innerHTML = Object.entries(MODES).map(([k,v])=>`<button class="opt ${d.mode===k?"on":""}" data-mode="${k}">${v.emoji} ${v.label}</button>`).join("");
+  let h = "";
+  if(d.mode==="consumo"){
+    h = `<div class="two">
+      <div><small>Só do Gustavo</small><div class="money"><span>US$</span><input type="text" inputmode="decimal" data-p="g" value="${esc(p.g||"")}" placeholder="0,00"></div></div>
+      <div><small>Só do Igor</small><div class="money"><span>US$</span><input type="text" inputmode="decimal" data-p="i" value="${esc(p.i||"")}" placeholder="0,00"></div></div></div>
+      <div class="label" style="margin-top:12px">Restante (taxa, gorjeta, itens divididos)</div>
+      <div class="opts"><button class="opt ${p.rest!=="prop"?"on":""}" data-rest="igual">Dividir igual</button><button class="opt ${p.rest==="prop"?"on":""}" data-rest="prop">Proporcional ao consumo</button></div>`;
+  } else if(d.mode==="exato"){
+    h = `<div class="two">
+      <div><small>Parte do Gustavo</small><div class="money"><span>US$</span><input type="text" inputmode="decimal" data-p="g" value="${esc(p.g||"")}" placeholder="0,00"></div></div>
+      <div><small>Parte do Igor</small><div class="money"><span>US$</span><input type="text" inputmode="decimal" data-p="i" value="${esc(p.i||"")}" placeholder="0,00"></div></div></div>`;
+  } else if(d.mode==="um"){
+    h = `<div class="opts">${["G","I"].map(k=>`<button class="opt ${p.who===k?"on":""}" style="--c:${PEOPLE[k].color}" data-who="${k}">Tudo do ${PEOPLE[k].name}</button>`).join("")}</div>`;
+  }
+  $("#eSplit").innerHTML = h;
+  drawPreview();
+}
+function drawPreview(){
+  const d = eDraft; d.total = toCents($("#eTotal").value);
+  if(!d.total){ $("#ePreview").innerHTML = `<span style="color:var(--muted)">Informe o valor total para ver a divisão.</span>`; return; }
+  const s = computeShares(d);
+  if(s.err){ $("#ePreview").innerHTML = `<span class="err">⚠️ ${s.err}</span>`; return; }
+  const ef = effect(d);
+  let txt = d.mode==="acerto" ? "" : `Gustavo consumiu <b>${fmt(s.G)}</b> • Igor consumiu <b>${fmt(s.I)}</b>`;
+  if(s.rest) txt += `<br><span style="color:var(--muted)">Restante rateado: ${fmt(s.rest)}</span>`;
+  if(d.mode==="acerto") txt = `➜ ${PEOPLE[d.payer].name} devolve <b>${fmt(d.total)}</b> a ${PEOPLE[other(d.payer)].name}`;
+  else txt += `<br>${ef===0?"Não gera dívida.":`➜ ${ef>0?"Igor":"Gustavo"} fica devendo <b>${fmt(Math.abs(ef))}</b> a ${ef>0?"Gustavo":"Igor"}`}`;
+  $("#ePreview").innerHTML = txt;
+}
+
+$("#ePayer").addEventListener("click", e => { const b=e.target.closest("[data-payer]"); if(b){ eDraft.payer=b.dataset.payer; drawExp(); } });
+$("#eModes").addEventListener("click", e => { const b=e.target.closest("[data-mode]"); if(b){ eDraft.mode=b.dataset.mode; drawExp(); } });
+$("#eSplit").addEventListener("click", e => {
+  const r=e.target.closest("[data-rest]"), w=e.target.closest("[data-who]");
+  if(r){ eDraft.params.rest=r.dataset.rest; drawExp(); }
+  if(w){ eDraft.params.who=w.dataset.who; drawExp(); }
+});
+$("#eSplit").addEventListener("input", e => {
+  const k = e.target.dataset.p; if(!k) return;
+  eDraft.params[k] = e.target.value;
+  if(eDraft.mode==="exato"){            // completa automaticamente a parte do outro
+    const T = toCents($("#eTotal").value), o = k==="g"?"i":"g";
+    const rest = T - toCents(e.target.value);
+    if(T && rest>=0){ eDraft.params[o] = fmtIn(rest) || "0,00"; $(`#eSplit [data-p="${o}"]`).value = eDraft.params[o]; }
+  }
+  drawPreview();
+});
+$("#eTotal").addEventListener("input", drawPreview);
+$("#eCancel").onclick = closeExp;
+$("#expBackdrop").onclick = closeExp;
+$("#eSave").onclick = async () => {
+  const d = eDraft; d.total = toCents($("#eTotal").value);
+  d.desc = $("#eDesc").value.trim() || (d.mode==="acerto"?"Acerto":"");
+  d.date = $("#eDate").value;
+  if(!d.total) return toast("Informe o valor");
+  const s = computeShares(d); if(s.err) return toast(s.err.replace(/<[^>]+>/g,""));
+  d.id = d.id || ("e" + Date.now().toString(36) + Math.random().toString(36).slice(2,6));
+  d.by = localStorage.getItem("roteiro-nome") || ""; d.at = Date.now();
+  const rec = structuredClone(d); closeExp();
+  try{ await store.saveExp(rec); toast("Despesa salva ✓"); }catch(err){ console.error(err); toast("Erro ao salvar"); }
+};
+$("#eDel").onclick = async () => {
+  if(!confirm("Excluir esta despesa?")) return;
+  const id = eDraft.id; closeExp();
+  await store.delExp(id); toast("Excluída");
+};
+$("#addExpBtn").onclick = () => openExp(null);
+$("#settleBtn").onclick = () => {
+  const bal = expenses.reduce((a,d)=>a+effect(d),0);
+  openExp(null, { mode:"acerto", payer: bal>=0 ? "I" : "G", total: Math.abs(bal), desc:"Acerto" });
+};
+$("#expList").addEventListener("click", e => { const c=e.target.closest(".exp"); if(c) openExp(c.dataset.eid); });
+
+/* ---------- Abas ---------- */
+function showView(v){
+  document.querySelectorAll(".tab").forEach(t=>t.classList.toggle("on", t.dataset.view===v));
+  $("#viewRoteiro").classList.toggle("hidden", v!=="Roteiro");
+  $("#viewContas").classList.toggle("hidden", v!=="Contas");
+  history.replaceState(null,"", v==="Contas" ? "#contas" : "#");
+  window.scrollTo({top:0});
+}
+document.querySelector(".tabbar").addEventListener("click", e => { const t=e.target.closest(".tab"); if(t) showView(t.dataset.view); });
+if(location.hash==="#contas") showView("Contas");
+
+/* ---------- Armazenamento ---------- */
+function setSync(live, text){
+  $("#syncDot").classList.toggle("live", live);
+  $("#syncText").textContent = text;
+}
+const sortDays = arr => arr.sort((a,b)=>a.id.localeCompare(b.id));
+
+// Modo local (demonstração): salva só neste navegador
+function localStore(){
+  const KEY = "roteiro-" + TRIP_ID;
+  const load = () => { try{ return JSON.parse(localStorage.getItem(KEY)); }catch{ return null; } };
+  const persist = () => localStorage.setItem(KEY, JSON.stringify(days));
+  days = sortDays(load() || structuredClone(SEED));
+  window.addEventListener("storage", e => { if(e.key===KEY){ days = sortDays(load()||structuredClone(SEED)); renderAll(); } });
+  const EKEY = KEY + "-despesas";
+  const loadE = () => { try{ return JSON.parse(localStorage.getItem(EKEY)) || []; }catch{ return []; } };
+  const persistE = () => localStorage.setItem(EKEY, JSON.stringify(expenses));
+  expenses = loadE();
+  window.addEventListener("storage", e => { if(e.key===EKEY){ expenses = loadE(); renderContas(); } });
+  const NKEY = KEY + "-notas";
+  const loadN = () => { try{ return JSON.parse(localStorage.getItem(NKEY)) || []; }catch{ return []; } };
+  const persistN = () => localStorage.setItem(NKEY, JSON.stringify(notes));
+  notes = loadN();
+  window.addEventListener("storage", e => { if(e.key===NKEY){ notes = loadN(); renderList(); drawNotes(); } });
+  setSync(false, "Modo demonstração");
+  renderAll(); renderContas();
+  return {
+    async saveNote(n){ notes = [...notes, n]; persistN(); renderList(); drawNotes(); },
+    async delNote(id){ notes = notes.filter(x=>x.id!==id); persistN(); renderList(); drawNotes(); },
+    async saveExp(d){ expenses = [...expenses.filter(x=>x.id!==d.id), d]; persistE(); renderContas(); },
+    async delExp(id){ expenses = expenses.filter(x=>x.id!==id); persistE(); renderContas(); },
+    async save(d){ days = sortDays(days.map(x => x.id===d.id ? d : x)); persist(); renderAll(); },
+    async reset(){ days = structuredClone(SEED); persist(); renderAll(); }
+  };
+}
+
+// Modo compartilhado: Firebase Firestore em tempo real
+async function firebaseStore(){
+  const V = "10.12.2";
+  const { initializeApp } = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-app.js`);
+  const { getFirestore, collection, doc, setDoc, onSnapshot, writeBatch, deleteDoc } =
+    await import(`https://www.gstatic.com/firebasejs/${V}/firebase-firestore.js`);
+  const db = getFirestore(initializeApp(FIREBASE_CONFIG));
+  const col = collection(db, "viagens", TRIP_ID, "dias");
+  const seed = async () => { const b = writeBatch(db); SEED.forEach(d => b.set(doc(col, d.id), d)); await b.commit(); };
+
+  setSync(false, "Conectando…");
+  onSnapshot(col, snap => {
+    if(snap.empty){ seed(); return; }
+    days = sortDays(snap.docs.map(s => s.data()));
+    setSync(true, "Ao vivo • compartilhado");
+    if(!editing) renderAll();
+  }, err => { console.error(err); setSync(false, "Sem conexão"); });
+
+  const ncol = collection(db, "viagens", TRIP_ID, "notas");
+  onSnapshot(ncol, snap => { notes = snap.docs.map(s => s.data()); renderList(); drawNotes(); }, err => console.error(err));
+  const ecol = collection(db, "viagens", TRIP_ID, "despesas");
+  onSnapshot(ecol, snap => { expenses = snap.docs.map(s => s.data()); if(!eDraft) renderContas(); },
+             err => console.error(err));
+
+  return {
+    save: d => setDoc(doc(col, d.id), d),
+    saveExp: d => setDoc(doc(ecol, d.id), d),
+    delExp: id => deleteDoc(doc(ecol, id)),
+    saveNote: n => setDoc(doc(ncol, n.id), n),
+    delNote: id => deleteDoc(doc(ncol, id)),
+    reset: seed
+  };
+}
+
+/* ---------- Início ---------- */
+store = FIREBASE_CONFIG ? await firebaseStore().catch(err => { console.error(err); toast("Firebase indisponível — modo local"); return localStore(); })
+                        : localStore();
+setInterval(renderCountdown, 60_000);
+setInterval(() => { wxKey = ""; loadWeather(); }, 3*36e5);
+</script>
+</body>
+</html>
