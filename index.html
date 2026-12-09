@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1e3a8a" id="metaTheme">
+<meta name="color-scheme" content="light dark">
+<title>Roteiro de Viagem</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Roteiro">
+<script>(function(){var t=localStorage.getItem("tema")||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");document.documentElement.dataset.theme=t;})();</script>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="bootView" class="boot">Carregando…</div>
+
+<!-- ============ LOGIN ============ -->
+<section id="authView" class="auth hidden">
+  <div class="auth-card">
+    <img src="icon-192.png" alt="">
+    <h1>Roteiro de Viagem</h1>
+    <p id="authText">Monte o roteiro, divida as contas e guarde os documentos da viagem com quem vai junto.</p>
+    <button class="gbtn" id="loginBtn"><svg viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>Entrar com Google</button>
+    <div class="ai-status" id="authMsg"></div>
+  </div>
+</section>
+
+<!-- ============ MINHAS VIAGENS ============ -->
+<section id="tripsView" class="hidden">
+  <header class="hero">
+    <div class="hero-bg"></div>
+    <div class="hero-inner">
+      <div class="hero-top">
+        <span class="pill" id="userPill"></span>
+        <div class="hero-btns">
+          <button class="icon-btn themeBtn" title="Modo claro/escuro">🌙</button>
+          <button class="icon-btn" id="logoutBtn" title="Sair da conta">⎋</button>
+        </div>
+      </div>
+      <h1>Minhas viagens</h1>
+      <p>Crie um roteiro novo ou abra um convite de um amigo</p>
+    </div>
+  </header>
+  <main class="wrap">
+    <section id="tripList"></section>
+    <button class="add-day" id="newTripBtn">+ Nova viagem</button>
+    <div id="importBox"></div>
+    <div class="foot"><button class="aiCfgBtn">✨ Configurar IA</button></div>
+  </main>
+</section>
+
+<!-- ============ VIAGEM ============ -->
+<section id="tripView" class="hidden">
+<header class="hero">
+  <div class="hero-bg" id="heroBg"></div>
+  <div class="hero-inner">
+    <div class="hero-top">
+      <div style="display:flex;gap:6px;align-items:center;min-width:0">
+        <button class="icon-btn" id="backBtn" title="Minhas viagens">‹</button>
+        <span class="pill" id="syncPill"><span class="dot" id="syncDot"></span><span id="syncText">Carregando…</span></span>
+      </div>
+      <div class="hero-btns">
+        <button class="icon-btn hidden" id="installBtn" title="Instalar app">📲</button>
+        <button class="icon-btn themeBtn" title="Modo claro/escuro">🌙</button>
+        <button class="icon-btn" id="peopleBtn" title="Pessoas e convite">👥</button>
+        <button class="icon-btn" id="settingsBtn" title="Ajustes da viagem">⚙️</button>
+      </div>
+    </div>
+    <h1 id="heroTitle"></h1>
+    <p id="heroSub"></p>
+    <div class="countdown" id="countdown"></div>
+  </div>
+</header>
+<main class="wrap">
+<div id="viewRoteiro">
+  <section class="stats" id="stats"></section>
+  <section id="focus"></section>
+  <nav class="filters" id="filters"></nav>
+  <section id="list"></section>
+  <button class="add-day" id="addDayBtn">+ Adicionar dia</button>
+  <div class="foot">
+    <span class="wx-legend"><span class="wx prev">Azul = previsão real</span><span class="wx">Cinza = média dos últimos 3 anos</span></span><br>
+    Clima: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> • <button class="aiCfgBtn">✨ Configurar IA</button>
+  </div>
+</div>
+<div id="viewListas" class="hidden">
+  <section class="bal">
+    <div class="lbl">Preparativos da viagem</div>
+    <div class="big" id="ckCount">0/0</div>
+    <div class="who" id="ckSub">itens prontos</div>
+    <div class="prog"><i id="ckBar" style="width:0"></i></div>
+  </section>
+  <nav class="opts" id="ckFilter"></nav>
+  <div id="ckLists"></div>
+  <section class="dcard" style="margin-top:14px">
+    <div class="label" style="margin:0 0 6px">Novo item</div>
+    <div class="opts" id="ckListSel"></div>
+    <input type="text" id="ckTxt" placeholder="Ex.: Adaptador de tomada" style="margin-top:4px">
+    <div class="label" style="margin:6px 0 6px">Responsável</div>
+    <div class="opts who-opts" id="ckWhoSel"></div>
+    <button class="btn primary" id="ckAdd" style="margin-top:8px">+ Adicionar</button>
+  </section>
+  <div class="foot"><button id="ckSeed">✨ Adicionar itens sugeridos</button></div>
+</div>
+<div id="viewDocs" class="hidden">
+  <section class="bal">
+    <div class="lbl">Documentos da viagem</div>
+    <div class="big" id="docCount">0</div>
+    <div class="who">Ingressos, voos, hotéis e reservas</div>
+    <div class="row-btns"><button class="btn ghost" id="docOffline">⬇️ Salvar neste aparelho (usar sem internet)</button></div>
+    <div class="hint" id="docOffStatus"></div>
+  </section>
+  <nav class="opts" id="docFilter"></nav>
+  <section id="docList"></section>
+</div>
+<div id="viewContas" class="hidden">
+  <section class="bal" id="settleCard"></section>
+  <section class="people" id="people"></section>
+  <section id="giftCard"></section>
+  <div class="row-btns">
+    <button class="btn primary" id="addExpBtn">+ Nova despesa</button>
+    <button class="btn ghost" id="settleBtn">🤝 Registrar acerto</button>
+  </div>
+  <div class="segment">Despesas</div>
+  <section id="expList"></section>
+  <details class="how">
+    <summary>Como o cálculo funciona</summary>
+    <ul>
+      <li><b>Entre quem:</b> escolha quem participou daquela despesa (todos ou só alguns).</li>
+      <li><b>Igual:</b> divide em partes iguais entre os escolhidos.</li>
+      <li><b>Por consumo:</b> informe o que foi só de cada um; o restante (taxa, gorjeta) é dividido igual ou proporcional.</li>
+      <li><b>Valores exatos:</b> você digita a parte de cada um.</li>
+      <li><b>🎁 Presente:</b> quem pagou está dando de presente. Não entra na divisão — aparece só no quadro de presentes.</li>
+      <li><b>Acerto:</b> registra quando alguém devolve dinheiro a outra pessoa.</li>
+    </ul>
+    No topo aparece o menor número de transferências para todo mundo ficar quite.
+  </details>
+</div>
+</main>
+<nav class="tabbar">
+  <button class="tab on" data-view="Roteiro"><span class="ti">🗓️</span>Roteiro</button>
+  <button class="tab" data-view="Listas"><span class="ti">✅</span>Listas</button>
+  <button class="tab" data-view="Docs"><span class="ti">📎</span>Docs</button>
+  <button class="tab" data-view="Contas"><span class="ti">💵</span>Contas</button>
+</nav>
+</section>
+
+<!-- ============ NOVA VIAGEM ============ -->
+<div class="backdrop" id="ntSheetBd"></div>
+<aside class="sheet" id="ntSheet">
+  <div class="grab"></div>
+  <h2>Nova viagem</h2>
+  <div class="label">Nome da viagem</div>
+  <input type="text" id="ntName" maxlength="40" placeholder="Ex.: Europa 2027">
+  <div class="label">Cidades e datas</div>
+  <div id="ntCities"></div>
+  <button class="mini" id="ntAddCity">+ Adicionar cidade</button>
+  <div class="label">Saindo de</div>
+  <input type="text" id="ntHome" placeholder="Ex.: Brasil" value="Brasil">
+  <label class="check"><input type="checkbox" id="ntBack" checked> Incluir a volta no último dia</label>
+  <div class="label">Moeda das contas</div>
+  <div class="opts" id="ntCur"></div>
+  <div class="label">Quem vai (pode adicionar depois)</div>
+  <div class="opts" id="ntPeople"></div>
+  <div class="note-add"><input type="text" id="ntPerson" placeholder="Nome de quem vai junto"><button id="ntAddPerson">+</button></div>
+  <div class="ai-status" id="ntMsg"></div>
+  <div class="actions">
+    <button class="btn ghost" data-close="ntSheet">Cancelar</button>
+    <button class="btn primary" id="ntCreate">Criar viagem</button>
+  </div>
+</aside>
+
+<!-- ============ AJUSTES ============ -->
+<div class="backdrop" id="stSheetBd"></div>
+<aside class="sheet" id="stSheet">
+  <div class="grab"></div>
+  <h2>Ajustes da viagem</h2>
+  <div class="label">Nome</div>
+  <input type="text" id="stName" maxlength="40">
+  <div class="label">Foto de capa</div>
+  <div class="cv-prev" id="cvPrev"></div>
+  <div class="row-btns">
+    <label class="btn ghost cv-pick">📷 Escolher foto<input type="file" id="cvFile" accept="image/*" hidden></label>
+    <button class="btn ghost hidden" id="cvRemove">Remover foto</button>
+  </div>
+  <div class="label">Moeda das contas</div>
+  <div class="opts" id="stCur"></div>
+  <div class="label">Saindo de</div>
+  <input type="text" id="stHome">
+  <div class="ai-status" id="stMsg"></div>
+  <div class="label">Outros</div>
+  <div class="opts">
+    <button class="mini aiCfgBtn">✨ Configurar IA</button>
+    <button class="mini" id="stLeave">🚪 Sair desta viagem</button>
+    <button class="mini" id="stDelete" style="color:#dc2626">🗑 Excluir viagem</button>
+  </div>
+  <div class="actions">
+    <button class="btn ghost" data-close="stSheet">Cancelar</button>
+    <button class="btn primary" id="stSave">Salvar</button>
+  </div>
+</aside>
+
+<!-- ============ PESSOAS / CONVITE ============ -->
+<div class="backdrop" id="ppSheetBd"></div>
+<aside class="sheet" id="ppSheet">
+  <div class="grab"></div>
+  <h2>Pessoas da viagem</h2>
+  <div class="sub" style="text-transform:none">Toque na bolinha para trocar a cor. Quem ainda não entrou aparece como “sem conta”.</div>
+  <div id="ppList"></div>
+  <div class="note-add"><input type="text" id="ppNew" placeholder="Adicionar pessoa"><button id="ppAdd">+</button></div>
+  <div class="label">Convidar</div>
+  <div class="hint" style="margin:0">Mande este link. A pessoa entra com Google e escolhe quem ela é na lista.</div>
+  <div class="invite"><input type="text" id="ppLink" readonly><button class="btn primary" id="ppCopy" style="flex:0 0 auto;padding:10px 14px">Copiar</button></div>
+  <div class="row-btns">
+    <button class="btn ghost" id="ppShare">↗ Compartilhar</button>
+    <button class="btn ghost" id="ppNewCode">🔄 Gerar novo link</button>
+  </div>
+  <div class="actions"><button class="btn primary" data-close="ppSheet">Pronto</button></div>
+</aside>
+
+<!-- ============ QUEM É VOCÊ ============ -->
+<div class="backdrop" id="clSheetBd"></div>
+<aside class="sheet" id="clSheet">
+  <div class="grab"></div>
+  <h2>Quem é você nesta viagem?</h2>
+  <div class="sub" style="text-transform:none">Escolha seu nome para suas sugestões, documentos e contas ficarem certos.</div>
+  <div class="opts" id="clList" style="margin-top:12px"></div>
+  <div class="label">Não estou na lista</div>
+  <div class="note-add"><input type="text" id="clNew" placeholder="Seu nome"><button id="clAdd">+</button></div>
+  <div class="actions"><button class="btn ghost" data-close="clSheet">Depois</button></div>
+</aside>
+
+<!-- ============ DESPESA ============ -->
+<div class="backdrop" id="expSheetBd"></div>
+<aside class="sheet" id="expSheet">
+  <div class="grab"></div>
+  <h2 id="eTitle">Nova despesa</h2>
+  <div class="label">Descrição</div>
+  <input type="text" id="eDesc" placeholder="Ex.: Jantar Cheesecake Factory">
+  <div class="label">Valor total</div>
+  <div class="money"><span id="eCur">US$</span><input type="text" id="eTotal" inputmode="decimal" placeholder="0,00"></div>
+  <div class="label" id="ePayerLbl">Quem pagou</div>
+  <div class="opts who-opts" id="ePayer"></div>
+  <div id="eToWrap" class="hidden"><div class="label">Para quem</div><div class="opts who-opts" id="eTo"></div></div>
+  <label class="giftbox" id="eGiftBox"><input type="checkbox" id="eGift"><div><b>🎁 É um presente</b><small>Quem pagou está oferecendo. Não entra na divisão, aparece só no quadro de presentes.</small></div></label>
+  <div id="eGiftWrap" class="hidden"><div class="label">Presente para (opcional)</div><div class="opts who-opts" id="eGiftTo"></div></div>
+  <div id="eSplitWrap">
+    <div class="label lbl-row"><span>Entre quem</span><button class="mini" id="eAll">Todos</button></div>
+    <div class="opts who-opts" id="eAmong"></div>
+    <div class="label">Como dividir</div>
+    <div class="opts" id="eModes"></div>
+    <div id="eSplit" style="margin-top:12px"></div>
+  </div>
+  <div class="preview" id="ePreview"></div>
+  <div class="label">Data</div>
+  <input type="date" id="eDate">
+  <div class="actions">
+    <button class="btn danger hidden" id="eDel">🗑</button>
+    <button class="btn ghost" data-close="expSheet">Cancelar</button>
+    <button class="btn primary" id="eSave">Salvar</button>
+  </div>
+</aside>
+
+<!-- ============ EDITOR DO DIA ============ -->
+<div class="backdrop" id="sheetBd"></div>
+<aside class="sheet" id="sheet">
+  <div class="grab"></div>
+  <h2 id="sTitle"></h2>
+  <div class="sub" id="sSub"></div>
+  <div class="label">Cidade</div>
+  <button class="sel" id="selCity"></button>
+  <div class="sel-panel hidden" id="pCity">
+    <div class="opts" id="sCities"></div>
+    <input type="text" id="sCityOther" class="hidden" placeholder="Qual cidade?" style="margin-top:8px">
+  </div>
+  <div class="label">O que fazer</div>
+  <button class="sel" id="selTypes"></button>
+  <div class="sel-panel hidden" id="pTypes">
+    <div class="opts" id="sTypes"></div>
+    <div class="sel-foot"><button class="ai-btn" id="aiFromTypes">✨ Sugerir programação</button><button class="sel-ok" data-closepanel>OK</button></div>
+  </div>
+  <div id="parkBox" class="hidden">
+    <div class="label">Qual parque?</div>
+    <button class="sel" id="selParks"></button>
+    <div class="sel-panel hidden" id="pParks">
+      <input type="text" id="parkQ" placeholder="Buscar parque (ex.: Magic Kingdom, Disneyland Paris)">
+      <div class="opts" id="sParks" style="margin-top:8px"></div>
+      <div class="sel-foot"><span style="font-size:12.5px;color:var(--muted)">Pode marcar mais de um</span><button class="sel-ok" data-closepanel>OK</button></div>
+    </div>
+  </div>
+  <div id="routeBox" class="hidden">
+    <div class="label">✈️ Trajeto</div>
+    <div class="two" style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+      <div><small style="display:block;font-size:12px;color:var(--muted);font-weight:800;margin-bottom:6px">DE</small><button class="sel" id="selFrom"></button></div>
+      <div><small style="display:block;font-size:12px;color:var(--muted);font-weight:800;margin-bottom:6px">PARA</small><button class="sel" id="selTo"></button></div>
+    </div>
+    <div class="sel-panel hidden" id="pFrom"><div class="opts" id="rFrom"></div><input type="text" id="rFromOther" class="hidden" placeholder="Qual cidade?" style="margin-top:8px"></div>
+    <div class="sel-panel hidden" id="pTo"><div class="opts" id="rTo"></div><input type="text" id="rToOther" class="hidden" placeholder="Qual cidade?" style="margin-top:8px"></div>
+    <button class="fbtn" id="rAddFlight">✈️ Adicionar voo deste trajeto</button>
+  </div>
+  <div class="label lbl-row"><span>🕒 Programação</span><button class="ai-btn" id="aiFromAgenda">✨ Sugerir com IA</button></div>
+  <div id="sAgenda"></div>
+  <div class="note-add">
+    <input type="time" id="agT" aria-label="Horário (opcional)">
+    <input type="text" id="agTxt" placeholder="O quê? (horário é opcional)">
+    <button id="agAdd">+</button>
+  </div>
+  <div class="quick">
+    <button class="mini" data-quick="12:30|Almoço">🍽️ Almoço</button>
+    <button class="mini" data-quick="19:30|Jantar">🍽️ Jantar</button>
+    <button class="mini" data-quick="|Café da manhã">☕ Café</button>
+  </div>
+  <div id="sRoute"></div>
+  <div class="label">Detalhes</div>
+  <textarea id="sDetail" placeholder="Observações gerais do dia"></textarea>
+  <div class="label">💡 Sugestões e observações</div>
+  <div class="notes" id="sNotes"></div>
+  <div class="note-add">
+    <input type="text" id="sNoteTxt" placeholder="Ex.: Almoçar no Toothsome Chocolate Emporium">
+    <button id="sNoteAdd">+</button>
+  </div>
+  <div class="me" id="sMe"></div>
+  <div class="label">📎 Documentos do dia</div>
+  <div class="hint" id="sDocHint"></div>
+  <div id="sFlightPanel"></div>
+  <div id="sDocs"></div>
+  <button class="mini" id="sDocNew" style="margin-top:8px">+ Anexar PDF, foto ou código</button>
+  <div id="sDocForm" class="docform hidden">
+    <div class="opts" id="dKinds"></div>
+    <div><div class="label" style="margin:4px 0 6px">De quem é este documento?</div>
+      <div class="opts who-opts" id="dWho"></div>
+      <div class="hint" id="dCover" style="margin:8px 0 0"></div></div>
+    <input type="text" id="dTitle" placeholder="Título (ex.: Ingressos do parque)">
+    <input type="text" id="dCode" placeholder="Código do voo ou da reserva (opcional)" autocapitalize="characters">
+    <label class="filepick" id="dPick"><input type="file" id="dFile" accept="application/pdf,image/*"><span id="dFileLbl">📄 Escolher PDF ou foto (opcional)</span></label>
+    <div class="hint" id="dProg"></div>
+    <div class="row-btns" style="margin:0">
+      <button class="btn ghost" id="dCancel">Cancelar</button>
+      <button class="btn primary" id="dSave">Anexar</button>
+    </div>
+  </div>
+  <div class="actions">
+    <button class="btn danger" id="delDayBtn" title="Excluir este dia">🗑</button>
+    <button class="btn ghost" id="cancelBtn">Cancelar</button>
+    <button class="btn primary" id="saveBtn">Salvar</button>
+  </div>
+</aside>
+
+<!-- ============ IA ============ -->
+<div class="backdrop top" id="aiSheetBd"></div>
+<aside class="sheet top" id="aiSheet">
+  <div class="grab"></div>
+  <h2>✨ Sugerir programação</h2>
+  <div class="sub" id="aiSub"></div>
+  <div id="aiSetup" class="hidden">
+    <div class="hint" style="margin-top:10px">Cole a <b>chave do site do reCAPTCHA</b> (é pública, não é senha). Vale para todas as viagens e todos os usuários.</div>
+    <ol class="steps">
+      <li>No Google Cloud (projeto roteiro-eua), crie uma chave <b>reCAPTCHA</b> do tipo <b>Site/Web</b> com o domínio do seu site.</li>
+      <li>No Firebase: <b>Segurança → App Check</b> → registre o app Web com <b>reCAPTCHA Enterprise</b>.</li>
+      <li>No Firebase: <b>AI Services → AI Logic</b> → <b>Gemini Developer API</b>.</li>
+    </ol>
+    <input type="text" id="aiKey" placeholder="Chave do site (começa com 6L…)">
+    <div class="ai-status" id="aiSetupMsg"></div>
+    <div class="actions">
+      <button class="btn ghost" id="aiSetupCancel">Fechar</button>
+      <button class="btn primary" id="aiSetupSave">Salvar chave</button>
+    </div>
+  </div>
+  <div id="aiMain">
+    <div class="label">Tema</div>
+    <div class="opts" id="aiThemes"></div>
+    <div id="aiQs"></div>
+    <div class="label">Algo mais? (opcional)</div>
+    <input type="text" id="aiExtra" placeholder="Ex.: estaremos de carro; evitar filas longas">
+    <button class="btn ai" id="aiGo" style="width:100%;margin-top:14px">✨ Gerar sugestões</button>
+    <div class="ai-status" id="aiStatus"></div>
+    <div id="aiResults"></div>
+    <div class="actions">
+      <button class="btn ghost" id="aiClose">Fechar</button>
+      <button class="btn primary" id="aiAdd" disabled>Adicionar à programação</button>
+    </div>
+  </div>
+</aside>
+
+<!-- ============ NOVO DIA ============ -->
+<div class="backdrop" id="ndSheetBd"></div>
+<aside class="sheet" id="ndSheet">
+  <div class="grab"></div>
+  <h2>Adicionar dia</h2>
+  <div class="label">Data</div>
+  <input type="date" id="ndDate">
+  <div class="label">Cidade</div>
+  <div class="opts" id="ndCities"></div>
+  <input type="text" id="ndCityOther" class="hidden" placeholder="Qual cidade?" style="margin-top:8px">
+  <div class="actions">
+    <button class="btn ghost" data-close="ndSheet">Cancelar</button>
+    <button class="btn primary" id="ndSave">Adicionar</button>
+  </div>
+</aside>
+
+<!-- ============ FILAS ============ -->
+<div class="backdrop" id="qSheetBd"></div>
+<aside class="sheet" id="qSheet">
+  <div class="grab"></div>
+  <h2>⏱️ Filas ao vivo</h2>
+  <div class="opts" id="qParks" style="margin-top:10px"></div>
+  <div class="q-head"><span id="qStatus"></span><button id="qRefresh">↻ Atualizar</button></div>
+  <div class="q-sum" id="qSum"></div>
+  <input type="text" id="qSearch" placeholder="Buscar atração…">
+  <div class="q-filters" id="qCats"></div>
+  <div class="q-filters" id="qStates"></div>
+  <div id="qList" style="margin-top:4px"></div>
+  <div class="q-credit">Toque numa atração para ver a rota a pé no Google Maps.<br>Powered by <a href="https://www.themeparks.wiki/" target="_blank" rel="noopener">ThemeParks.wiki</a></div>
+  <div class="actions"><button class="btn ghost" data-close="qSheet">Fechar</button></div>
+</aside>
+
+<div class="toast" id="toast"></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
