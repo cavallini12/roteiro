@@ -1,0 +1,2813 @@
+/* =========================================================
+   ROTEIRO DE VIAGEM — app.js
+   ========================================================= */
+import * as M from "./money.js";
+const APP_VERSION = "13.4.0";
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyAWgv7yMRXnpURGJ-m6kpI-iajEYYdvD90",
+  authDomain: "roteiro-eua.firebaseapp.com",
+  projectId: "roteiro-eua",
+  storageBucket: "roteiro-eua.firebasestorage.app",
+  messagingSenderId: "1031239062170",
+  appId: "1:1031239062170:web:5e30324450bc60b1978523"
+};
+const FB_CDN = "https://www.gstatic.com/firebasejs/12.0.0";
+const AI_PLANS = [
+  { model:"gemini-3.5-flash-lite", stream:true  },
+  { model:"gemini-3.5-flash-lite", stream:false },
+  { model:"gemini-3.8-flash",      stream:false },
+];
+const TYPES = {
+  parque:      { label:"Parque",       emoji:"🎢", color:"#8b5cf6" },
+  compras:     { label:"Compras",      emoji:"🛍️", color:"#ec4899" },
+  restaurante: { label:"Restaurante",  emoji:"🍽️", color:"#f97316" },
+  passeio:     { label:"Passeio",      emoji:"📸", color:"#0ea5e9" },
+  livre:       { label:"Dia livre",    emoji:"🌴", color:"#10b981" },
+  voo:         { label:"Voo/Desloc.",  emoji:"✈️", color:"#3b82f6" },
+  outros:      { label:"Outros",       emoji:"✨", color:"#f59e0b" },
+};
+const TYPE_PRIORITY = ["voo","parque","compras","restaurante","passeio","outros","livre"];
+const mainType = d => TYPE_PRIORITY.find(k => d.types.includes(k));
+const CITY_EMOJI = { orlando:"🎡", miami:"🌊", "nova york":"🗽", "new york":"🗽", paris:"🗼", londres:"💂", london:"💂", lisboa:"🚋", porto:"🍷", roma:"🏛️", madrid:"💃", barcelona:"⛪", amsterdã:"🚲", amsterdam:"🚲", tóquio:"🗾", tokyo:"🗾", "buenos aires":"🥩", santiago:"🏔️", cancún:"🏖️", cancun:"🏖️", "las vegas":"🎰", "los angeles":"🌴", "rio de janeiro":"⛰️", "são paulo":"🏙️", dubai:"🏜️" };
+const CITY_COLORS = ["#ea580c","#4f46e5","#0891b2","#db2777","#059669","#7c3aed","#ca8a04","#dc2626","#2563eb","#65a30d"];
+const PERSON_COLORS = ["#2563eb","#ea580c","#059669","#db2777","#7c3aed","#0891b2","#ca8a04","#dc2626","#4f46e5","#65a30d"];
+const CURRENCIES = { USD:"US$", EUR:"€", BRL:"R$", GBP:"£", ARS:"AR$", CLP:"CLP$", MXN:"MX$", JPY:"¥" };
+
+/* ---------- Ícones de linha (visual clean) ---------- */
+const ICON_PATHS = {
+  cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/>',
+  check:'<rect x="3" y="3" width="18" height="18" rx="3"/><path d="m8 12 3 3 5-6"/>',
+  clip:'<path d="m21 11-8.6 8.6a5 5 0 0 1-7-7L14 4a3.3 3.3 0 0 1 4.7 4.7L10 17.3a1.7 1.7 0 0 1-2.4-2.4L15.5 7"/>',
+  wallet:'<rect x="3" y="6" width="18" height="14" rx="2"/><path d="M16 13h2M3 10h18"/>',
+  card:'<rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19M6 15h4"/>',
+  gift:'<rect x="3" y="8" width="18" height="13" rx="1.5"/><path d="M3 12h18M12 8v13M12 8c-1.5-4-6-4-6-1.5S9 8 12 8zm0 0c1.5-4 6-4 6-1.5S15 8 12 8z"/>',
+  suitcase:'<rect x="4" y="7" width="16" height="13" rx="2"/><path d="M9 7V4h6v3M9 11v5M15 11v5"/>',
+  lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  copy:'<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>',
+  minus:'<path d="M5 12h14"/>',
+  trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+  plane:'<path d="M2 16l20-6-20-6 4 6-4 6z"/><path d="M6 10h8"/>',
+  ride:'<circle cx="12" cy="10" r="7"/><path d="M12 3v14M5 10h14M7 15l-2 6h14l-2-6"/>',
+  bag:'<path d="M5 8h14l-1 13H6L5 8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>',
+  fork:'<path d="M7 3v8a2 2 0 0 0 4 0V3M9 13v8M17 3c-2 0-3 2-3 5v5h3v8"/>',
+  camera:'<path d="M4 7h3l2-3h6l2 3h3v13H4z"/><circle cx="12" cy="13" r="3.5"/>',
+  leaf:'<path d="M5 19c0-8 6-14 15-14 0 9-6 15-14 15"/><path d="M5 19 13 11"/>',
+  spark:'<path d="M12 3l1.8 4.7L18.5 9.5 13.8 11.3 12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.7 1.8 1.8.7-1.8.7L19 20l-.7-1.8-1.8-.7 1.8-.7z"/>',
+  pin:'<path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>',
+  clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  chev:'<path d="m9 6 6 6-6 6"/>', chevl:'<path d="m15 6-6 6 6 6"/>',
+  moon:'<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
+  sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/>',
+  gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>',
+  eye:'<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  eyeoff:'<path d="M3 3l18 18M10.6 6.1A10 10 0 0 1 12 6c6.5 0 10 6 10 6a17 17 0 0 1-3.3 4M6.3 7.3A17 17 0 0 0 2 12s3.5 7 10 7a9.7 9.7 0 0 0 4.4-1"/>',
+  map:'<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/>',
+  edit:'<path d="M4 20h4L19 9l-4-4L4 16v4z"/>',
+  ticket:'<path d="M3 8a2 2 0 0 0 0 4v0a2 2 0 0 1 0 4v2h18v-2a2 2 0 0 1 0-4 2 2 0 0 0 0-4V6H3z"/><path d="M14 6v12" stroke-dasharray="2 2"/>',
+  bed:'<path d="M3 18V7M3 14h18v4M21 14v-3a3 3 0 0 0-3-3h-7v6"/><circle cx="7" cy="11" r="2"/>',
+  car:'<path d="M5 16V11l2-5h10l2 5v5M3 16h18v3H3z"/><circle cx="7.5" cy="13.5" r="1"/><circle cx="16.5" cy="13.5" r="1"/>',
+  file:'<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/>',
+  install:'<path d="M12 3v12M7 10l5 5 5-5M4 19h16"/>',
+  logout:'<path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/>',
+};
+const ic = (n, cls="ic") => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICON_PATHS[n]||""}</svg>`;
+const TYPE_ICON = { parque:"ride", compras:"bag", restaurante:"fork", passeio:"camera", livre:"leaf", voo:"plane", outros:"spark" };
+const DOC_ICON = { ingresso:"ticket", voo:"plane", hotel:"bed", carro:"car", outro:"file" };
+/* ---------- Estado ---------- */
+let fs, AU, fbApp, db, auth, user = null;
+let trips = [], trip = null, tripId = null, unsubs = [], tripsUnsub = null;
+let days = [], notes = [], docs = [], items = [], expenses = [], coverPhoto = "", pubs = [];
+let filter = "Todas", editing = null, draft = null, focusDay = null, focusTab = "prog";
+let aiCfg = { siteKey:"" };
+/* ---------- Utilidades ---------- */
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const enc = encodeURIComponent;
+const dt = id => new Date(id + "T12:00:00");
+const weekday = id => dt(id).toLocaleDateString("pt-BR",{weekday:"long"});
+const mon = id => dt(id).toLocaleDateString("pt-BR",{month:"short"}).replace(".","");
+const shortDate = id => dt(id).toLocaleDateString("pt-BR",{day:"2-digit",month:"short"}).replace(".","").replace(" de "," ");
+const SIM_DAY = new URLSearchParams(location.search).get("hoje");
+const todayId = () => {
+  if(SIM_DAY && /^\d{4}-\d{2}-\d{2}$/.test(SIM_DAY)) return SIM_DAY;
+  const d = new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+};
+const nowHM = () => { const d = new Date(); return String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0"); };
+const addDays = (id, n) => { const x = dt(id); x.setDate(x.getDate()+n); return x.toISOString().slice(0,10); };
+const uid = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2,6);
+const randCode = () => Array.from(crypto.getRandomValues(new Uint8Array(9)), b => "abcdefghjkmnpqrstuvwxyz23456789"[b % 31]).join("");
+function ago(ts){
+  if(!ts) return "";
+  const s = Math.round((Date.now()-ts)/1000);
+  if(s<60) return "agora";
+  if(s<3600) return `há ${Math.floor(s/60)} min`;
+  if(s<86400) return `há ${Math.floor(s/3600)} h`;
+  return new Date(ts).toLocaleDateString("pt-BR");
+}
+function toast(msg){ const t=$("#toast"); t.textContent=msg; t.classList.add("show"); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove("show"),3400); }
+function cacheGet(k, ttl){ try{ const c = JSON.parse(localStorage.getItem(k)); if(c && Date.now()-c.t < ttl) return c.v; }catch{} return null; }
+function cacheSet(k, v){ try{ localStorage.setItem(k, JSON.stringify({t:Date.now(), v})); }catch{} }
+async function getJSON(url){ const r = await fetch(url); if(!r.ok) throw new Error(r.status); return r.json(); }
+/* ---------- Janelas (sheets) ---------- */
+const openSheets = new Set(), closers = {};
+function sheet(id, on){
+  $("#"+id).classList.toggle("open", on); $("#"+id+"Bd")?.classList.toggle("open", on);
+  on ? openSheets.add(id) : openSheets.delete(id);
+  document.body.style.overflow = openSheets.size ? "hidden" : "";
+}
+const closeSheet = id => (closers[id] || (() => sheet(id, false)))();
+$$(".backdrop").forEach(b => b.addEventListener("click", () => closeSheet(b.id.replace(/Bd$/,""))));
+document.addEventListener("click", e => { const c = e.target.closest("[data-close]"); if(c) closeSheet(c.dataset.close); });
+document.addEventListener("keydown", e => { if(e.key==="Escape" && openSheets.size) closeSheet([...openSheets].pop()); });
+/* ---------- Tema ---------- */
+function applyTheme(t){
+  document.documentElement.dataset.theme = t;
+  $$(".themeBtn").forEach(b => b.innerHTML = ic(t==="dark" ? "sun" : "moon"));
+  $("#metaTheme").setAttribute("content", t==="dark" ? "#0a0f1d" : "#1e3a8a");
+}
+applyTheme(document.documentElement.dataset.theme || "light");
+$$(".themeBtn").forEach(b => b.onclick = () => { const t = document.documentElement.dataset.theme==="dark" ? "light" : "dark"; localStorage.setItem("tema", t); applyTheme(t); });
+/* ---------- Pessoas / cidades da viagem ---------- */
+const people = () => trip?.people || [];
+const P = id => people().find(p => p.id===id);
+const pName = id => P(id)?.name || "—";
+const pColor = id => P(id)?.color || "#64748b";
+const ALL = () => people().map(p => p.id);
+const meP = () => people().find(p => p.uid && p.uid===user?.uid) || null;
+const meId = () => meP()?.id || "";
+const avatar = (id, cls="pd") => `<i class="${cls}" style="background:${pColor(id)}">${esc(pName(id)[0]||"?")}</i>`;
+const norm = s => (s||"").trim().toLowerCase();
+const cityInfo = name => (trip?.cities||[]).find(c => norm(c.name)===norm(name));
+function hashColor(s){ let h = 0; for(const c of s||"") h = (h*31 + c.charCodeAt(0)) >>> 0; return CITY_COLORS[h % CITY_COLORS.length]; }
+const cityColor = c => cityInfo(c)?.color || hashColor(c);
+const cityEmoji = c => cityInfo(c)?.emoji || CITY_EMOJI[norm(c)] || "📍";
+const homeName = () => trip?.home || "Brasil";
+const cityNames = () => (trip?.cities||[]).map(c => c.name);
+const placesList = () => [homeName(), ...cityNames()];
+const placeColor = c => norm(c)===norm(homeName()) ? "#16a34a" : cityColor(c);
+const placeEmoji = c => norm(c)===norm(homeName()) ? "🏠" : cityEmoji(c);
+function fmt(c){
+  const cur = trip?.currency || "USD";
+  try{ return new Intl.NumberFormat("pt-BR",{style:"currency",currency:cur}).format(c/100); }
+  catch{ return `${CURRENCIES[cur]||cur} ${(c/100).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2})}`; }
+}
+const curSym = () => CURRENCIES[trip?.currency] || trip?.currency || "$";
+const fmtIn = c => c ? (c/100).toFixed(2).replace(".", ",") : "";
+/* ---------- Telas ---------- */
+function showView(v){
+  ["bootView","authView","tripsView","tripView"].forEach(x => $("#"+x).classList.toggle("hidden", x!==v+"View"));
+  window.scrollTo({top:0});
+}
+/* =========================================================
+   FIREBASE / LOGIN
+   ========================================================= */
+async function boot(){
+  const inv = new URLSearchParams(location.search).get("convite");
+  if(inv){ sessionStorage.setItem("convite", inv); history.replaceState(null, "", location.pathname + location.hash); }
+  if(sessionStorage.getItem("convite")) $("#authText").textContent = "Você recebeu um convite para uma viagem. Entre com Google para participar.";
+  try{
+    const [appM, fsM, auM] = await Promise.all([import(`${FB_CDN}/firebase-app.js`), import(`${FB_CDN}/firebase-firestore.js`), import(`${FB_CDN}/firebase-auth.js`)]);
+    fs = fsM; AU = auM;
+    fbApp = appM.initializeApp(FIREBASE_CONFIG);
+    try{ db = fs.initializeFirestore(fbApp, { localCache: fs.persistentLocalCache({ tabManager: fs.persistentMultipleTabManager() }) }); }
+    catch(err){ console.warn("Cache offline indisponível", err); db = fs.getFirestore(fbApp); }
+    auth = AU.getAuth(fbApp);
+    AU.getRedirectResult?.(auth).catch(showAuthErr);
+    AU.onAuthStateChanged(auth, u => { user = u; if(u) afterLogin(); else { closeTrip(); tripsUnsub?.(); gcUnsub?.(); gcards = []; gcPhotos = {}; showView("auth"); } });
+  }catch(err){
+    console.error(err);
+    $("#bootView").innerHTML = navigator.onLine ? "Não foi possível carregar. Recarregue a página." : "Sem internet. Abra o app com conexão pelo menos uma vez.";
+  }
+}
+function showAuthErr(err){
+  if(!err) return;
+  const c = err.code || "", m = $("#authMsg"); m.className = "ai-status err";
+  if(c.includes("unauthorized-domain")) m.innerHTML = `Este endereço ainda não está liberado no Firebase.<small>Firebase → Authentication → Configurações → Domínios autorizados → adicionar <b>${esc(location.hostname)}</b></small>`;
+  else if(c.includes("operation-not-allowed")) m.innerHTML = `O login com Google não está ativado.<small>Firebase → Authentication → Método de login → Google → Ativar</small>`;
+  else if(c.includes("popup-closed") || c.includes("cancelled-popup")) m.textContent = "";
+  else m.innerHTML = `Não foi possível entrar.<small>${esc(c || err.message)}</small>`;
+}
+$("#loginBtn").onclick = async () => {
+  $("#authMsg").textContent = "";
+  const prov = new AU.GoogleAuthProvider(); prov.setCustomParameters({ prompt:"select_account" });
+  try{ await AU.signInWithPopup(auth, prov); }
+  catch(err){
+    if(/popup-blocked|operation-not-supported|web-storage-unsupported/.test(err.code||"")){ try{ await AU.signInWithRedirect(auth, prov); }catch(e2){ showAuthErr(e2); } }
+    else showAuthErr(err);
+  }
+};
+$("#logoutBtn").onclick = async () => { if(confirm("Sair da sua conta neste aparelho?")){ localStorage.removeItem("lastTrip"); await AU.signOut(auth); } };
+const acct = () => ({ name:user.displayName || user.email || "Sem nome", email:user.email || "", photo:user.photoURL || "" });
+const firstName = () => (user?.displayName || user?.email || "Eu").split(/[ @]/)[0];
+async function afterLogin(){
+  $("#userPill").innerHTML = `${user.photoURL ? `<img src="${esc(user.photoURL)}" alt="">` : "👤"} ${esc(user.displayName || user.email || "")}`;
+  fs.onSnapshot(fs.doc(db, "appConfig", "ia"), s => { const had = !!aiCfg.siteKey; aiCfg = { siteKey: s.data()?.siteKey || "" }; if(!had && aiCfg.siteKey) setTimeout(aiWarmup, 1500); }, err => console.warn("appConfig", err));
+  watchTrips(); watchGift();
+  const inv = sessionStorage.getItem("convite");
+  if(inv){
+    sessionStorage.removeItem("convite");
+    const [tid, code] = inv.split(".");
+    try{
+      await fs.updateDoc(fs.doc(db, "trips", tid), { members: fs.arrayUnion(user.uid), joinKey: code, ["accounts."+user.uid]: acct() });
+      toast("Você entrou na viagem ✓"); openTrip(tid); return;
+    }catch(err){ console.error(err); toast("Convite inválido ou expirado. Peça um novo link."); }
+  }
+  const last = localStorage.getItem("lastTrip");
+  if(last) openTrip(last); else showView("trips");
+}
+/* =========================================================
+   MINHAS VIAGENS
+   ========================================================= */
+function watchTrips(){
+  tripsUnsub?.();
+  tripsUnsub = fs.onSnapshot(fs.query(fs.collection(db, "trips"), fs.where("members", "array-contains", user.uid)), snap => {
+    trips = snap.docs.map(d => ({ id:d.id, ...d.data() })).sort((a,b) => (a.start||"").localeCompare(b.start||""));
+    renderTrips();
+  }, err => { console.error(err); $("#tripList").innerHTML = `<div class="empty-box">Não foi possível carregar suas viagens.<br><small>${esc(err.code||err.message)} — confira as Regras do Firestore.</small></div>`; });
+}
+function renderTrips(){
+  const today = todayId();
+  $("#tripList").innerHTML = trips.length ? trips.map((t,i) => {
+    const cs = t.cities || [], c1 = cs[0]?.color || "#2563eb", c2 = cs[cs.length-1]?.color || "#7c3aed";
+    const status = t.end && t.end < today ? "concluída" : t.start && t.start <= today ? "em andamento" : "";
+    return `<article class="tcard" data-trip="${t.id}" style="animation-delay:${i*30}ms">
+      <div class="band" style="--c1:${c1};--c2:${c2}"><span>${cs.map(c => c.emoji || CITY_EMOJI[norm(c.name)] || "📍").slice(0,3).join(" ")}</span></div>
+      <div class="tb"><h3>${esc(t.name)}${t.owner===user.uid ? "" : `<span class="badge">convidado</span>`}${status ? `<span class="badge">${status}</span>` : ""}</h3>
+      <div class="s">${esc(cs.map(c=>c.name).join(" · "))}${t.start ? ` • ${shortDate(t.start)} – ${shortDate(t.end)}` : ""}</div>
+      <div class="who">${(t.people||[]).slice(0,8).map(p => `<i style="background:${p.color}">${esc(p.name[0])}</i>`).join("")}</div></div>
+    </article>`;
+  }).join("") : `<div class="empty-box">Nenhuma viagem ainda.<br>Toque em <b>+ Nova viagem</b> para começar.</div>`;
+  const migrated = trips.some(t => t.migratedFrom);
+  $("#importBox").innerHTML = migrated ? "" : `<div class="import"><b>📦 Trazer a viagem EUA 2027 da versão anterior</b>
+    <div class="hint" style="margin:6px 0">Só o organizador faz isso, uma vez. Os outros entram pelo link de convite. Escolha quem é você:</div>
+    <div class="opts">${["Gustavo","Igor","Joana","Vanessa"].map(n => `<button class="opt" data-import="${n}">Sou ${n}</button>`).join("")}</div>
+    <div class="ai-status" id="importMsg"></div></div>`;
+}
+$("#tripList").addEventListener("click", e => { const c = e.target.closest("[data-trip]"); if(c) openTrip(c.dataset.trip); });
+$("#importBox").addEventListener("click", e => { const b = e.target.closest("[data-import]"); if(b) importLegacy(b.dataset.import); });
+$("#backBtn").onclick = () => { closeTrip(); localStorage.removeItem("lastTrip"); showView("trips"); };
+/* ---------- Nova viagem ---------- */
+let nt = null;
+function openNewTrip(){
+  nt = { cities:[{ name:"", from:"", to:"" }], currency:"USD", people:[{ name:firstName(), me:true }] };
+  $("#ntName").value = ""; $("#ntHome").value = "Brasil"; $("#ntBack").checked = true; $("#ntMsg").textContent = ""; $("#ntPerson").value = "";
+  drawNT(); sheet("ntSheet", true);
+}
+$("#newTripBtn").onclick = openNewTrip;
+function drawNT(){
+  $("#ntCities").innerHTML = nt.cities.map((c,i) => `<div class="crow" data-ci="${i}">
+    <div class="cn"><input type="text" data-cf="name" value="${esc(c.name)}" placeholder="Cidade ${i+1} (ex.: Lisboa)" autocomplete="off">${nt.cities.length>1?`<button class="x" data-cdel="${i}">×</button>`:""}</div>
+    ${c.country ? `<div style="font-size:12px;color:var(--muted);margin:4px 2px 0">📍 ${esc(c.country)}</div>` : ""}
+    <div class="cd"><div><small>Chegada</small><input type="date" data-cf="from" value="${esc(c.from)}"></div><div><small>Saída</small><input type="date" data-cf="to" value="${esc(c.to)}" min="${esc(c.from)}"></div></div>
+  </div>`).join("");
+  $("#ntCur").innerHTML = Object.entries(CURRENCIES).slice(0,4).map(([k,v]) => `<button class="opt ${nt.currency===k?"on":""}" data-cur="${k}">${v} ${k}</button>`).join("");
+  $("#ntPeople").innerHTML = nt.people.map((p,i) => `<button class="opt on" style="--c:${PERSON_COLORS[i%PERSON_COLORS.length]}" data-pdel="${i}">${esc(p.name)}${p.me?" (você)":" ×"}</button>`).join("");
+}
+let geoTimer = null;
+$("#ntCities").addEventListener("input", e => {
+  const row = e.target.closest("[data-ci]"); if(!row) return;
+  const i = +row.dataset.ci, f = e.target.dataset.cf, c = nt.cities[i];
+  c[f] = e.target.value;
+  if(f==="from"){ const to = row.querySelector('[data-cf="to"]'); to.min = c.from; if(!c.to || c.to < c.from){ c.to = c.from; to.value = c.from; } }
+  if(f==="name"){
+    delete c.lat; delete c.country;
+    clearTimeout(geoTimer); row.querySelector(".geo")?.remove();
+    const q = c.name.trim(); if(q.length < 3) return;
+    geoTimer = setTimeout(async () => {
+      try{
+        const j = await getJSON(`https://geocoding-api.open-meteo.com/v1/search?name=${enc(q)}&count=5&language=pt`);
+        if(!j.results?.length || nt.cities[i].name.trim()!==q) return;
+        row.querySelector(".geo")?.remove();
+        const box = document.createElement("div"); box.className = "geo";
+        box.innerHTML = j.results.map((r,k) => `<button data-geo="${k}"><b>${esc(r.name)}</b> <small>${esc([r.admin1, r.country].filter(Boolean).join(", "))}</small></button>`).join("");
+        box.onclick = ev => { const b = ev.target.closest("[data-geo]"); if(!b) return; const r = j.results[+b.dataset.geo];
+          Object.assign(nt.cities[i], { name:r.name, lat:r.latitude, lon:r.longitude, country:[r.admin1, r.country].filter(Boolean).join(", ") }); drawNT(); };
+        row.appendChild(box);
+      }catch{}
+    }, 350);
+  }
+});
+$("#ntCities").addEventListener("click", e => { const d = e.target.closest("[data-cdel]"); if(d){ nt.cities.splice(+d.dataset.cdel, 1); drawNT(); } });
+$("#ntAddCity").onclick = () => { const last = nt.cities[nt.cities.length-1]; nt.cities.push({ name:"", from:last?.to||"", to:last?.to||"" }); drawNT(); };
+$("#ntCur").addEventListener("click", e => { const b = e.target.closest("[data-cur]"); if(b){ nt.currency = b.dataset.cur; drawNT(); } });
+$("#ntPeople").addEventListener("click", e => { const b = e.target.closest("[data-pdel]"); if(b && !nt.people[+b.dataset.pdel].me){ nt.people.splice(+b.dataset.pdel,1); drawNT(); } });
+const ntAddPerson = () => { const n = $("#ntPerson").value.trim(); if(!n) return; nt.people.push({ name:n }); $("#ntPerson").value = ""; drawNT(); };
+$("#ntAddPerson").onclick = ntAddPerson;
+$("#ntPerson").addEventListener("keydown", e => { if(e.key==="Enter"){ e.preventDefault(); ntAddPerson(); } });
+async function geocode(name){
+  const k = "wx-geo-" + norm(name), c = cacheGet(k, 365*864e5); if(c) return c;
+  const j = await getJSON(`https://geocoding-api.open-meteo.com/v1/search?name=${enc(name)}&count=1&language=pt`);
+  const r = j.results?.[0]; if(!r) return null;
+  const v = { lat:r.latitude, lon:r.longitude, country:[r.admin1, r.country].filter(Boolean).join(", ") };
+  cacheSet(k, v); return v;
+}
+function genDays(cities, home, back, by){
+  const cs = [...cities].sort((a,b) => a.from.localeCompare(b.from));
+  const start = cs[0].from, end = cs.reduce((m,c) => c.to > m ? c.to : m, cs[0].to);
+  const out = []; let prev = null;
+  for(let id = start; id <= end; id = addDays(id, 1)){
+    const here = cs.filter(c => c.from <= id && id <= c.to);
+    const city = (here[here.length-1] || prev || cs[0]).name;
+    const d = { id, city, types:[], detail:"", agenda:[], parks:[], by, at:0 };
+    if(!prev){ d.types = ["voo"]; d.from = home; d.to = city; }
+    else if(prev.name !== city){ d.types = ["voo"]; d.from = prev.name; d.to = city; }
+    out.push(d); prev = cs.find(c => c.name===city);
+  }
+  const last = out[out.length-1];
+  if(back && last && !last.types.includes("voo")){ last.types = ["voo"]; last.from = last.city; last.to = home; }
+  return out;
+}
+$("#ntCreate").onclick = async () => {
+  const msg = t => { $("#ntMsg").className = "ai-status err"; $("#ntMsg").textContent = t; };
+  const name = $("#ntName").value.trim();
+  const cities = nt.cities.filter(c => c.name.trim());
+  if(!name) return msg("Dê um nome para a viagem.");
+  if(!cities.length) return msg("Adicione pelo menos uma cidade.");
+  if(cities.some(c => !c.from || !c.to)) return msg("Preencha a chegada e a saída de cada cidade.");
+  if(cities.some(c => c.to < c.from)) return msg("A saída não pode ser antes da chegada.");
+  $("#ntCreate").disabled = true; $("#ntMsg").className = "ai-status"; $("#ntMsg").innerHTML = `<span class="spin"></span>Criando…`;
+  try{
+    for(const c of cities){ if(c.lat==null){ const g = await geocode(c.name.trim()).catch(()=>null); if(g) Object.assign(c, g); } }
+    const ppl = nt.people.map((p,i) => ({ id:uid("p"), name:p.name, color:PERSON_COLORS[i % PERSON_COLORS.length], ...(p.me ? { uid:user.uid } : {}) }));
+    const me = ppl.find(p => p.uid)?.id || "";
+    const cs = cities.map((c,i) => ({ name:c.name.trim(), from:c.from, to:c.to, lat:c.lat ?? null, lon:c.lon ?? null, country:c.country || "", color:CITY_COLORS[i % CITY_COLORS.length], emoji:CITY_EMOJI[norm(c.name)] || "📍" }));
+    const home = $("#ntHome").value.trim() || "Brasil";
+    const dlist = genDays(cs, home, $("#ntBack").checked, me);
+    const tid = uid("t");
+    await fs.setDoc(fs.doc(db, "trips", tid), {
+      name, owner:user.uid, members:[user.uid], accounts:{ [user.uid]:acct() }, uidMap: me ? { [user.uid]:me } : {}, people:ppl, cities:cs, home,
+      currency:nt.currency, inviteCode:randCode(), start:dlist[0].id, end:dlist[dlist.length-1].id, createdAt:Date.now()
+    });
+    const b = fs.writeBatch(db); dlist.forEach(d => b.set(fs.doc(db, "trips", tid, "dias", d.id), d)); await b.commit();
+    sheet("ntSheet", false); toast("Viagem criada ✓"); openTrip(tid);
+  }catch(err){ console.error(err); msg("Erro ao criar: " + (err.code || err.message)); }
+  $("#ntCreate").disabled = false;
+};
+/* ---------- Importar a viagem da versão anterior ---------- */
+async function importLegacy(who){
+  const out = t => { const m = $("#importMsg"); if(m){ m.className = "ai-status"; m.innerHTML = t; } };
+  try{
+    out(`<span class="spin"></span>Lendo os dados antigos…`);
+    const old = n => fs.getDocs(fs.collection(db, "viagens", "eua-2027", n)).then(s => s.docs.map(d => ({ ...d.data(), _id:d.id })));
+    const [od, on, oe, oa, ok, oc] = await Promise.all(["dias","notas","despesas","anexos","checklist","config"].map(old));
+    if(!od.length) throw new Error("Nenhum dado antigo encontrado.");
+    const COL = { Gustavo:"#2563eb", Igor:"#ea580c", Joana:"#059669", Vanessa:"#db2777" };
+    const ppl = Object.entries(COL).map(([n,c]) => ({ id:"p_"+n.toLowerCase(), name:n, color:c, ...(n===who ? { uid:user.uid } : {}) }));
+    const pid = name => { const k = Object.keys(COL).find(n => norm(name).startsWith(n.toLowerCase())); return k ? "p_"+k.toLowerCase() : ""; };
+    const cs = [
+      { name:"Miami", lat:25.7617, lon:-80.1918, country:"Flórida, Estados Unidos", color:"#0891b2", emoji:"🌊" },
+      { name:"Orlando", lat:28.5384, lon:-81.3789, country:"Flórida, Estados Unidos", color:"#ea580c", emoji:"🎡" },
+      { name:"Nova York", lat:40.7128, lon:-74.0060, country:"Nova York, Estados Unidos", color:"#4f46e5", emoji:"🗽" },
+    ];
+    od.sort((a,b) => a.id.localeCompare(b.id));
+    cs.forEach(c => { const ds = od.filter(d => d.city===c.name).map(d => d.id); c.from = ds[0] || od[0].id; c.to = ds[ds.length-1] || od[0].id; });
+    const cfg = Object.fromEntries(oc.map(x => [x.id || x._id, x]));
+    const tid = uid("t");
+    await fs.setDoc(fs.doc(db, "trips", tid), {
+      name: cfg.capa?.title || "Roteiro EUA 2027", owner:user.uid, members:[user.uid], accounts:{ [user.uid]:acct() },
+      people:ppl, cities:cs, home:"Brasil", currency:"USD", inviteCode:randCode(), start:od[0].id, end:od[od.length-1].id, createdAt:Date.now(), migratedFrom:"eua-2027"
+    });
+    const put = (col, id, v) => fs.setDoc(fs.doc(db, "trips", tid, col, id), v);
+    const strip = o => { const { _id, ...r } = o; return r; };
+    out(`<span class="spin"></span>Copiando dias, sugestões e listas…`);
+    await Promise.all([
+      ...od.map(d => put("dias", d.id, { ...strip(d), by:pid(d.by) })),
+      ...on.map(n => put("notas", n.id, { ...strip(n), by:pid(n.by) })),
+      ...ok.map(x => put("checklist", x.id, { ...strip(x), who: x.who==="Todos" ? "Todos" : (pid(x.who) || "Todos"), doneBy:pid(x.doneBy), by:pid(x.by) })),
+    ]);
+    const G = "p_gustavo", I = "p_igor";
+    const conv = e => {
+      const payer = e.payer==="I" ? I : G, other = payer===G ? I : G, p = e.params || {};
+      const base = { id:e.id, desc:e.desc||"", total:e.total|0, payer, date:e.date||"", by:pid(e.by), at:e.at||Date.now(), gift:false };
+      if(e.mode==="acerto") return { ...base, mode:"acerto", to:other, among:[] };
+      if(e.mode==="consumo") return { ...base, mode:"consumo", among:[G,I], parts:{ [G]:p.g||"", [I]:p.i||"" }, rest:p.rest||"igual" };
+      if(e.mode==="exato") return { ...base, mode:"exato", among:[G,I], parts:{ [G]:p.g||"", [I]:p.i||"" } };
+      if(e.mode==="um") return { ...base, mode:"igual", among:[p.who==="G" ? G : I] };
+      return { ...base, mode:"igual", among:[G,I] };
+    };
+    await Promise.all(oe.map(e => put("despesas", e.id, conv(e))));
+    out(`<span class="spin"></span>Copiando documentos…`);
+    let n = 0;
+    for(const a of oa){
+      for(let i = 0; i < (a.parts||0); i++){
+        const s = await fs.getDoc(fs.doc(db, "viagens", "eua-2027", "anexos_partes", `${a.id}_${i}`));
+        if(s.exists()) await put("anexos_partes", `${a.id}_${i}`, s.data());
+      }
+      await put("anexos", a.id, { ...strip(a), who:(a.who && a.who.length ? a.who.map(pid).filter(Boolean) : []), by:pid(a.by) });
+      out(`<span class="spin"></span>Copiando documentos… ${++n}/${oa.length}`);
+    }
+    if(cfg.foto?.data) await put("config", "foto", { id:"foto", data:cfg.foto.data, at:Date.now() });
+    if(cfg.ia?.siteKey && !aiCfg.siteKey) await fs.setDoc(fs.doc(db, "appConfig", "ia"), { siteKey:cfg.ia.siteKey, at:Date.now() });
+    toast("Viagem importada ✓"); openTrip(tid);
+  }catch(err){ console.error(err); out(`<span style="color:#ef4444;font-weight:700">Não foi possível importar.</span><small>${esc(err.code || err.message)}</small>`); }
+}
+/* =========================================================
+   ABRIR VIAGEM (tempo real)
+   ========================================================= */
+let claimAsked = false;
+const sortDays = arr => arr.sort((a,b) => a.id.localeCompare(b.id));
+const TC = (...p) => fs.doc(db, "trips", tripId, ...p);
+function closeTrip(){ unsubs.forEach(u => { try{ u(); }catch{} }); unsubs = []; trip = null; tripId = null; [...openSheets].forEach(id => sheet(id,false)); editing = draft = null; }
+function openTrip(tid){
+  closeTrip();
+  tripId = tid; localStorage.setItem("lastTrip", tid);
+  days = []; notes = []; docs = []; items = []; expenses = []; coverPhoto = ""; pubs = []; docRaw = {}; whoSubPid = null; migrDone = false; focusDay = null; focusTab = "prog"; filter = "Todas"; claimAsked = false;
+  $("#list").innerHTML = `<div class="skel"></div><div class="skel"></div>`; $("#focus").innerHTML = "";
+  showView("trip"); showTab("Roteiro"); setSync("demo", "Conectando…");
+  unsubs.push(fs.onSnapshot(fs.doc(db, "trips", tid), s => {
+    if(!s.exists()){ toast("Viagem não encontrada"); goTrips(); return; }
+    trip = { id:s.id, ...s.data() };
+    if(!trip.members?.includes(user.uid)){ toast("Você não participa mais desta viagem"); goTrips(); return; }
+    setSync("live", "Ao vivo");
+    renderCover();
+    if(!editing) renderAll(); else { renderHero(); renderStats(); }
+    renderContas(); renderListas(); renderDocsTab();
+    if(openSheets.has("ppSheet")) drawPeople();
+    if(!meP() && !claimAsked){ claimAsked = true; openClaim(); }
+    if(meP() && trip.uidMap?.[user.uid] !== meId()) api.updateTrip({ ["uidMap."+user.uid]: meId() }).catch(err => console.warn("uidMap", err));
+    ensureWhoSub();
+  }, err => { console.error(err); if(err.code==="permission-denied"){ toast("Você não tem acesso a essa viagem"); goTrips(); } else setSync("err", "Sem conexão"); }));
+  const sub = (name, cb) => unsubs.push(fs.onSnapshot(fs.collection(db, "trips", tid, name), snap => cb(snap.docs.map(d => d.data())), err => console.warn(name, err)));
+  sub("dias", arr => { days = sortDays(arr); if(!trip) return; if(!editing) renderAll(); else { renderHero(); renderStats(); } });
+  sub("notas", arr => { notes = arr; if(!trip) return; if(!editing) renderList(); drawNotes(); });
+  sub("despesas", arr => { expenses = arr; if(trip && !eDraft) renderContas(); });
+  subDocs(tid);
+  sub("anexos_pub", arr => { pubs = arr; if(!trip) return; if(!editing) renderList(); drawDocs(); });
+  sub("checklist", arr => { items = arr; if(trip) renderListas(); });
+  sub("config", arr => { const m = Object.fromEntries(arr.map(x => [x.id, x])); coverPhoto = m.foto?.data || ""; renderCover(); });
+}
+/* ---------- Documentos privados por pessoa ----------
+   vis: ["*"] = todos; ou lista de pessoas. byUid = quem anexou.
+   anexos_pub guarda só o "existe" (dia, tipo, de quem) para os resumos. */
+let docRaw = {}, whoSubPid = null, migrDone = false;
+const pubOf = a => ({ id:a.id, day:a.day, kind:a.kind, who:a.who||[], byUid:a.byUid||"", at:a.at||0 });
+function canSeeDoc(a){
+  if(!a.vis) return true;                       // documento antigo (antes da migração)
+  return a.vis.includes("*") || a.byUid===user?.uid || (meId() && a.vis.includes(meId()));
+}
+function mergeDocs(){
+  const m = new Map();
+  Object.values(docRaw).forEach(arr => arr.forEach(a => m.set(a.id, a)));
+  docs = [...m.values()].filter(canSeeDoc);
+  if(!trip) return;
+  if(!editing) renderList(); drawDocs(); renderDocsTab();
+  migrateDocs();
+}
+function subDocs(tid){
+  const C = fs.collection(db, "trips", tid, "anexos");
+  const mk = (k, q) => unsubs.push(fs.onSnapshot(q, snap => { docRaw[k] = snap.docs.map(d => d.data()); mergeDocs(); },
+    err => { if(k!=="legacy") console.warn("anexos", k, err); docRaw[k] = []; }));
+  mk("all", fs.query(C, fs.where("vis", "array-contains", "*")));
+  mk("mine", fs.query(C, fs.where("byUid", "==", user.uid)));
+  mk("legacy", C);   // só funciona antes das regras novas; depois é bloqueado e ignorado
+}
+function ensureWhoSub(){
+  const pid = meId(); if(!pid || pid===whoSubPid || !tripId) return;
+  whoSubPid = pid;
+  const C = fs.collection(db, "trips", tripId, "anexos");
+  unsubs.push(fs.onSnapshot(fs.query(C, fs.where("vis", "array-contains", pid)), snap => { docRaw.who = snap.docs.map(d => d.data()); mergeDocs(); },
+    err => console.warn("anexos who", err)));
+}
+// Converte documentos antigos para o formato privado (roda uma vez, por quem abrir a viagem)
+async function migrateDocs(){
+  if(migrDone || !trip) return;
+  const old = (docRaw.legacy||[]).filter(a => !a.vis);
+  const noPub = docs.filter(a => a.vis && !pubs.some(p => p.id===a.id));
+  if(!old.length && !noPub.length) return;
+  migrDone = true;
+  const uidOf = pid => Object.entries(trip.uidMap||{}).find(([,p]) => p===pid)?.[0] || people().find(p => p.id===pid)?.uid || "";
+  try{
+    for(const a of old){
+      const vis = a.who && a.who.length && a.who.length < ALL().length ? a.who.slice() : ["*"], byUid = uidOf(a.by);
+      for(let i=0;i<(a.parts||0);i++) await fs.setDoc(TC("anexos_partes", `${a.id}_${i}`), { vis, byUid }, { merge:true });
+      await fs.setDoc(TC("anexos", a.id), { vis, byUid }, { merge:true });
+      await fs.setDoc(TC("anexos_pub", a.id), pubOf({ ...a, byUid }));
+    }
+    for(const a of noPub) await fs.setDoc(TC("anexos_pub", a.id), pubOf(a));
+    if(old.length) console.info(`Documentos convertidos para o modo privado: ${old.length}`);
+  }catch(err){ console.warn("Migração de documentos", err); }
+}
+function goTrips(){ closeTrip(); localStorage.removeItem("lastTrip"); showView("trips"); }
+const api = {
+  save: d => fs.setDoc(TC("dias", d.id), d),
+  async delDay(id){
+    for(const a of docs.filter(a => a.day===id)) await api.delDoc(a);
+    for(const n of notes.filter(n => n.day===id)) await fs.deleteDoc(TC("notas", n.id));
+    await fs.deleteDoc(TC("dias", id));
+  },
+  saveNote: n => fs.setDoc(TC("notas", n.id), n),
+  delNote: id => fs.deleteDoc(TC("notas", id)),
+  saveExp: e => fs.setDoc(TC("despesas", e.id), e),
+  delExp: id => fs.deleteDoc(TC("despesas", id)),
+  saveItem: x => fs.setDoc(TC("checklist", x.id), x),
+  delItem: id => fs.deleteDoc(TC("checklist", id)),
+  putPart: (aid, i, data, vis, byUid) => fs.setDoc(TC("anexos_partes", `${aid}_${i}`), { a:aid, i, data, vis, byUid }),
+  async getPart(aid, i){ const s = await fs.getDoc(TC("anexos_partes", `${aid}_${i}`)); if(!s.exists()) throw new Error("parte ausente"); return s.data().data; },
+  async saveDoc(a){ await fs.setDoc(TC("anexos", a.id), a); await fs.setDoc(TC("anexos_pub", a.id), pubOf(a)); },
+  async delDoc(a){ for(let i=0;i<(a.parts||0);i++) await fs.deleteDoc(TC("anexos_partes", `${a.id}_${i}`)); await fs.deleteDoc(TC("anexos", a.id)); await fs.deleteDoc(TC("anexos_pub", a.id)).catch(()=>{}); },
+  updateTrip: patch => fs.updateDoc(fs.doc(db, "trips", tripId), patch),
+  async setPhoto(data){ if(data) await fs.setDoc(TC("config","foto"), { id:"foto", data, at:Date.now() }); else await fs.deleteDoc(TC("config","foto")); },
+};
+let syncBase = ["demo","Carregando…"];
+function setSync(state, text){ syncBase = [state, text]; paintSync(); }
+function paintSync(){
+  const [state, text] = navigator.onLine ? syncBase : ["err", "Offline"];
+  $("#syncDot").classList.toggle("live", state==="live"); $("#syncDot").classList.toggle("err", state==="err");
+  $("#syncText").textContent = text;
+}
+window.addEventListener("online", () => { paintSync(); toast("Conexão de volta ✓ — sincronizando"); });
+window.addEventListener("offline", () => { paintSync(); toast("Sem internet — você pode continuar usando"); });
+/* ---------- Abas ---------- */
+const VIEWS = ["Roteiro","Listas","Docs","Contas"];
+function showTab(v){
+  $$(".tab").forEach(t => t.classList.toggle("on", t.dataset.view===v));
+  VIEWS.forEach(x => $("#view"+x).classList.toggle("hidden", x!==v));
+  window.scrollTo({top:0});
+}
+$(".tabbar").addEventListener("click", e => { const t = e.target.closest(".tab"); if(t) showTab(t.dataset.view); });
+/* ---------- Trajeto ---------- */
+function routeDefaults(d){
+  const i = days.findIndex(x => x.id===d.id);
+  const prev = i>0 ? days[i-1].city : homeName();
+  const next = i>=0 && i<days.length-1 ? days[i+1].city : homeName();
+  const from = d.from || prev;
+  const to = d.to || (d.city!==from ? d.city : next);
+  return { from, to };
+}
+function routeOf(d){
+  if(!d.types.includes("voo")) return null;
+  const r = routeDefaults(d);
+  return r.from && r.to && r.from!==r.to ? r : null;
+}
+const routeTxt = r => r ? `${r.from} → ${r.to}` : "";
+const routeHtml = r => `<span class="route"><span class="pl" style="--pc:${placeColor(r.from)}">${esc(r.from)}</span><span class="arr">✈️</span><span class="pl" style="--pc:${placeColor(r.to)}">${esc(r.to)}</span></span>`;
+/* ---------- Programação e mapas ---------- */
+const agOrder = a => { const arr = [...(a||[])]; return [...arr.filter(x=>x.t).sort((x,y)=>x.t.localeCompare(y.t)), ...arr.filter(x=>!x.t)]; };
+const mapsSearch = q => "https://www.google.com/maps/search/?api=1&query=" + enc(q);
+const cityHint = c => { if(!c || c==="Outra" || norm(c)===norm(homeName())) return ""; const ci = cityInfo(c); return ci?.country ? `${c}, ${ci.country.split(",").pop().trim()}` : c; };
+const placeQ = (x, city) => { const base = x.place || x.txt; const h = cityHint(city); return h && !norm(base).includes(norm(city)) ? `${base}, ${h}` : base; };
+const pin = q => `<a href="${mapsSearch(q)}" target="_blank" rel="noopener" title="Abrir no Google Maps" onclick="event.stopPropagation()">📍</a>`;
+function agendaHtml(d){
+  const a = agOrder(d.agenda); if(!a.length) return "";
+  return `<div class="agenda">${a.map(x => `<div><span class="t ${x.t?"":"nt"}">${x.t?esc(x.t):"•"}</span>${esc(x.txt)}${pin(placeQ(x,d.city))}</div>`).join("")}</div>`;
+}
+function dayRouteUrl(d){
+  const a = agOrder(d.agenda);
+  let pts = a.filter(x=>x.place).map(x=>placeQ(x,d.city));
+  if(pts.length < 2) pts = a.map(x=>placeQ(x,d.city));
+  if(pts.length < 2) return "";
+  const way = pts.slice(1,-1).slice(0,8);
+  return `https://www.google.com/maps/dir/?api=1&origin=${enc(pts[0])}&destination=${enc(pts[pts.length-1])}${way.length?"&waypoints="+enc(way.join("|")):""}`;
+}
+const parkList = d => (d.parks && d.parks.length) ? d.parks : [];
+/* =========================================================
+   TELA DA VIAGEM
+   ========================================================= */
+function renderCover(){
+  if(!trip) return;
+  $("#heroTitle").textContent = trip.name; document.title = trip.name;
+  const bg = $("#heroBg");
+  if(coverPhoto){ bg.style.backgroundImage = `url("${coverPhoto}")`; bg.classList.add("has"); }
+  else { bg.style.backgroundImage = ""; bg.classList.remove("has"); }
+}
+function renderHero(){
+  if(!trip) return;
+  const cs = [...new Set(days.map(d=>d.city))];
+  const list = cs.length>1 ? cs.slice(0,-1).join(", ")+" e "+cs[cs.length-1] : (cs[0]||"");
+  $("#heroSub").textContent = days.length ? `${list} • ${shortDate(days[0].id)} – ${shortDate(days[days.length-1].id)}` : "";
+  const el = $("#countdown"); if(!days.length){ el.innerHTML = ""; return; }
+  const t = dt(todayId()), s = dt(days[0].id), e = dt(days[days.length-1].id), diff = Math.round((s - t)/86400000);
+  if(diff > 1) el.innerHTML = `<b>${diff}</b><span>dias para embarcar</span>`;
+  else if(diff === 1) el.innerHTML = `<b>Amanhã</b><span>é o embarque ✈️</span>`;
+  else if(t <= e){ const k = days.findIndex(d => d.id >= todayId()); el.innerHTML = `<b>Dia ${(k<0?days.length-1:k)+1}</b><span>de ${days.length} • boa viagem!</span>`; }
+  else el.innerHTML = `<b>✔</b><span>Viagem concluída</span>`;
+}
+function renderStats(){
+  const n = k => days.filter(d => d.types.includes(k)).length;
+  $("#stats").innerHTML = [[days.length,"dias","#2563eb"],[n("parque"),"parques",TYPES.parque.color],[n("compras"),"compras",TYPES.compras.color],[n("livre"),"livres",TYPES.livre.color]]
+    .map(([v,l,c]) => `<div class="stat" style="--sc:${c}"><b>${v}</b><span>${l}</span></div>`).join("");
+}
+function renderFilters(){
+  const cities = ["Todas", ...new Set(days.map(d=>d.city))];
+  if(!cities.includes(filter)) filter = "Todas";
+  $("#filters").innerHTML = cities.map(c => {
+    const count = c==="Todas" ? days.length : days.filter(d=>d.city===c).length;
+    return `<button class="chip ${c===filter?"on":""}" data-c="${esc(c)}">${c==="Todas"?"":`<i class="cdot" style="background:${cityColor(c)}"></i>`}${esc(c)} <span style="opacity:.55">${count}</span></button>`;
+  }).join("");
+}
+$("#filters").addEventListener("click", e => { const c = e.target.closest("[data-c]"); if(c){ filter = c.dataset.c; renderFilters(); renderList(); } });
+function typeTag(d, k){
+  const T = TYPES[k]; if(!T) return "";
+  const label = k==="parque" && parkList(d).length ? parkList(d).join(" + ") : T.label;
+  return `<span class="tag" style="--c:${T.color}">${ic(TYPE_ICON[k])}${esc(label)}</span>`;
+}
+function renderList(){
+  if(!trip) return;
+  const today = todayId();
+  let html = "", lastCity = null, n = 0;
+  days.filter(d => filter==="Todas" || d.city===filter).forEach(d => {
+    if(d.city !== lastCity){ html += `<div class="segment"><span class="sw" style="background:${cityColor(d.city)}"></span>${esc(d.city)}</div>`; lastCity = d.city; }
+    const mt = mainType(d), tc = mt ? TYPES[mt].color : "#64748b";
+    const hasAg = (d.agenda||[]).length;
+    html += `<article class="day ${d.id===today?"today":""} ${d.id===focusDay && d.id!==today?"focus":""}" data-id="${d.id}" style="--tc:${tc};--cc:${cityColor(d.city)};animation-delay:${Math.min(n++,10)*25}ms">
+        ${d.id===today?'<span class="badge-today">HOJE</span>':""}
+        <div class="date"><b>${d.id.slice(8)}</b><span>${mon(d.id)}</span></div>
+        <div class="body">
+          <div class="row"><span class="wd">${weekday(d.id)}</span>${weatherHtml(d)}</div>
+          <div class="city">${routeOf(d) ? routeHtml(routeOf(d)) : esc(d.city)}</div>
+          ${d.types.length ? `<div class="tags">${d.types.map(k => typeTag(d,k)).join("")}</div>` : ""}
+          ${agendaHtml(d)}
+          ${d.detail ? `<div class="detail">${esc(d.detail)}</div>` : (hasAg ? "" : `<div class="detail empty">Sem programação — toque para adicionar</div>`)}
+          ${queueBtn(d)}
+          ${notesHtml(d.id,false)}
+          <div class="meta"><span class="msum">${daySummary(d)}</span><button class="see" data-see="${d.id}">${ic("eye")}Ver cartão</button></div>
+        </div>
+      </article>`;
+  });
+  $("#list").innerHTML = html || `<div class="empty-box">Nenhum dia ainda.</div>`;
+  renderFocus();
+}
+// resumo do card (sem nomes): documentos, voos e pendências
+function daySummary(d){
+  const out = [], list = docsOf(d.id);
+  if(routeOf(d) && people().length){ const cov = flightCover(d.id); out.push(`${ic("plane")}Voos: ${[...cov].filter(p => P(p)).length} de ${people().length}`); }
+  const other = pubList().filter(a => a.day===d.id && !(routeOf(d) && a.kind==="voo"));
+  if(other.length) out.push(`${ic("clip")}${other.length} documento${other.length>1?"s":""}`);
+  else { const need = docNeeds(d).filter(x => x[0]!=="voo"); if(need.length) out.push(`<span class="miss">${ic("clip")}Falta ${need[0][0]==="ingresso" ? "ingresso" : "hospedagem"}</span>`); }
+  return out.join("");
+}
+function renderAll(){ renderHero(); renderStats(); renderFilters(); renderList(); loadWeather(); }
+/* =========================================================
+   CARTÃO DO DIA (hoje ou prévia de qualquer dia)
+   ========================================================= */
+function defaultFocus(){
+  const t = todayId(); if(days.some(d => d.id===t)) return t;
+  if(!days.length) return null;
+  return t < days[0].id ? days[0].id : days[days.length-1].id;
+}
+function renderFocus(){
+  const el = $("#focus"); if(!days.length){ el.innerHTML = ""; return; }
+  if(!focusDay || !days.some(d => d.id===focusDay)) focusDay = defaultFocus();
+  const d = days.find(x => x.id===focusDay), i = days.indexOf(d), t = todayId();
+  const isToday = d.id===t, inTrip = days.some(x => x.id===t);
+  const label = isToday ? "HOJE" : (i===0 && t===addDays(d.id,-1) ? "AMANHÃ COMEÇA" : "PRÉVIA");
+  const r = routeOf(d);
+  const tabs = [["prog","Programação"],["perto","Agora por perto"],["docs","Docs"]];
+  el.innerHTML = `<div class="fcard ${isToday?"now":""}" style="--cc:${cityColor(d.city)}">
+    <div class="fc-top">
+      <span class="fc-badge ${isToday?"now":""}">${label} · DIA ${i+1} DE ${days.length}</span>
+      <div class="fc-navs"><button class="fc-nav" data-fnav="-1" ${i?"":"disabled"} aria-label="Dia anterior">${ic("chevl")}</button><button class="fc-nav" data-fnav="1" ${i<days.length-1?"":"disabled"} aria-label="Próximo dia">${ic("chev")}</button></div>
+    </div>
+    <div class="fc-head">
+      <div class="fc-date"><b>${d.id.slice(8)}</b><span>${mon(d.id)}</span></div>
+      <div style="min-width:0"><div class="fc-wd">${weekday(d.id)}</div><div class="fc-city">${r ? routeHtml(r) : esc(d.city)}</div>
+        ${d.types.length ? `<div class="fc-tags">${d.types.map(k => TYPES[k] ? typeTag(d, k) : "").join("")}</div>` : ""}</div>
+      ${weatherHtml(d)}
+    </div>
+    ${!isToday && inTrip ? `<button class="fc-back" data-fgo="${t}">Voltar para hoje</button>` : ""}
+    <div class="fc-tabs">${tabs.map(([k,l]) => `<button class="${focusTab===k?"on":""}" data-ftab="${k}">${l}</button>`).join("")}</div>
+    <div class="fc-body">${focusTab==="perto" ? nearHtml(d) : focusTab==="docs" ? focusDocsHtml(d) : focusProgHtml(d, isToday, i)}</div>
+  </div>`;
+  if(focusTab==="perto") nearAfterRender(d);
+}
+function focusProgHtml(d, isToday, i){
+  const ag = agOrder(d.agenda), now = nowHM();
+  const next = isToday ? ag.find(x => x.t && x.t >= now) : null;
+  const tm = days[i+1], tmFirst = tm ? agOrder(tm.agenda)[0] : null, ru = dayRouteUrl(d);
+  return `${next ? `<div class="fc-next"><small>Próximo</small><div class="big"><b>${esc(next.t)}</b>${esc(next.txt)}</div></div>` : ""}
+    ${ag.length ? `<div class="fc-ag">${ag.map(x => `<div class="${isToday && x.t && x.t < now ? "past" : ""}"><span class="t">${x.t?esc(x.t):"•"}</span><span style="flex:1">${esc(x.txt)}</span>${pin(placeQ(x,d.city))}</div>`).join("")}</div>`
+      : `<div class="fc-empty">${d.detail ? esc(d.detail) : "Sem programação ainda."}</div>`}
+    ${focusDocsBlock(d)}
+    <div class="fc-btns"><button class="fc-btn" data-open="${d.id}">${ic("edit")}Abrir dia</button>${d.types.includes("parque") ? `<button class="fc-btn sec" data-queue="${d.id}">${ic("clock")}Filas</button>` : ""}${ru ? `<a class="fc-btn sec" href="${ru}" target="_blank" rel="noopener">${ic("map")}Rota</a>` : ""}</div>
+    ${tm ? `<div class="fc-tomorrow">Depois: <b>${esc(routeOf(tm) ? routeTxt(routeOf(tm)) : tm.city)}</b>${parkList(tm).length ? " • " + esc(parkList(tm).join(" + ")) : (tm.detail ? " • " + esc(tm.detail) : "")}${tmFirst ? ` • ${tmFirst.t?esc(tmFirst.t)+" ":""}${esc(tmFirst.txt)}` : ""}</div>` : ""}`;
+}
+// documentos com as pessoas — só no cartão do dia
+function focusDocsBlock(d){
+  const me = meId(), list = docsOf(d.id), mine = list.filter(a => !me || whoOf(a).includes(me));
+  const fp = flightPanel(d);
+  if(!mine.length && !fp) return "";
+  return `<div class="fc-docs"><h5>${d.id===todayId() ? "Seus documentos de hoje" : "Seus documentos do dia"}</h5>${mine.length ? `<div class="docs" style="margin:0">${mine.map(docChip).join("")}</div>` : ""}${fp}</div>`;
+}
+function focusDocsHtml(d){
+  const me = meId(), list = docsOf(d.id), mine = list.filter(a => !me || whoOf(a).includes(me));
+  return mine.length ? `<div class="docs" style="margin:0">${mine.map(docChip).join("")}</div>${list.length>mine.length ? `<div class="fc-empty" style="margin-top:8px">+${list.length-mine.length} documento(s) de outras pessoas</div>` : ""}`
+    : `<div class="fc-empty">Nenhum documento seu neste dia.</div><div class="fc-btns"><button class="fc-btn" data-open="${d.id}">${ic("clip")}Anexar</button></div>`;
+}
+$("#focus").addEventListener("click", e => {
+  const nv = e.target.closest("[data-fnav]"); if(nv){ const i = days.findIndex(x => x.id===focusDay) + +nv.dataset.fnav; if(days[i]){ focusDay = days[i].id; renderList(); } return; }
+  const go = e.target.closest("[data-fgo]"); if(go){ focusDay = go.dataset.fgo; renderList(); return; }
+  const tb = e.target.closest("[data-ftab]"); if(tb){ focusTab = tb.dataset.ftab; renderFocus(); return; }
+  const dc = e.target.closest("[data-doc]"); if(dc){ openDoc(dc.dataset.doc); return; }
+  const q = e.target.closest("[data-queue]"); if(q){ openQueue(q.dataset.queue); return; }
+  const o = e.target.closest("[data-open]"); if(o){ openEditor(o.dataset.open); return; }
+  if(e.target.closest("[data-near-ai]")){ nearAI(days.find(x => x.id===focusDay), true); return; }
+  if(e.target.closest("[data-near-geo]")){ nearGeo(); return; }
+});
+$("#list").addEventListener("click", e => {
+  const see = e.target.closest("[data-see]"); if(see){ e.stopPropagation(); focusDay = see.dataset.see; focusTab = "prog"; renderList(); $("#focus").scrollIntoView({behavior:"smooth", block:"start"}); return; }
+  const dc = e.target.closest("[data-doc]"); if(dc){ e.stopPropagation(); openDoc(dc.dataset.doc); return; }
+  const fw = e.target.closest("[data-fwho]"); if(fw){ e.stopPropagation(); onFlightChip(fw.dataset.fday, fw.dataset.fwho); return; }
+  const q = e.target.closest("[data-queue]"); if(q){ e.stopPropagation(); openQueue(q.dataset.queue); return; }
+  if(e.target.closest("a")) return;
+  const c = e.target.closest(".day"); if(c) openEditor(c.dataset.id);
+});
+/* =========================================================
+   EDITOR DO DIA
+   ========================================================= */
+const PANELS = { selCity:"pCity", selTypes:"pTypes", selParks:"pParks", selFrom:"pFrom", selTo:"pTo" };
+function closePanels(){ Object.entries(PANELS).forEach(([b,p]) => { $("#"+p).classList.add("hidden"); $("#"+b).classList.remove("open"); }); }
+function togglePanel(btn){
+  const p = $("#"+PANELS[btn]), willOpen = p.classList.contains("hidden");
+  closePanels();
+  if(willOpen){ p.classList.remove("hidden"); $("#"+btn).classList.add("open"); if(btn==="selParks") drawParkPicker(); }
+}
+Object.keys(PANELS).forEach(b => $("#"+b).addEventListener("click", () => togglePanel(b)));
+$$("[data-closepanel]").forEach(b => b.addEventListener("click", closePanels));
+const selLabel = (txt, ph) => txt ? `<span>${txt}</span>` : `<span class="ph">${ph}</span>`;
+let agEditPlace = "";
+function openEditor(id){
+  editing = days.find(d => d.id===id);
+  if(!editing) return;
+  draft = { ...editing, types:[...editing.types], agenda:[...(editing.agenda||[])], parks:[...(editing.parks||[])] };
+  Object.assign(draft, routeDefaults(draft));
+  if(draft.from===draft.to){ const i = days.findIndex(x=>x.id===id); draft.from = i>0 ? days[i-1].city : homeName(); if(draft.from===draft.to) draft.to = draft.city; }
+  $("#sTitle").textContent = dt(id).toLocaleDateString("pt-BR",{day:"2-digit",month:"long"});
+  $("#sSub").textContent = weekday(id) + (routeOf(editing) ? " • " + routeTxt(routeOf(editing)) : "");
+  $("#sDetail").value = draft.detail || "";
+  $("#sCityOther").value = cityNames().includes(draft.city) ? "" : draft.city;
+  $("#sNoteTxt").value = ""; $("#agT").value = ""; $("#agTxt").value = ""; $("#parkQ").value = ""; agEditPlace = "";
+  closePanels();
+  drawEditor(); drawAgenda(); drawNotes(); resetDocForm(false); drawDocs();
+  $("#sheet").scrollTop = 0;
+  sheet("sheet", true);
+  aiWarmup(); loadTpwParks().catch(()=>{});
+}
+closers.sheet = closeEditor;
+function closeEditor(){
+  if(dBusy) return toast("Aguarde o envio do documento terminar");
+  closeAI(); sheet("sheet", false); editing = draft = null; renderList();
+}
+function drawEditor(){
+  const known = cityNames().includes(draft.city);
+  $("#selCity").innerHTML = selLabel(`${cityEmoji(draft.city)} ${esc(draft.city)}`, "Escolher cidade");
+  $("#sCities").innerHTML = cityNames().map(c => `<button class="opt ${draft.city===c?"on":""}" style="--c:${cityColor(c)}" data-city="${esc(c)}">${cityEmoji(c)} ${esc(c)}</button>`).join("")
+    + `<button class="opt ${!known?"on":""}" style="--c:#64748b" data-city="__other">📍 Outra</button>`;
+  $("#sCityOther").classList.toggle("hidden", known);
+  $("#selTypes").innerHTML = selLabel(draft.types.filter(k=>TYPES[k]).map(k=>`${TYPES[k].emoji} ${TYPES[k].label}`).join(" · "), "Escolher atividades");
+  $("#sTypes").innerHTML = Object.entries(TYPES).map(([k,v]) => `<button class="opt ${draft.types.includes(k)?"on":""}" style="--c:${v.color}" data-type="${k}">${v.emoji} ${v.label}</button>`).join("");
+  $("#parkBox").classList.toggle("hidden", !draft.types.includes("parque"));
+  $("#selParks").innerHTML = selLabel(draft.parks.map(esc).join(" + "), "Escolher parque");
+  if(!$("#pParks").classList.contains("hidden")) drawParkPicker();
+  $("#routeBox").classList.toggle("hidden", !draft.types.includes("voo"));
+  $("#selFrom").innerHTML = selLabel(`${placeEmoji(draft.from)} ${esc(draft.from||"")}`, "Origem");
+  $("#selTo").innerHTML = selLabel(`${placeEmoji(draft.to)} ${esc(draft.to||"")}`, "Destino");
+  drawPlaces("rFrom", "rFromOther", draft.from);
+  drawPlaces("rTo", "rToOther", draft.to);
+  drawDocs();
+}
+function drawParkPicker(){
+  const q = norm($("#parkQ").value);
+  const pool = tpwParks || [];
+  let list = q ? pool.filter(p => norm(p.name).includes(q) || norm(p.dest).includes(q)).map(p => p.name) : parkSuggestions(draft.city).map(p => p.name);
+  list = [...new Set([...draft.parks, ...list])].slice(0, 20);
+  if(q && !list.some(n => norm(n)===q)) list.push($("#parkQ").value.trim());
+  $("#sParks").innerHTML = list.length ? list.map(p => `<button class="opt ${draft.parks.includes(p)?"on":""}" style="--c:#8b5cf6" data-park="${esc(p)}">${esc(p)}</button>`).join("")
+    : `<div style="color:var(--muted);font-size:13px">${tpwParks ? "Digite o nome do parque acima." : "Carregando parques…"}</div>`;
+}
+$("#parkQ").addEventListener("input", drawParkPicker);
+$("#sParks").addEventListener("click", e => {
+  const b = e.target.closest("[data-park]"); if(!b) return;
+  const p = b.dataset.park;
+  draft.parks = draft.parks.includes(p) ? draft.parks.filter(x=>x!==p) : [...draft.parks, p];
+  drawEditor();
+});
+function drawAgenda(){
+  const a = agOrder(draft.agenda), timed = a.filter(x=>x.t), free = a.filter(x=>!x.t);
+  const row = (x, isFree) => `<div class="ag-row ${isFree?"free":""}" data-ag="${esc(x.id)}">
+      ${isFree?`<span class="hdl" title="Arraste para ordenar">⠿</span>`:""}
+      <span class="t ${x.t?"":"nt"}">${x.t?esc(x.t):"sem hora"}</span>
+      <span class="grow" data-agedit title="Tocar para editar">${esc(x.txt)}</span>
+      ${pin(placeQ(x, draft.city))}
+      <button class="x" data-agdel="${esc(x.id)}" title="Remover">×</button></div>`;
+  $("#sAgenda").innerHTML = !a.length
+    ? `<div style="color:var(--faint);font-size:13.5px">Nada programado ainda. Ex.: 08:00 Abertura do parque • Almoço • Compras.</div>`
+    : timed.map(x=>row(x,false)).join("") + (free.length ? (timed.length?`<div class="ag-sep">Sem horário • arraste ⠿ para ordenar</div>`:"") + free.map(x=>row(x,true)).join("") : "");
+  const ru = dayRouteUrl(draft);
+  $("#sRoute").innerHTML = ru ? `<a class="route-link" href="${ru}" target="_blank" rel="noopener">🗺️ Abrir rota do dia no Google Maps</a>` : "";
+}
+function addAgenda(){
+  const txt = $("#agTxt").value.trim(), t = $("#agT").value;
+  if(!txt){ $("#agTxt").focus(); return; }
+  draft.agenda = [...(draft.agenda||[]), { id:uid("h"), t, txt, ...(agEditPlace?{place:agEditPlace}:{}) }];
+  agEditPlace = ""; $("#agTxt").value = ""; $("#agT").value = "";
+  drawAgenda(); toast("Incluído — toque em Salvar para gravar");
+}
+$("#agAdd").onclick = addAgenda;
+$("#agTxt").addEventListener("keydown", e => { if(e.key==="Enter"){ e.preventDefault(); addAgenda(); } });
+$$("[data-quick]").forEach(b => b.onclick = () => {
+  const [t, txt] = b.dataset.quick.split("|");
+  $("#agT").value = t; $("#agTxt").value = txt + " — "; $("#agTxt").focus();
+  toast("Complete com o nome do lugar e toque em +");
+});
+$("#sAgenda").addEventListener("click", e => {
+  const del = e.target.closest("[data-agdel]");
+  if(del){ draft.agenda = draft.agenda.filter(x => x.id!==del.dataset.agdel); drawAgenda(); return; }
+  const ed = e.target.closest("[data-agedit]");
+  if(ed){
+    const id = ed.closest(".ag-row").dataset.ag, x = draft.agenda.find(i=>i.id===id); if(!x) return;
+    draft.agenda = draft.agenda.filter(i=>i.id!==id);
+    $("#agT").value = x.t || ""; $("#agTxt").value = x.txt; agEditPlace = x.place || "";
+    drawAgenda(); $("#agTxt").focus(); toast("Editando — ajuste e toque em +");
+  }
+});
+$("#sAgenda").addEventListener("pointerdown", e => {
+  const h = e.target.closest(".hdl"); if(!h) return;
+  e.preventDefault();
+  const box = $("#sAgenda"), row = h.closest(".ag-row");
+  row.classList.add("dragging");
+  const move = ev => {
+    const rows = [...box.querySelectorAll(".ag-row.free")].filter(r => r!==row);
+    let before = null;
+    for(const r of rows){ const b = r.getBoundingClientRect(); if(ev.clientY < b.top + b.height/2){ before = r; break; } }
+    if(before) before.before(row); else if(rows.length) rows[rows.length-1].after(row);
+  };
+  const up = () => {
+    window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); window.removeEventListener("pointercancel", up);
+    row.classList.remove("dragging");
+    const order = [...box.querySelectorAll(".ag-row.free")].map(r => r.dataset.ag);
+    const byId = Object.fromEntries(draft.agenda.map(x => [x.id, x]));
+    draft.agenda = [...draft.agenda.filter(x => x.t), ...order.map(id => byId[id]).filter(Boolean)];
+    drawAgenda();
+  };
+  window.addEventListener("pointermove", move); window.addEventListener("pointerup", up); window.addEventListener("pointercancel", up);
+});
+$("#sCities").addEventListener("click", e => {
+  const b = e.target.closest("[data-city]"); if(!b) return;
+  if(b.dataset.city==="__other"){ draft.city = $("#sCityOther").value.trim() || "Outra"; drawEditor(); $("#sCityOther").classList.remove("hidden"); $("#sCityOther").focus(); }
+  else { draft.city = b.dataset.city; drawEditor(); closePanels(); }
+});
+$("#sCityOther").addEventListener("input", e => { draft.city = e.target.value.trim() || "Outra"; $("#selCity").innerHTML = selLabel(`📍 ${esc(draft.city)}`, ""); });
+function drawPlaces(box, other, val){
+  const known = placesList().includes(val);
+  $("#"+box).innerHTML = placesList().map(c => `<button class="opt ${val===c?"on":""}" style="--c:${placeColor(c)}" data-place="${esc(c)}">${placeEmoji(c)} ${esc(c)}</button>`).join("")
+    + `<button class="opt ${!known?"on":""}" style="--c:#64748b" data-place="__other">📍 Outra</button>`;
+  $("#"+other).classList.toggle("hidden", known);
+  if(!known && document.activeElement !== $("#"+other)) $("#"+other).value = val || "";
+}
+[["rFrom","rFromOther","from"],["rTo","rToOther","to"]].forEach(([box, other, key]) => {
+  $("#"+box).addEventListener("click", e => {
+    const b = e.target.closest("[data-place]"); if(!b) return;
+    draft[key] = b.dataset.place==="__other" ? ($("#"+other).value.trim() || "Outra") : b.dataset.place;
+    draft.detail = $("#sDetail").value;
+    drawEditor();
+    if(b.dataset.place==="__other"){ $("#"+other).classList.remove("hidden"); $("#"+other).focus(); } else closePanels();
+  });
+  $("#"+other).addEventListener("input", e => { draft[key] = e.target.value.trim() || "Outra"; drawDocs(); });
+});
+$("#rAddFlight").onclick = () => openDocForm("voo");
+$("#sFlightPanel").addEventListener("click", e => { const b = e.target.closest("[data-fwho]"); if(b) onFlightChip(b.dataset.fday, b.dataset.fwho); });
+$("#sTypes").addEventListener("click", e => {
+  const b = e.target.closest("[data-type]"); if(!b) return;
+  const k = b.dataset.type;
+  draft.types = draft.types.includes(k) ? draft.types.filter(x=>x!==k) : [...draft.types, k];
+  draft.detail = $("#sDetail").value;
+  drawEditor();
+});
+$("#cancelBtn").onclick = closeEditor;
+$("#saveBtn").onclick = async () => {
+  if(dBusy) return toast("Aguarde o envio do documento terminar");
+  if($("#agTxt").value.trim()) addAgenda();
+  const updated = {
+    id: draft.id, city: draft.city || "Outra", types: draft.types, detail: $("#sDetail").value.trim(),
+    agenda: draft.agenda || [], parks: draft.types.includes("parque") ? draft.parks : [],
+    by: meId(), at: Date.now(),
+    ...(draft.types.includes("voo") ? { from: draft.from, to: draft.to } : {})
+  };
+  const id = updated.id;
+  closeEditor();
+  try{ await api.save(updated); toast("Salvo ✓"); }catch(err){ console.error(err); toast("Erro ao salvar — " + (err.code||err.message)); }
+  setTimeout(() => document.querySelector(`[data-id="${id}"]`)?.classList.add("flash"), 50);
+};
+$("#delDayBtn").onclick = async () => {
+  if(dBusy) return;
+  const id = editing.id;
+  const nN = notes.filter(n=>n.day===id).length, nD = docsOf(id).length;
+  const extra = nN||nD ? `\n\nTambém serão apagados: ${nN} sugestão(ões) e ${nD} documento(s).` : "";
+  if(!confirm(`Excluir o dia ${shortDate(id)} do roteiro?${extra}`)) return;
+  if(days.length <= 1) return toast("O roteiro precisa ter pelo menos 1 dia");
+  closeEditor();
+  try{ await api.delDay(id); toast("Dia excluído"); }catch(err){ console.error(err); toast("Erro ao excluir"); }
+};
+/* ---------- Adicionar dia ---------- */
+let ndCity = null;
+function drawNdCities(){
+  const known = cityNames().includes(ndCity);
+  $("#ndCities").innerHTML = cityNames().map(c => `<button class="opt ${ndCity===c?"on":""}" style="--c:${cityColor(c)}" data-city="${esc(c)}">${cityEmoji(c)} ${esc(c)}</button>`).join("")
+    + `<button class="opt ${!known?"on":""}" style="--c:#64748b" data-city="__other">📍 Outra</button>`;
+  $("#ndCityOther").classList.toggle("hidden", known);
+}
+function nearestCity(id){ let c = days[0]?.city || cityNames()[0] || ""; for(const d of days){ if(d.id<=id) c = d.city; } return c; }
+$("#addDayBtn").onclick = () => {
+  const next = days.length ? addDays(days[days.length-1].id, 1) : todayId();
+  $("#ndDate").value = next; ndCity = nearestCity(next); $("#ndCityOther").value = "";
+  drawNdCities(); sheet("ndSheet", true);
+};
+$("#ndDate").addEventListener("change", e => { if(e.target.value){ ndCity = nearestCity(e.target.value); drawNdCities(); } });
+$("#ndCities").addEventListener("click", e => {
+  const b = e.target.closest("[data-city]"); if(!b) return;
+  ndCity = b.dataset.city==="__other" ? ($("#ndCityOther").value.trim() || "") : b.dataset.city;
+  drawNdCities(); if(b.dataset.city==="__other") $("#ndCityOther").focus();
+});
+$("#ndCityOther").addEventListener("input", e => { ndCity = e.target.value.trim(); });
+$("#ndSave").onclick = async () => {
+  const id = $("#ndDate").value;
+  if(!id) return toast("Escolha a data");
+  if(days.some(d=>d.id===id)) return toast("Esse dia já está no roteiro");
+  const city = (ndCity || "").trim() || "Outra";
+  sheet("ndSheet", false);
+  try{
+    await api.save({ id, city, types:[], detail:"", agenda:[], parks:[], by:meId(), at:Date.now() });
+    const all = [...days.map(d=>d.id), id].sort();
+    if(trip.start !== all[0] || trip.end !== all[all.length-1]) api.updateTrip({ start:all[0], end:all[all.length-1] }).catch(()=>{});
+  }catch(err){ console.error(err); return toast("Erro ao adicionar"); }
+  toast("Dia adicionado ✓");
+  setTimeout(() => openEditor(id), 200);
+};
+/* =========================================================
+   SUGESTÕES (bolinha com a cor de quem sugeriu)
+   ========================================================= */
+function notesHtml(dayId, editable){
+  const list = notes.filter(n=>n.day===dayId).sort((a,b)=>a.at-b.at);
+  const city = days.find(d=>d.id===dayId)?.city;
+  if(!list.length) return editable ? `<div style="color:var(--faint);font-size:13.5px">Nenhuma sugestão ainda.</div>` : "";
+  return `<div class="notes">${list.map(n=>`<div class="note" style="--pc:${pColor(n.by)}">
+      <span class="ndot" title="${esc(pName(n.by))}"></span><span class="txt">${esc(n.text)}</span>
+      ${pin(placeQ({txt:n.text}, city))}
+      ${editable?`<button class="x" data-del="${n.id}" title="Remover">×</button>`:""}
+    </div>`).join("")}</div>`;
+}
+function drawNotes(){
+  if(!editing) return;
+  $("#sNotes").innerHTML = notesHtml(editing.id, true);
+  const me = meId();
+  $("#sMe").innerHTML = me ? `<i style="background:${pColor(me)}"></i>Suas sugestões aparecem com esta cor` : `<button class="mini" id="sClaim">Escolher quem é você</button>`;
+}
+$("#sMe").addEventListener("click", e => { if(e.target.closest("#sClaim")) openClaim(); });
+async function addNote(){
+  const txt = $("#sNoteTxt").value.trim(); if(!txt) return;
+  if(!meId()){ openClaim(); return toast("Escolha quem é você primeiro"); }
+  $("#sNoteTxt").value = "";
+  try{ await api.saveNote({ id:uid("n"), day:editing.id, text:txt, by:meId(), at:Date.now() }); }catch(err){ console.error(err); toast("Erro ao salvar sugestão"); }
+}
+$("#sNoteAdd").onclick = addNote;
+$("#sNoteTxt").addEventListener("keydown", e => { if(e.key==="Enter"){ e.preventDefault(); addNote(); } });
+$("#sNotes").addEventListener("click", async e => { const b = e.target.closest("[data-del]"); if(b && confirm("Remover esta sugestão?")) await api.delNote(b.dataset.del); });
+/* =========================================================
+   DOCUMENTOS
+   ========================================================= */
+const DOCK = {
+  ingresso: { label:"Ingresso",   emoji:"🎟️", color:"#7c3aed" },
+  voo:      { label:"Voo",        emoji:"✈️", color:"#0284c7" },
+  hotel:    { label:"Hotel/Casa", emoji:"🏨", color:"#ea580c" },
+  carro:    { label:"Carro",      emoji:"🚗", color:"#475569" },
+  outro:    { label:"Outro",      emoji:"📄", color:"#64748b" },
+};
+const MAX_FILE = 8*1024*1024, PART = 700_000;
+let dKind = "outro", dFileSel = null, dBusy = false, dWho = new Set();
+const whoOf = a => a.who?.length ? a.who : ALL();
+const pubList = () => { const m = new Map(pubs.map(p => [p.id, p])); docs.forEach(a => { if(!m.has(a.id)) m.set(a.id, pubOf(a)); }); return [...m.values()]; };
+const flightCover = dayId => new Set(pubList().filter(a=>a.day===dayId && a.kind==="voo").flatMap(whoOf));
+function whoDots(a){
+  const w = whoOf(a);
+  if(w.length >= ALL().length) return ` <i style="font-style:normal;font-size:11.5px;opacity:.8">· todos</i>`;
+  return w.map(id => avatar(id)).join("");
+}
+function flightPanel(d){
+  if(!routeOf(d) || !people().length) return "";
+  const cov = flightCover(d.id);
+  return `<div class="fpanel"><span class="fp-l">${ic("plane")}Voo de cada um</span>${people().map(p =>
+    `<button class="fp ${cov.has(p.id)?"ok":""}" style="--pc:${p.color}" data-fday="${d.id}" data-fwho="${p.id}">${cov.has(p.id)?"✓":"+"} ${esc(p.name)}</button>`).join("")}</div>`;
+}
+function onFlightChip(dayId, who){
+  const cov = docs.filter(a=>a.day===dayId && a.kind==="voo" && whoOf(a).includes(who));
+  if(cov.length){ openDoc(cov[0].id); return; }
+  if(flightCover(dayId).has(who)){ toast(`O voo de ${pName(who)} já está anexado — só ${pName(who)} consegue ver`); return; }
+  if(!editing || editing.id!==dayId) openEditor(dayId);
+  openDocForm("voo", [who]);
+}
+const idb = (() => {
+  let p;
+  const open = () => p ||= new Promise((res, rej) => {
+    const r = indexedDB.open("roteiro-arquivos", 1);
+    r.onupgradeneeded = () => { r.result.createObjectStore("files"); r.result.createObjectStore("parts"); };
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  });
+  const run = async (st, mode, fn) => { const db = await open(); return new Promise((res, rej) => {
+    const t = db.transaction(st, mode), req = fn(t.objectStore(st));
+    t.oncomplete = () => res(req?.result); t.onerror = () => rej(t.error); }); };
+  return {
+    get: (st,k) => run(st,"readonly", s => s.get(k)).catch(() => undefined),
+    put: (st,k,v) => run(st,"readwrite", s => s.put(v,k)).catch(() => undefined),
+    del: (st,k) => run(st,"readwrite", s => s.delete(k)).catch(() => undefined),
+  };
+})();
+function bytesToB64(u8){ let s=""; for(let i=0;i<u8.length;i+=0x8000) s += String.fromCharCode.apply(null, u8.subarray(i,i+0x8000)); return btoa(s); }
+function b64ToBytes(b){ const s=atob(b), u=new Uint8Array(s.length); for(let i=0;i<s.length;i++) u[i]=s.charCodeAt(i); return u; }
+const fmtSize = n => n>=1048576 ? (n/1048576).toFixed(1).replace(".",",")+" MB" : Math.max(1,Math.round(n/1024))+" KB";
+async function prepFile(f){
+  if(!f.type.startsWith("image/") || f.size < 1.5e6) return f;
+  try{
+    const bmp = await createImageBitmap(f);
+    const sc = Math.min(1, 2000/Math.max(bmp.width, bmp.height));
+    const c = document.createElement("canvas"); c.width = Math.round(bmp.width*sc); c.height = Math.round(bmp.height*sc);
+    c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+    const b = await new Promise(r => c.toBlob(r, "image/jpeg", .85));
+    return b && b.size < f.size ? new File([b], f.name.replace(/\.\w+$/,"")+".jpg", {type:"image/jpeg"}) : f;
+  }catch{ return f; }
+}
+async function getDocBlob(a, prog){
+  const cached = await idb.get("files", a.id); if(cached) return cached;
+  const chunks = [];
+  for(let i=0;i<a.parts;i++){ prog?.(i+1, a.parts); chunks.push(b64ToBytes(await api.getPart(a.id, i))); }
+  const blob = new Blob(chunks, {type: a.mime || "application/octet-stream"});
+  await idb.put("files", a.id, blob);
+  return blob;
+}
+async function openDoc(id){
+  const a = docs.find(x=>x.id===id); if(!a) return;
+  if(!a.parts){ if(a.code){ try{ await navigator.clipboard.writeText(a.code); toast(`Código ${a.code} copiado`); }catch{ toast(`Código: ${a.code}`); } } return; }
+  const w = window.open("", "_blank");
+  const say = t => { try{ w.document.body.innerHTML = `<p style="font:16px -apple-system,sans-serif;padding:24px">${t}</p>`; }catch{} };
+  if(w) say("Abrindo " + esc(a.title) + "…");
+  try{
+    const blob = await getDocBlob(a, (i,n) => w && say(`Baixando ${i}/${n}…`));
+    const url = URL.createObjectURL(blob);
+    if(w) w.location.href = url;
+    else { const l = document.createElement("a"); l.href = url; l.download = a.fname || "documento"; document.body.appendChild(l); l.click(); l.remove(); }
+    setTimeout(() => URL.revokeObjectURL(url), 5*60_000);
+  }catch(err){ console.error(err); try{ w?.close(); }catch{} toast(navigator.onLine ? "Não foi possível abrir o arquivo" : "Sem internet: este arquivo ainda não foi salvo no aparelho"); }
+}
+const flightUrl = c => "https://www.google.com/search?q=" + enc("voo " + c);
+function docChip(a){
+  const k = DOCK[a.kind] || DOCK.outro;
+  const link = a.kind==="voo" && a.code ? `<a class="doc-link" href="${flightUrl(a.code)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">status ↗</a>` : "";
+  return `<button class="doc-chip" style="--dc:${k.color}" data-doc="${a.id}">${ic(DOC_ICON[a.kind]||"file")}<span>${esc(a.title||k.label)}</span>${a.code?` <b>${esc(a.code)}</b>`:""}${whoDots(a)}</button>${link}`;
+}
+const docsOf = dayId => docs.filter(a=>a.day===dayId).sort((a,b)=>a.at-b.at);
+function cityChanges(d){ const i = days.findIndex(x=>x.id===d.id); return i>0 && days[i-1].city !== d.city; }
+function docNeeds(d){
+  const out = [];
+  if(d.types.includes("voo")){
+    const r = routeOf(d);
+    out.push(["voo", r ? `✈️ ${esc(routeTxt(r))}: cada um anexa o próprio voo (PDF ou só o código).` : "✈️ Dia de deslocamento: escolha o trajeto e anexe o voo de cada um."]);
+    if(r && norm(r.to)!==norm(homeName())) out.push(["hotel", `🏨 Chegando em ${esc(r.to)}: anexe também a reserva da hospedagem.`]);
+  } else if(cityChanges(d)) out.push(["hotel", `🏨 Mudança para ${esc(d.city)}: anexe a reserva da hospedagem.`]);
+  if(d.types.includes("parque")) out.unshift(["ingresso","🎟️ Dia de parque: anexe os ingressos."]);
+  return out;
+}
+function docsCardHtml(d){
+  const list = docsOf(d.id);
+  if(list.length) return `<div class="docs">${list.map(docChip).join("")}</div>`;
+  const need = docNeeds(d).filter(x => x[0]!=="voo");
+  return need.length ? `<span class="doc-miss">📎 ${need[0][0]==="ingresso"?"Anexar ingressos":"Anexar hospedagem"}</span>` : "";
+}
+function drawDocs(){
+  if(!editing || !draft) return;
+  const d = { ...editing, types: draft.types, city: draft.city, from: draft.from, to: draft.to };
+  $("#sFlightPanel").innerHTML = flightPanel(d);
+  $("#sDocHint").innerHTML = docNeeds(d).map(x=>x[1]).join("<br>");
+  const list = docsOf(editing.id);
+  $("#sDocs").innerHTML = list.length ? list.map(a => `<div class="doc-row"><div class="grow">${docChip(a)}</div>
+      <span class="by" style="color:${pColor(a.by)}">por ${esc(pName(a.by))}</span>
+      <button class="x" data-ddel="${a.id}" title="Remover">×</button></div>`).join("")
+    : `<div style="color:var(--faint);font-size:13.5px">Nenhum documento neste dia.</div>`;
+}
+function drawDocForm(){
+  $("#dWho").innerHTML = people().map(p => `<button class="opt ${dWho.has(p.id)?"on":""}" style="--c:${p.color}" data-dw="${p.id}"><i></i>${esc(p.name)}</button>`).join("")
+    + `<button class="opt ${dWho.size===ALL().length?"on":""}" data-dw="__all">👥 Todos</button>`;
+  if(dKind==="voo" && editing){
+    const cov = flightCover(editing.id), dup = [...dWho].filter(n=>cov.has(n)).map(pName);
+    $("#dCover").innerHTML = (cov.size ? `Já têm voo neste dia: <b>${[...cov].map(pName).join(", ")}</b>.` : "Ninguém anexou voo neste dia ainda.")
+      + (dup.length ? `<br><span class="warn">⚠️ ${dup.join(", ")} já ${dup.length>1?"têm":"tem"} voo aqui.</span>` : "")
+      + `<br>Se o PDF tiver mais de um passageiro, marque todos.`;
+  } else $("#dCover").textContent = dKind==="ingresso" ? "Ingressos de todos num PDF só? Deixe “Todos”." : "";
+  $("#dKinds").innerHTML = Object.entries(DOCK).map(([k,v]) => `<button class="opt ${dKind===k?"on":""}" style="--c:${v.color}" data-kind="${k}">${v.emoji} ${v.label}</button>`).join("");
+  $("#dCode").placeholder = dKind==="voo" ? "Código do voo (ex.: LA8180) — opcional" : "Código da reserva / localizador (opcional)";
+}
+function setWhoDefault(){
+  const me = meId();
+  if(dKind==="voo"){ const cov = editing ? flightCover(editing.id) : new Set(); dWho = new Set(me && !cov.has(me) ? [me] : ALL().filter(n=>!cov.has(n)).slice(0,1)); }
+  else dWho = new Set(ALL());
+}
+function resetDocForm(show){
+  dFileSel = null; $("#dFile").value = ""; $("#dTitle").value = ""; $("#dCode").value = ""; $("#dProg").textContent = "";
+  $("#dFileLbl").textContent = "📄 Escolher PDF ou foto (opcional)"; $("#dPick").classList.remove("has");
+  if(editing && draft){ const d = { ...editing, types: draft.types, city: draft.city, from: draft.from, to: draft.to }; dKind = docNeeds(d)[0]?.[0] || "outro"; }
+  setWhoDefault(); drawDocForm();
+  $("#sDocForm").classList.toggle("hidden", !show); $("#sDocNew").classList.toggle("hidden", !!show);
+}
+function openDocForm(kind, who){
+  resetDocForm(true);
+  if(kind){ dKind = kind; setWhoDefault(); }
+  if(who) dWho = new Set(who);
+  if(kind==="voo" && editing){ const r = routeOf({ ...editing, types: draft.types, city: draft.city, from: draft.from, to: draft.to }); if(r && !$("#dTitle").value) $("#dTitle").value = `Voo ${r.from} → ${r.to}`; }
+  drawDocForm();
+  setTimeout(() => $("#sDocForm").scrollIntoView({block:"center",behavior:"smooth"}), 50);
+}
+$("#sDocNew").onclick = () => openDocForm();
+$("#dWho").addEventListener("click", e => {
+  const b = e.target.closest("[data-dw]"); if(!b) return;
+  const n = b.dataset.dw;
+  if(n==="__all") dWho = dWho.size===ALL().length ? new Set() : new Set(ALL());
+  else dWho.has(n) ? dWho.delete(n) : dWho.add(n);
+  drawDocForm();
+});
+$("#dCancel").onclick = () => resetDocForm(false);
+$("#dKinds").addEventListener("click", e => { const b=e.target.closest("[data-kind]"); if(b){ dKind=b.dataset.kind; setWhoDefault(); drawDocForm(); } });
+$("#dFile").addEventListener("change", e => {
+  dFileSel = e.target.files[0] || null;
+  $("#dPick").classList.toggle("has", !!dFileSel);
+  $("#dFileLbl").textContent = dFileSel ? `✓ ${dFileSel.name} (${fmtSize(dFileSel.size)})` : "📄 Escolher PDF ou foto (opcional)";
+  if(dFileSel && !$("#dTitle").value) $("#dTitle").value = dFileSel.name.replace(/\.\w+$/,"").replace(/[_-]+/g," ");
+});
+$("#dSave").onclick = async () => {
+  if(dBusy) return;
+  const code = $("#dCode").value.trim().toUpperCase().replace(/\s+/g," ");
+  if(!dFileSel && !code) return toast("Escolha um arquivo ou informe um código");
+  if(!dWho.size) return toast("Marque de quem é o documento");
+  if(dKind==="voo"){ const dup = [...dWho].filter(n => flightCover(editing.id).has(n)); if(dup.length && !confirm(`${dup.map(pName).join(", ")} já tem voo neste dia. Anexar mesmo assim?`)) return; }
+  const a = { id:uid("a"), day:editing.id, kind:dKind, title:$("#dTitle").value.trim() || DOCK[dKind].label, code, who:ALL().filter(n => dWho.has(n)), by:meId(), at:Date.now(), parts:0 };
+  a.vis = a.who.length >= ALL().length ? ["*"] : a.who.slice(); a.byUid = user.uid;
+  dBusy = true; $("#dSave").disabled = true;
+  try{
+    if(dFileSel){
+      const f = await prepFile(dFileSel);
+      if(f.size > MAX_FILE) throw new Error(`Arquivo grande demais (${fmtSize(f.size)}). Limite: 8 MB.`);
+      const u8 = new Uint8Array(await f.arrayBuffer()), n = Math.ceil(u8.length / PART);
+      for(let i=0;i<n;i++){ $("#dProg").textContent = `Enviando ${i+1}/${n}…`; await api.putPart(a.id, i, bytesToB64(u8.subarray(i*PART, (i+1)*PART)), a.vis, a.byUid); }
+      Object.assign(a, { parts:n, size:f.size, mime:f.type || "application/pdf", fname:f.name });
+      await idb.put("files", a.id, new Blob([u8], {type:a.mime}));
+    }
+    await api.saveDoc(a); toast("Documento anexado ✓"); resetDocForm(false);
+  }catch(err){ console.error(err); $("#dProg").textContent = "⚠️ " + (err.message || "Erro ao enviar"); }
+  dBusy = false; $("#dSave").disabled = false;
+};
+$("#sDocs").addEventListener("click", async e => {
+  const del = e.target.closest("[data-ddel]");
+  if(del){ const a = docs.find(x=>x.id===del.dataset.ddel); if(a && confirm(`Remover "${a.title}"?`)){ await api.delDoc(a); idb.del("files", a.id); toast("Removido"); } return; }
+  const c = e.target.closest("[data-doc]"); if(c) openDoc(c.dataset.doc);
+});
+let docFilt = "Todos";
+const docsVisible = () => docFilt==="Todos" ? docs : docs.filter(a => whoOf(a).includes(docFilt));
+function renderDocsTab(){
+  if(!trip) return;
+  const sub = $("#viewDocs .bal .who"); if(sub) sub.textContent = "Você vê os seus documentos e os do grupo — os de cada pessoa ficam privados";
+  if(docFilt!=="Todos" && !P(docFilt)) docFilt = "Todos";
+  $("#docFilter").innerHTML = [`<button class="opt ${docFilt==="Todos"?"on":""}" data-df="Todos">👥 Todos</button>`, ...people().map(p =>
+    `<button class="opt ${docFilt===p.id?"on":""}" style="--c:${p.color}" data-df="${p.id}">${avatar(p.id)} ${esc(p.name)}</button>`)].join("");
+  const vis = docsVisible();
+  $("#docCount").textContent = vis.length;
+  $("#docOffline").textContent = docFilt==="Todos" ? "⬇️ Salvar todos neste aparelho (usar sem internet)" : `⬇️ Salvar os documentos de ${pName(docFilt)} neste aparelho`;
+  const byDay = {}; vis.forEach(a => (byDay[a.day] ||= []).push(a));
+  const ids = Object.keys(byDay).sort();
+  $("#docList").innerHTML = ids.length ? ids.map(id => {
+    const d = days.find(x=>x.id===id), r = d && routeOf(d);
+    return `<div class="dgroup"><div class="dh">${shortDate(id)} <small>${weekday(id)}${d?" • "+esc(r?routeTxt(r):d.city):""}</small></div>
+      ${byDay[id].sort((a,b)=>a.at-b.at).map(a => `<div class="dcard"><div class="docs" style="margin:0">${docChip(a)}</div>
+        <div class="s">De: <b>${whoOf(a).length>=ALL().length?"todos":whoOf(a).map(pName).join(", ")}</b> • anexado por <b style="color:${pColor(a.by)}">${esc(pName(a.by))}</b> • ${ago(a.at)}${a.size?" • "+fmtSize(a.size):""}</div></div>`).join("")}</div>`;
+  }).join("") : `<div class="empty-box">Nenhum documento ainda.<br>Abra um dia do roteiro e toque em <b>+ Anexar</b>.</div>`;
+}
+$("#docList").addEventListener("click", e => { const c = e.target.closest("[data-doc]"); if(c) openDoc(c.dataset.doc); });
+$("#docFilter").addEventListener("click", e => { const b = e.target.closest("[data-df]"); if(b){ docFilt = b.dataset.df; renderDocsTab(); } });
+$("#docOffline").onclick = async () => {
+  const files = docsVisible().filter(a=>a.parts);
+  if(!files.length) return toast("Nenhum arquivo para salvar");
+  let ok = 0;
+  for(const a of files){ $("#docOffStatus").textContent = `Salvando ${ok+1}/${files.length}: ${a.title}…`; try{ await getDocBlob(a); ok++; }catch(err){ console.error(err); } }
+  $("#docOffStatus").textContent = `✓ ${ok} de ${files.length} arquivos guardados neste aparelho. Eles abrem mesmo sem internet.`;
+};
+/* =========================================================
+   LISTAS
+   ========================================================= */
+const CKL = { pre:{ label:"Antes de viajar", emoji:"📋" }, bagagem:{ label:"Bagagem", emoji:"🧳" } };
+const CK_SUGGEST = {
+  pre: ["Passaporte válido","Visto (se o destino exigir)","Seguro-viagem","Chip ou eSIM de internet","Carteira de motorista (se for alugar carro)","Confirmar reservas de hospedagem","Comprar ingressos com antecedência","Avisar o banco/cartão sobre a viagem","Levar um pouco de dinheiro local","Salvar os documentos no celular (aba Docs → Salvar)"],
+  bagagem: ["Adaptador de tomada","Carregador portátil (power bank)","Roupas para o clima do destino","Capa de chuva ou guarda-chuva","Protetor solar e boné","Tênis confortável para caminhar","Remédios de uso contínuo","Bolsa pequena / pochete","Mala extra dobrável para compras"],
+};
+let ckList = "pre", ckWhoNew = "Todos", ckFilt = "Todos";
+const ckVisible = () => ckFilt==="Todos" ? items : items.filter(x => x.who===ckFilt || x.who==="Todos");
+function renderListas(){
+  if(!trip) return;
+  if(ckFilt!=="Todos" && !P(ckFilt)) ckFilt = "Todos";
+  const vis = ckVisible(), done = vis.filter(x=>x.done).length;
+  $("#ckCount").textContent = `${done}/${vis.length}`;
+  $("#ckSub").textContent = ckFilt==="Todos" ? "itens prontos (todos)" : `itens prontos de ${pName(ckFilt)} (inclui os de “Todos”)`;
+  $("#ckBar").style.width = vis.length ? (100*done/vis.length)+"%" : "0";
+  $("#ckFilter").innerHTML = [`<button class="opt ${ckFilt==="Todos"?"on":""}" data-ckf="Todos">👥 Todos</button>`, ...people().map(p => `<button class="opt ${ckFilt===p.id?"on":""}" style="--c:${p.color}" data-ckf="${p.id}">${avatar(p.id)} ${esc(p.name)}</button>`)].join("");
+  $("#ckLists").innerHTML = Object.entries(CKL).map(([k,v]) => {
+    const list = vis.filter(x => x.list===k).sort((a,b) => (a.done-b.done) || a.at-b.at), d = list.filter(x=>x.done).length;
+    return `<div class="segment">${v.emoji} ${v.label} <span class="seg-count">${d}/${list.length}</span></div>` + (list.length ? list.map(x => `
+      <div class="ck ${x.done?"done":""}" data-ck="${x.id}">
+        <button class="box" data-ckt aria-label="Marcar">✓</button>
+        <div class="tx" data-ckt>${esc(x.text)}${x.cat || x.where ? `<small>${esc([x.cat, PK_WHERE[x.where]].filter(Boolean).join(" · "))}</small>` : ""}${x.done && x.doneBy ? `<small>feito por ${esc(pName(x.doneBy))}</small>` : ""}</div>
+        <button class="whob" style="--pc:${x.who==="Todos" ? "#475569" : pColor(x.who)}" data-ckw>${x.who==="Todos"?"👥 Todos":esc(pName(x.who))}</button>
+        <button class="x" data-ckd title="Remover">×</button>
+      </div>`).join("") : `<div style="color:var(--faint);font-size:13.5px;padding:4px 6px">Nenhum item.</div>`);
+  }).join("");
+  $("#ckListSel").innerHTML = Object.entries(CKL).map(([k,v]) => `<button class="opt ${ckList===k?"on":""}" data-ckl="${k}">${v.emoji} ${v.label}</button>`).join("");
+  $("#ckWhoSel").innerHTML = [`<button class="opt ${ckWhoNew==="Todos"?"on":""}" data-ckn="Todos">👥 Todos</button>`, ...people().map(p => `<button class="opt ${ckWhoNew===p.id?"on":""}" style="--c:${p.color}" data-ckn="${p.id}"><i></i>${esc(p.name)}</button>`)].join("");
+}
+$("#ckFilter").addEventListener("click", e => { const b=e.target.closest("[data-ckf]"); if(b){ ckFilt=b.dataset.ckf; renderListas(); } });
+$("#ckListSel").addEventListener("click", e => { const b=e.target.closest("[data-ckl]"); if(b){ ckList=b.dataset.ckl; renderListas(); } });
+$("#ckWhoSel").addEventListener("click", e => { const b=e.target.closest("[data-ckn]"); if(b){ ckWhoNew=b.dataset.ckn; renderListas(); } });
+$("#ckLists").addEventListener("click", async e => {
+  const row = e.target.closest("[data-ck]"); if(!row) return;
+  const it = items.find(x=>x.id===row.dataset.ck); if(!it) return;
+  if(e.target.closest("[data-ckd]")){ if(confirm(`Remover "${it.text}"?`)) await api.delItem(it.id); return; }
+  if(e.target.closest("[data-ckw]")){ const order = ["Todos", ...ALL()]; await api.saveItem({ ...it, who: order[(order.indexOf(it.who)+1) % order.length] }); return; }
+  if(e.target.closest("[data-ckt]")) await api.saveItem({ ...it, done: !it.done, doneBy: !it.done ? meId() : "" });
+});
+async function addItem(){
+  const text = $("#ckTxt").value.trim(); if(!text){ $("#ckTxt").focus(); return; }
+  await api.saveItem({ id:uid("c"), list:ckList, text, who:ckWhoNew, done:false, doneBy:"", by:meId(), at:Date.now() });
+  $("#ckTxt").value = ""; toast("Item adicionado ✓");
+}
+$("#ckAdd").onclick = addItem;
+$("#ckTxt").addEventListener("keydown", e => { if(e.key==="Enter"){ e.preventDefault(); addItem(); } });
+$("#ckSeed").onclick = async () => {
+  const have = new Set(items.map(x => norm(x.text)));
+  let n = 0, t = Date.now();
+  for(const [list, arr] of Object.entries(CK_SUGGEST)) for(const text of arr){
+    if(have.has(norm(text))) continue;
+    await api.saveItem({ id:uid("c"), list, text, who:"Todos", done:false, doneBy:"", by:meId(), at:t++ }); n++;
+  }
+  toast(n ? `${n} itens sugeridos adicionados` : "Os itens sugeridos já estão nas listas");
+};
+/* =========================================================
+   CLIMA (Open-Meteo)
+   ========================================================= */
+const FORECAST_DAYS = 16;
+let weather = {};
+const wxIcon = (code, rain, min) => {
+  if(code!=null){ if(code===0) return "☀️"; if(code<=2) return "🌤️"; if(code===3) return "☁️"; if(code<=48) return "🌫️"; if(code>=71 && code<=77 || code===85 || code===86) return "❄️"; if(code>=95) return "⛈️"; return "🌧️"; }
+  if(rain>=50) return min<=0 ? "🌨️" : "🌧️"; if(rain>=25) return "🌦️"; return min<=2 ? "🥶" : "⛅";
+};
+function weatherHtml(d){
+  const w = weather[norm(d.city)]?.[d.id]; if(!w) return "";
+  const title = w.kind==="prev" ? `Previsão: chuva ${w.rain}%` : `Média ${w.years}: chuva em ${w.rain}% dos anos`;
+  return `<span class="wx ${w.kind==="prev"?"prev":""}" title="${title}">${wxIcon(w.code,w.rain,w.min)} ${Math.round(w.max)}° / ${Math.round(w.min)}° <em>💧${w.rain}%</em></span>`;
+}
+async function coordsOf(city){
+  const ci = cityInfo(city); if(ci?.lat!=null) return [ci.lat, ci.lon];
+  const g = await geocode(city).catch(()=>null); return g ? [g.lat, g.lon] : null;
+}
+async function loadCityWeather(city, ids){
+  const ll = await coordsOf(city); if(!ll) return;
+  const [lat, lon] = ll, out = {}, today = todayId(), limit = addDays(today, FORECAST_DAYS-1);
+  const near = ids.filter(id => id>=today && id<=limit), far = ids.filter(id => !near.includes(id));
+  if(near.length){
+    const k = `wx-prev-${lat.toFixed(2)},${lon.toFixed(2)}`; let v = cacheGet(k, 3*36e5);
+    if(!v){
+      const j = await getJSON(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=${FORECAST_DAYS}`);
+      v = {}; j.daily.time.forEach((t,i) => v[t] = { kind:"prev", code:j.daily.weather_code[i], max:j.daily.temperature_2m_max[i], min:j.daily.temperature_2m_min[i], rain:j.daily.precipitation_probability_max[i] ?? 0 });
+      cacheSet(k, v);
+    }
+    near.forEach(id => { if(v[id]) out[id] = v[id]; });
+  }
+  if(far.length){
+    const yNow = +today.slice(0,4), years = [yNow-3, yNow-2, yNow-1], S = far[0], E = far[far.length-1];
+    const k = `wx-clima-${lat.toFixed(2)},${lon.toFixed(2)}-${S}-${E}-${years[0]}`; let v = cacheGet(k, 30*864e5);
+    if(!v){
+      v = {};
+      const startMD = S.slice(5), endMD = E.slice(5), cross = endMD < startMD;
+      for(const y of years){
+        const j = await getJSON(`https://archive-api.open-meteo.com/v1/archive?latitude=${lat}&longitude=${lon}&start_date=${y}-${startMD}&end_date=${cross?y+1:y}-${endMD}&daily=temperature_2m_max,temperature_2m_min,precipitation_sum&timezone=auto`);
+        j.daily.time.forEach((t,i) => {
+          const md = t.slice(5), a = v[md] ||= { max:0, min:0, wet:0, n:0 };
+          if(j.daily.temperature_2m_max[i]==null) return;
+          a.max += j.daily.temperature_2m_max[i]; a.min += j.daily.temperature_2m_min[i]; a.wet += (j.daily.precipitation_sum[i] ?? 0) >= 1 ? 1 : 0; a.n++;
+        });
+      }
+      cacheSet(k, v);
+    }
+    far.forEach(id => { const a = v[id.slice(5)]; if(a?.n) out[id] = { kind:"clima", code:null, max:a.max/a.n, min:a.min/a.n, rain:Math.round(100*a.wet/a.n), years:`${years[0]}–${years[2]}` }; });
+  }
+  weather[norm(city)] = { ...(weather[norm(city)]||{}), ...out };
+}
+let wxBusy = false, wxKey = "";
+async function loadWeather(){
+  const key = tripId + days.map(d=>d.id+d.city).join("|");
+  if(wxBusy || key===wxKey || !days.length) return;
+  wxBusy = true; wxKey = key;
+  const byCity = {}; days.forEach(d => { if(d.city && d.city!=="Outra") (byCity[d.city] ||= []).push(d.id); });
+  await Promise.all(Object.entries(byCity).map(([c, ids]) => loadCityWeather(c, ids).catch(err => console.warn("Clima", c, err))));
+  wxBusy = false;
+  if(!editing && trip) renderList();
+  if(key !== tripId + days.map(d=>d.id+d.city).join("|")) loadWeather();
+}
+/* =========================================================
+   PARQUES E FILAS — ThemeParks.wiki (parques do mundo todo)
+   ========================================================= */
+const TPW = "https://api.themeparks.wiki/v1";
+let tpwParks = null;
+async function loadTpwParks(){
+  if(tpwParks) return tpwParks;
+  const c = cacheGet("tpw-parks", 7*864e5); if(c){ tpwParks = c; return c; }
+  const j = await getJSON(`${TPW}/destinations`);
+  tpwParks = (j.destinations||[]).flatMap(d => (d.parks||[]).map(p => ({ id:p.id, name:p.name, dest:d.name })));
+  cacheSet("tpw-parks", tpwParks);
+  if(editing && !$("#pParks").classList.contains("hidden")) drawParkPicker();
+  return tpwParks;
+}
+const LEGACY = { "Epic Universe":/epic universe/i, "Islands of Adventure":/islands of adventure/i, "Universal Studios":/universal studios florida/i, "Magic Kingdom":/magic kingdom/i, "EPCOT":/epcot/i, "Hollywood Studios":/hollywood studios/i, "Animal Kingdom":/animal kingdom/i };
+const CITY_PARKS = { orlando:/walt disney world|universal orlando|seaworld orlando|legoland florida/i, kissimmee:/walt disney world|universal orlando/i, anaheim:/disneyland resort/i, "los angeles":/disneyland resort|universal studios hollywood|six flags magic mountain/i, paris:/disneyland paris|parc ast/i, tóquio:/tokyo disney/i, tokyo:/tokyo disney/i, "hong kong":/hong kong disney/i, xangai:/shanghai disney/i, shanghai:/shanghai disney/i, osaka:/universal studios japan/i, tampa:/busch gardens tampa|seaworld/i, "san diego":/seaworld san diego|legoland california/i };
+function parkSuggestions(city){
+  const re = CITY_PARKS[norm(city)], lc = norm(city);
+  return (tpwParks||[]).filter(p => re ? re.test(p.dest) : lc && (norm(p.dest).includes(lc) || norm(p.name).includes(lc))).slice(0,14);
+}
+function findPark(name){
+  const L = tpwParks || [];
+  return L.find(p => p.name===name)
+    || (LEGACY[name] && L.find(p => LEGACY[name].test(p.name) && /walt disney world|universal orlando/i.test(p.dest)))
+    || L.find(p => norm(p.name).includes(norm(name)));
+}
+const QCATS = {
+  coaster: { label:"🎢 Montanha-russa", re:/coaster|mountain|velocicoaster|stardust|hagrid|rock 'n' roller|slinky|cosmic rewind|tron|everest|mine train|mummy|rip ride|dragon|hulk|guardians|barnstormer|incredicoaster|hippogriff|siren|werewolf|monsters unchained|pteranodon|mine cart|mine-cart|hyperspace|crush|thunder/i },
+  water:   { label:"💦 Molha", re:/splash|rapids|river|ripsaw|dudley|popeye|tiana|kali|flume|bayou|whitewater|wild water/i },
+  sim:     { label:"🕶️ Simulador / 3D", re:/spider-?man|transformers|minion|simpsons|fast ?& ?furious|soarin|mission:? space|star tours|flight of passage|mario kart|ministry|gringotts|forbidden journey|test track|men in black|kong|e\.t\.|remy|ratatouille|frozen ever after|mickey ?& ?minnie|millennium falcon|rise of the resistance|toy story|buzz lightyear|haunted mansion|pirates|na'vi|bowser|frankenstein|dragon racer|astonishing|jimmy fallon/i },
+  kids:    { label:"👶 Infantil", re:/dumbo|carousel|caro-?seuss|tea ?cups|mad tea|seuss|cat in the hat|one fish|high in the sky|yoshi|trolls|peter pan|pooh|magic carpets|aladdin|astro orbiter|triceratop|alien swirling|kang ?& ?kodos|storm force|small world|jungle cruise|camp jurassic|curious george|imagination|gran fiesta|playground|play area|treehouse|swirling|swings|teacup|bumper|autopia/i },
+  show:    { label:"🎭 Shows", re:/show|theater|theatre|spectacular|parade|fireworks|stuntacular|festival of the lion king|beauty and the beast|indiana jones|fantasmic|hall of presidents|country bear|tiki room|philharmagic|sing-along|nighttime/i },
+};
+let qPark = null, qData = null, qTimer = null, qCat = "all", qState = "all", qOpen = null;
+const qParksOfDay = d => parkList(d).length ? parkList(d) : parkSuggestions(d.city).map(p => p.name);
+function queueBtn(d){
+  if(!d.types.includes("parque")) return "";
+  const ps = parkList(d);
+  return `<button class="q-btn" data-queue="${d.id}">${ic("clock")}Filas ao vivo${ps.length?" · "+esc(ps.length===1?ps[0]:ps.length+" parques"):""}</button>`;
+}
+async function parkMeta(id){
+  const k = "qp-meta-" + id, c = cacheGet(k, 7*864e5); if(c) return c;
+  const m = {};
+  try{ const j = await getJSON(`${TPW}/entity/${id}/children`); (j.children||[]).forEach(x => { m[x.id] = { lat:x.location?.latitude ?? null, lng:x.location?.longitude ?? null }; }); cacheSet(k, m); }
+  catch(err){ console.warn("Sem localização das atrações", err); }
+  return m;
+}
+async function liveOf(parkName){
+  await loadTpwParks();
+  const p = findPark(parkName); if(!p) throw new Error("Parque não encontrado no serviço de filas");
+  const [j, meta] = await Promise.all([getJSON(`${TPW}/entity/${p.id}/live`), parkMeta(p.id)]);
+  const now = Date.now();
+  return (j.liveData||[]).filter(x => x.entityType==="ATTRACTION" || x.entityType==="SHOW").map(x => {
+    const nextShow = (x.showtimes||[]).map(s => Date.parse(s.startTime)).filter(t => t > now).sort((a,b)=>a-b)[0];
+    const o = { id:x.id, name:x.name, type:x.entityType, status:x.status,
+      wait: x.status==="OPERATING" ? (x.queue?.STANDBY?.waitTime ?? null) : null,
+      single: x.queue?.SINGLE_RIDER?.waitTime ?? null, vq: !!(x.queue?.BOARDING_GROUP || x.queue?.RETURN_TIME),
+      next: nextShow ? new Date(nextShow).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}) : "",
+      lat: meta[x.id]?.lat ?? null, lng: meta[x.id]?.lng ?? null };
+    o.cats = o.type==="SHOW" ? ["show"] : (Object.entries(QCATS).filter(([,v]) => v.re.test(o.name)).map(([k])=>k).concat([]).filter(Boolean));
+    if(!o.cats.length) o.cats = ["outros"];
+    return o;
+  });
+}
+async function openQueue(dayId){
+  const d = days.find(x=>x.id===dayId);
+  await loadTpwParks().catch(()=>{});
+  const ps = qParksOfDay(d);
+  qPark = ps[0] || ""; qCat = "all"; qState = "all"; qOpen = null;
+  $("#qParks").innerHTML = ps.map(p => `<button class="opt" style="--c:#8b5cf6" data-qp="${esc(p)}">${esc(p)}</button>`).join("")
+    || `<div class="hint">Nenhum parque encontrado para ${esc(d.city)}. Escolha o parque no dia (O que fazer → Parque).</div>`;
+  $("#qSearch").value = "";
+  sheet("qSheet", true);
+  if(qPark){ loadQueue(); clearInterval(qTimer); qTimer = setInterval(loadQueue, 60_000); }
+  else { $("#qSum").innerHTML = ""; $("#qList").innerHTML = ""; $("#qStatus").textContent = ""; $("#qCats").innerHTML = ""; $("#qStates").innerHTML = ""; }
+}
+closers.qSheet = () => { clearInterval(qTimer); sheet("qSheet", false); };
+async function loadQueue(){
+  $$("[data-qp]").forEach(b => b.classList.toggle("on", b.dataset.qp===qPark));
+  $("#qStatus").textContent = "Carregando…";
+  try{
+    qData = await liveOf(qPark);
+    $("#qStatus").textContent = `Atualizado às ${new Date().toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})} • renova a cada 1 min`;
+    drawQueue();
+  }catch(err){
+    console.error(err); qData = null;
+    $("#qStatus").textContent = navigator.onLine ? (err.message || "Não foi possível carregar agora.") : "Sem internet no momento.";
+    $("#qSum").innerHTML = ""; $("#qCats").innerHTML = ""; $("#qStates").innerHTML = "";
+    $("#qList").innerHTML = `<div class="empty-box">Sem dados de filas para este parque agora.</div>`;
+  }
+}
+const routeToAttraction = x => `https://www.google.com/maps/dir/?api=1&destination=${enc(x.lat!=null ? `${x.lat},${x.lng}` : `${x.name}, ${qPark}`)}&travelmode=walking`;
+function drawQueue(){
+  if(!qData) return;
+  const open = qData.filter(x=>x.type==="ATTRACTION" && x.status==="OPERATING"), waits = open.map(x=>x.wait).filter(v=>v!=null);
+  const avg = waits.length ? Math.round(waits.reduce((a,b)=>a+b,0)/waits.length) : 0;
+  $("#qSum").innerHTML = open.length
+    ? `<div><b>${open.length}</b><span>abertas</span></div><div><b>${avg}′</b><span>espera média</span></div><div><b>${waits.length?Math.max(...waits):0}′</b><span>maior espera</span></div>`
+    : `<div style="grid-column:1/-1"><b>🌙</b><span>Parque fechado agora — os tempos aparecem no horário de funcionamento</span></div>`;
+  const present = new Set(qData.flatMap(x=>x.cats));
+  const catList = [["all","Todos"], ...Object.entries(QCATS).filter(([k])=>present.has(k)).map(([k,v])=>[k,v.label]), ...(present.has("outros")?[["outros","Outros"]]:[])];
+  if(!catList.some(([k])=>k===qCat)) qCat = "all";
+  $("#qCats").innerHTML = catList.map(([k,l]) => `<button class="chip ${qCat===k?"on":""}" data-qcat="${k}">${l}</button>`).join("");
+  $("#qStates").innerHTML = [["all","Todas"],["open","Só abertas"],["short","Até 30 min"]].map(([k,l]) => `<button class="chip ${qState===k?"on":""}" data-qst="${k}">${l}</button>`).join("");
+  const term = norm($("#qSearch").value), rank = x => x.status==="OPERATING" ? (x.wait ?? -1) : -2;
+  const list = qData.filter(x => !term || norm(x.name).includes(term)).filter(x => qCat==="all" || x.cats.includes(qCat))
+    .filter(x => qState==="all" || (x.status==="OPERATING" && (qState==="open" || (x.wait!=null && x.wait<=30))))
+    .sort((a,b) => rank(b)-rank(a) || a.name.localeCompare(b.name));
+  const ST = { DOWN:"Parada temporariamente", CLOSED:"Fechada", REFURBISHMENT:"Em reforma" };
+  $("#qList").innerHTML = list.map(x => {
+    let cls="c", val = ST[x.status] ? (x.status==="DOWN"?"Parada":"Fechada") : "—";
+    if(x.status==="OPERATING" && x.wait!=null){ val = x.wait+" min"; cls = x.wait<=20?"g":x.wait<=45?"y":x.wait<=75?"o":"r"; }
+    else if(x.status==="OPERATING"){ val = x.vq ? "Fila virtual" : (x.type==="SHOW" ? (x.next||"Show") : "Aberta"); cls="g"; }
+    const extra = [ST[x.status], x.single!=null?`Single rider: ${x.single} min`:"", x.vq?"Fila virtual / horário de retorno":"", x.type==="SHOW"&&x.next?`Próxima sessão: ${x.next}`:""].filter(Boolean).join(" • ");
+    const more = qOpen===x.id ? `<div class="q-more"><a href="${routeToAttraction(x)}" target="_blank" rel="noopener">🚶 Rota a pé até aqui</a><a class="sec" href="${mapsSearch(x.lat!=null?`${x.lat},${x.lng}`:`${x.name}, ${qPark}`)}" target="_blank" rel="noopener">📍 Ver no mapa</a></div>` : "";
+    return `<div class="q-row" data-qid="${esc(x.id)}"><div><div class="n">${esc(x.name)}</div>${extra?`<div class="st">${esc(extra)}</div>`:""}</div><div class="q-min ${cls}">${val}</div>${more}</div>`;
+  }).join("") || `<div class="empty-box">Nenhuma atração com esse filtro.</div>`;
+}
+$("#qParks").addEventListener("click", e => { const b=e.target.closest("[data-qp]"); if(b){ qPark=b.dataset.qp; qOpen=null; qCat="all"; loadQueue(); } });
+$("#qSearch").addEventListener("input", drawQueue);
+$("#qCats").addEventListener("click", e => { const b=e.target.closest("[data-qcat]"); if(b){ qCat=b.dataset.qcat; drawQueue(); } });
+$("#qStates").addEventListener("click", e => { const b=e.target.closest("[data-qst]"); if(b){ qState=b.dataset.qst; drawQueue(); } });
+$("#qList").addEventListener("click", e => { if(e.target.closest("a")) return; const r = e.target.closest("[data-qid]"); if(r){ qOpen = qOpen===r.dataset.qid ? null : r.dataset.qid; drawQueue(); } });
+$("#qRefresh").onclick = loadQueue;
+/* =========================================================
+   IA — base (App Check + Firebase AI Logic)
+   ========================================================= */
+let aiReady = null, aiKeyUsed = "", aiAppCheck = null, aiAC = null;
+function aiInit(){
+  if(!fbApp) return Promise.reject(new Error("Firebase não conectado"));
+  if(!aiCfg.siteKey) return Promise.reject(new Error("IA não configurada (falta a chave do reCAPTCHA)"));
+  if(!aiReady){
+    aiKeyUsed = aiCfg.siteKey;
+    aiReady = (async () => {
+      const [ac, m] = await Promise.all([import(`${FB_CDN}/firebase-app-check.js`), import(`${FB_CDN}/firebase-ai.js`)]);
+      aiAC = ac;
+      aiAppCheck = ac.initializeAppCheck(fbApp, { provider: new ac.ReCaptchaEnterpriseProvider(aiCfg.siteKey), isTokenAutoRefreshEnabled: true });
+      return { m, ai: m.getAI(fbApp, { backend: new m.GoogleAIBackend() }) };
+    })();
+    aiReady.catch(() => { aiReady = null; });
+  }
+  return aiReady;
+}
+function aiWarmup(){ if(!aiCfg.siteKey || !fbApp) return; aiInit().then(() => aiAC?.getToken?.(aiAppCheck, false)).catch(() => {}); }
+const errText = err => (String(err?.code || "") + " " + String(err?.message || err)).trim();
+const isAppCheckErr = s => !/dynamically imported/i.test(s) && /app-?check|recaptcha|attestation|appcheck/i.test(s);
+const isQuotaErr = s => /\b429\b|quota|RESOURCE_EXHAUSTED|rate[ -]?limit|too many requests/i.test(s);
+const isNetErr = s => /failed to fetch|networkerror|network error|offline/i.test(s);
+function aiErrMsg(err){
+  const s = errText(err); let msg = "Não foi possível gerar agora.";
+  if(/não configurada/.test(s)) msg = "A IA ainda não foi configurada. Toque em “✨ Configurar IA”.";
+  else if(/dynamically imported|importing a module|import\(/i.test(s)) msg = "Não foi possível carregar a IA. Verifique a internet e tente de novo.";
+  else if(isAppCheckErr(s)) msg = "A verificação de segurança (App Check) falhou. Confira a chave do reCAPTCHA e o domínio cadastrado nela.";
+  else if(isQuotaErr(s)) msg = "Limite gratuito da IA atingido por agora. Tente de novo em alguns minutos (a cota diária renova por volta das 5h).";
+  else if(/api-not-enabled|not been used|SERVICE_DISABLED/i.test(s)) msg = "O AI Logic não está ativado no Firebase.";
+  else if(isNetErr(s)) msg = "Sem conexão com a IA.";
+  return `${msg}<small>Detalhe técnico: ${esc(s.slice(0,220))}</small>`;
+}
+/* ---------- Configurar IA (global) ---------- */
+function openAISetup(){
+  $("#aiSub").textContent = "Configuração (feita uma vez)";
+  $("#aiKey").value = aiCfg.siteKey || ""; $("#aiSetupMsg").textContent = ""; $("#aiSetupMsg").className = "ai-status";
+  showAIPane("setup"); sheet("aiSheet", true);
+}
+$$(".aiCfgBtn").forEach(b => b.onclick = openAISetup);
+function showAIPane(p){ $("#aiSetup").classList.toggle("hidden", p!=="setup"); $("#aiMain").classList.toggle("hidden", p!=="main"); }
+function closeAI(){ sheet("aiSheet", false); }
+$("#aiClose").onclick = closeAI; $("#aiSetupCancel").onclick = closeAI;
+$("#aiSetupSave").onclick = async () => {
+  const k = $("#aiKey").value.trim();
+  if(k.length < 20){ $("#aiSetupMsg").className = "ai-status err"; $("#aiSetupMsg").textContent = "Cole a chave completa (normalmente começa com 6L)."; return; }
+  try{
+    await fs.setDoc(fs.doc(db, "appConfig", "ia"), { siteKey:k, at:Date.now() });
+    aiCfg.siteKey = k;
+    $("#aiSetupMsg").className = "ai-status";
+    $("#aiSetupMsg").textContent = aiReady && aiKeyUsed && aiKeyUsed!==k ? "✓ Chave salva. Recarregue a página para usar a nova chave." : "✓ Chave salva para todos.";
+    if(editing && !(aiReady && aiKeyUsed!==k)){ showAIPane("main"); drawAIForm(); }
+  }catch(err){ $("#aiSetupMsg").className = "ai-status err"; $("#aiSetupMsg").textContent = "Erro ao salvar: " + (err.code || err.message); }
+};
+/* =========================================================
+   IA — sugerir programação
+   ========================================================= */
+let aiTheme = "compras", aiAns = {}, aiItems = [], aiBusy = false;
+const AI_THEMES = {
+  compras: { label:"Compras", emoji:"🛍️", qs:[
+    { k:"oque",  label:"O que vocês querem comprar?", multi:true, opts:["Roupas e tênis","Eletrônicos","Maquiagem e perfumes","Brinquedos","Malas","Casa e cozinha","Lembranças","Supermercado"] },
+    { k:"lugar", label:"Tipo de lugar", opts:["Outlet","Shopping","Lojas de rua","Feiras e mercados","Tanto faz"] },
+  ]},
+  parque: { label:"Parque", emoji:"🎢", qs:[
+    { k:"parque", label:"Qual parque?", opts:() => { const d = aiDay(); return d ? qParksOfDay(d) : []; } },
+    { k:"foco",  label:"O que priorizar?", multi:true, opts:["Montanhas-russas radicais","Atrações para todos","Shows","Áreas temáticas e fotos"] },
+    { k:"ritmo", label:"Ritmo", opts:["Tranquilo","Equilibrado","Intenso"] },
+    { k:"refeicao", label:"Incluir refeições?", opts:["Sim, almoço no parque","Almoço e jantar no parque","Não"] },
+  ]},
+  restaurante: { label:"Restaurante", emoji:"🍽️", qs:[
+    { k:"refeicao", label:"Refeição", opts:["Café da manhã","Almoço","Jantar"] },
+    { k:"hora",     label:"Horário", type:"time" },
+    { k:"cozinha",  label:"Tipo de comida", multi:true, opts:["Local/típica","Americana","Italiana","Steakhouse","Japonesa","Mexicana","Brasileira","Frutos do mar","Fast-food","Tanto faz"] },
+    { k:"preco",    label:"Faixa de preço", opts:["$ Econômico","$$ Médio","$$$ Especial"] },
+  ]},
+  passeio: { label:"Passeio", emoji:"📸", qs:[
+    { k:"interesses", label:"Interesses", multi:true, opts:["Pontos turísticos","Museus","Parques e natureza","Mirantes","Gastronomia","Compras de rua","Vida noturna"] },
+    { k:"ritmo", label:"Ritmo", opts:["Tranquilo","Equilibrado","Intenso"] },
+  ]},
+};
+const MEAL_TIME = { "Café da manhã":"08:00", "Almoço":"12:30", "Jantar":"19:30" };
+const aiDay = () => editing && draft ? { ...editing, ...draft } : null;
+function aiDefaults(){
+  aiAns = {}; const d = aiDay();
+  if(aiTheme==="parque"){ aiAns.parque = d ? (qParksOfDay(d)[0] || "") : ""; aiAns.ritmo = "Equilibrado"; aiAns.refeicao = "Sim, almoço no parque"; }
+  if(aiTheme==="restaurante"){ aiAns.refeicao = "Almoço"; aiAns.hora = MEAL_TIME["Almoço"]; aiAns.preco = "$$ Médio"; }
+  if(aiTheme==="compras") aiAns.lugar = "Tanto faz";
+  if(aiTheme==="passeio") aiAns.ritmo = "Equilibrado";
+}
+function openAI(){
+  if(!editing) return;
+  const d = aiDay();
+  aiTheme = ["restaurante","parque","compras","passeio"].find(k => d.types.includes(k)) || "passeio";
+  aiDefaults(); aiItems = [];
+  $("#aiSub").textContent = `${weekday(d.id)}, ${shortDate(d.id)} • ${d.city}`;
+  $("#aiExtra").value = ""; $("#aiResults").innerHTML = ""; $("#aiStatus").textContent = ""; $("#aiStatus").className = "ai-status";
+  $("#aiAdd").disabled = true; $("#aiAdd").textContent = "Adicionar à programação";
+  showAIPane(aiCfg.siteKey ? "main" : "setup");
+  drawAIForm(); $("#aiSheet").scrollTop = 0; sheet("aiSheet", true); aiWarmup();
+}
+$("#aiFromTypes").onclick = () => { closePanels(); openAI(); };
+$("#aiFromAgenda").onclick = openAI;
+function drawAIForm(){
+  $("#aiThemes").innerHTML = Object.entries(AI_THEMES).map(([k,v]) => `<button class="opt ${aiTheme===k?"on":""}" style="--c:#7c3aed" data-ait="${k}">${v.emoji} ${v.label}</button>`).join("");
+  $("#aiQs").innerHTML = AI_THEMES[aiTheme].qs.map(q => {
+    if(q.type==="time") return `<div class="label">${q.label}</div><input type="time" data-aiq="${q.k}" value="${esc(aiAns[q.k]||"")}" style="max-width:160px">`;
+    const opts = typeof q.opts==="function" ? q.opts() : q.opts, val = aiAns[q.k];
+    return `<div class="label">${q.label}</div><div class="opts">${opts.length ? opts.map(o => `<button class="opt ${(q.multi ? (val||[]).includes(o) : val===o)?"on":""}" style="--c:#7c3aed" data-aik="${q.k}" data-aiv="${esc(o)}" data-aim="${q.multi?1:0}">${esc(o)}</button>`).join("") : `<span style="color:var(--muted);font-size:13px">Escolha o parque no dia primeiro.</span>`}</div>`;
+  }).join("");
+}
+$("#aiThemes").addEventListener("click", e => { const b=e.target.closest("[data-ait]"); if(b){ aiTheme=b.dataset.ait; aiDefaults(); drawAIForm(); } });
+$("#aiQs").addEventListener("click", e => {
+  const b = e.target.closest("[data-aik]"); if(!b) return;
+  const k = b.dataset.aik, v = b.dataset.aiv;
+  if(b.dataset.aim==="1"){ const arr = aiAns[k] || []; aiAns[k] = arr.includes(v) ? arr.filter(x=>x!==v) : [...arr, v]; }
+  else { aiAns[k] = v; if(aiTheme==="restaurante" && k==="refeicao") aiAns.hora = MEAL_TIME[v] || aiAns.hora; }
+  drawAIForm();
+});
+$("#aiQs").addEventListener("input", e => { const i = e.target.closest("[data-aiq]"); if(i) aiAns[i.dataset.aiq] = i.value; });
+async function getAIModel(name, extra){ const { m, ai } = await aiInit(); return m.getGenerativeModel(ai, { model:name, ...extra }); }
+function aiPlanOrder(){
+  const saved = localStorage.getItem("ia-ok") || "", ok = saved.startsWith("gemini-3.5") ? saved : "";
+  const plans = AI_PLANS.map(p => ({ ...p, key:`${p.model}|${p.stream?"s":"n"}` }));
+  const i = plans.findIndex(p => p.key===ok); if(i > 0) plans.unshift(plans.splice(i,1)[0]);
+  return plans;
+}
+function aiPrompt(){
+  const d = aiDay(), th = AI_THEMES[aiTheme];
+  const ans = th.qs.map(q => { const v = aiAns[q.k]; const s = Array.isArray(v) ? v.join(", ") : (v||""); return s ? `${q.label} ${s}` : ""; }).filter(Boolean).join("; ");
+  const existing = agOrder(d.agenda).map(x => `${x.t||"s/h"} ${x.txt}`).join("; ") || "nenhuma";
+  const park = aiAns.parque || parkList(d)[0] || "do dia", where = cityHint(d.city) || d.city;
+  const T = {
+    compras: `3 a 5 lugares de compras em ${where} em ordem lógica de visita, com horários.`,
+    parque: `5 a 7 atrações do parque "${park}" com horários desde a abertura, as concorridas cedo; inclua refeição se pedido. "local" = "atração, ${park}".`,
+    restaurante: `3 a 4 restaurantes ALTERNATIVOS para ${aiAns.refeicao||"a refeição"} em ${where}${parkList(d).length && d.types.includes("parque") ? ` (dentro ou perto de ${parkList(d).join("/")})` : ""}; "hora"="${aiAns.hora||""}"; título "${aiAns.refeicao||"Refeição"} — nome".`,
+    passeio: `4 a 6 passeios em ${where} em ordem lógica de deslocamento, com horários.`,
+  }[aiTheme];
+  return `Assistente de viagem para um grupo de ${Math.max(people().length,1)} pessoa(s) que fala português. ${weekday(d.id)} ${d.id}, ${where}.
+Já programado: ${existing}. Preferências: ${ans || "nenhuma"}.${$("#aiExtra").value.trim() ? " Obs.: " + $("#aiExtra").value.trim() + "." : ""}
+Tarefa: ${T}
+Regras: lugares reais; não repetir o já programado; horários sem conflito; português; títulos curtos; "detalhe" com até 12 palavras (use "confirmar horário" se incerto); sem preços.
+Só JSON: {"itens":[{"hora":"HH:MM ou vazio","titulo":"","local":"lugar, cidade, país","detalhe":""}]}`;
+}
+function parseItems(txt){ const out = [], re = /\{[^{}]*"titulo"\s*:\s*"[^"]*"[^{}]*\}/g; let m; while((m = re.exec(txt))){ try{ out.push(JSON.parse(m[0])); }catch{} } return out; }
+const toAiItem = x => ({ id:uid("s"), on:aiTheme!=="restaurante", t:/^\d{2}:\d{2}$/.test(x.hora||"") ? x.hora : (aiTheme==="restaurante" ? (aiAns.hora||"") : ""),
+  txt:String(x.titulo).slice(0,90), place:String(x.local||x.titulo).slice(0,140), det:String(x.detalhe||"").slice(0,200) });
+const aiHash = s => { let h = 0; for(const c of s) h = (h*31 + c.charCodeAt(0)) | 0; return "ai-" + h; };
+async function runPlan(plan, prompt){
+  const model = await getAIModel(plan.model, { generationConfig:{ responseMimeType:"application/json", temperature:0.5, maxOutputTokens:1500 } });
+  let txt = "";
+  if(plan.stream && model.generateContentStream){
+    const res = await model.generateContentStream(prompt);
+    for await (const chunk of res.stream){
+      txt += chunk.text();
+      const got = parseItems(txt);
+      if(got.length > aiItems.length){ aiItems = got.map(toAiItem); drawAIResults(true); $("#aiStatus").innerHTML = `<span class="spin"></span>Recebendo sugestões…`; }
+    }
+  } else txt = (await model.generateContent(prompt)).response.text();
+  let items = parseItems(txt);
+  if(!items.length){ const j = JSON.parse(txt.slice(txt.indexOf("{"), txt.lastIndexOf("}")+1)); items = (j.itens || j.items || []).filter(x => x && x.titulo); }
+  return items;
+}
+$("#aiGo").onclick = async () => {
+  if(aiBusy) return;
+  if(!aiCfg.siteKey){ showAIPane("setup"); return; }
+  const prompt = aiPrompt(), ck = aiHash(prompt);
+  aiItems = []; $("#aiAdd").disabled = true;
+  try{ const cached = JSON.parse(sessionStorage.getItem(ck) || "null"); if(cached?.length){ aiItems = cached.map(toAiItem); $("#aiStatus").className = "ai-status"; $("#aiStatus").textContent = "Sugestões (mesmas respostas de antes):"; drawAIResults(); return; } }catch{}
+  aiBusy = true; $("#aiGo").disabled = true;
+  const t0 = performance.now();
+  $("#aiResults").innerHTML = `<div class="skel"></div><div class="skel"></div><div class="skel"></div>`;
+  $("#aiStatus").className = "ai-status"; $("#aiStatus").innerHTML = `<span class="spin"></span>Pensando nas sugestões…`;
+  let lastErr = null, raw = null, used = "";
+  for(const plan of aiPlanOrder()){
+    try{ raw = await runPlan(plan, prompt); used = plan.key; localStorage.setItem("ia-ok", plan.key); break; }
+    catch(err){
+      console.warn("IA falhou em", plan.key, err); lastErr = err;
+      if(aiItems.length){ raw = aiItems.map(x => ({ hora:x.t, titulo:x.txt, local:x.place, detalhe:x.det })); break; }
+      const s = errText(err); if(isAppCheckErr(s) || isNetErr(s) || isQuotaErr(s) || /não configurada/.test(s)) break;
+      $("#aiStatus").innerHTML = `<span class="spin"></span>Tentando outro modelo…`;
+    }
+  }
+  aiBusy = false; $("#aiGo").disabled = false;
+  if(!raw){ $("#aiResults").innerHTML = ""; $("#aiStatus").className = "ai-status err"; $("#aiStatus").innerHTML = aiErrMsg(lastErr); return; }
+  if(!raw.length){ $("#aiResults").innerHTML = ""; $("#aiStatus").textContent = "A IA não retornou sugestões. Tente ajustar as respostas."; return; }
+  raw = raw.slice(0,10);
+  try{ sessionStorage.setItem(ck, JSON.stringify(raw)); }catch{}
+  const keep = new Map(aiItems.map(x => [x.txt, x]));
+  aiItems = raw.map(x => { const it = toAiItem(x), old = keep.get(it.txt); return old ? { ...it, on:old.on, t:old.t || it.t } : it; });
+  $("#aiStatus").textContent = (aiTheme==="restaurante" ? "Escolha o restaurante e toque em Adicionar." : "Desmarque o que não quiser, ajuste horários e toque em Adicionar.") + ` (${((performance.now()-t0)/1000).toFixed(1).replace(".",",")} s${used ? " • " + used.split("|")[0] : ""})`;
+  drawAIResults();
+};
+function drawAIResults(streaming){
+  $("#aiResults").innerHTML = aiItems.map(x => `<div class="ai-res ${x.on?"on":""}" data-air="${x.id}">
+    <span class="cb">✓</span>
+    <div class="grow"><div class="tt">${esc(x.txt)}</div>${x.det?`<div class="dd">${esc(x.det)}</div>`:""}<a class="pl" href="${mapsSearch(x.place)}" target="_blank" rel="noopener">📍 ${esc(x.place)}</a></div>
+    <input type="time" value="${esc(x.t)}" data-airt="${x.id}" aria-label="Horário"></div>`).join("") + (streaming ? `<div class="skel"></div>` : "");
+  const n = aiItems.filter(x=>x.on).length;
+  $("#aiAdd").disabled = !n || !!streaming; $("#aiAdd").textContent = n ? `Adicionar ${n} à programação` : "Adicionar à programação";
+}
+$("#aiResults").addEventListener("click", e => {
+  if(e.target.closest("a,input") || aiBusy) return;
+  const r = e.target.closest("[data-air]"); if(!r) return;
+  const x = aiItems.find(i=>i.id===r.dataset.air); x.on = !x.on; drawAIResults();
+});
+$("#aiResults").addEventListener("input", e => { const i = e.target.closest("[data-airt]"); if(i){ const x = aiItems.find(z=>z.id===i.dataset.airt); if(x) x.t = i.value; } });
+$("#aiAdd").onclick = () => {
+  const sel = aiItems.filter(x=>x.on); if(!sel.length || !draft) return;
+  draft.agenda = [...(draft.agenda||[]), ...sel.map(x => ({ id:uid("h"), t:x.t, txt:x.txt, place:x.place }))];
+  closeAI(); drawAgenda();
+  toast(`${sel.length} item(ns) incluído(s) — toque em Salvar para gravar`);
+  setTimeout(() => $("#sAgenda").scrollIntoView({block:"center",behavior:"smooth"}), 100);
+};
+/* =========================================================
+   AGORA POR PERTO (cartão do dia)
+   - Filas do parque ao vivo
+   - IA com Pesquisa Google: eventos e o que está movimentado
+   - Atalhos do Google Maps (mostram lotação e horários de pico)
+   ========================================================= */
+let nearGeoPos = null;
+const NEAR_CATS = [["🍽️","Restaurantes","restaurantes"],["☕","Cafés","cafés"],["📸","Atrações","atrações turísticas"],["🛍️","Compras","lojas"],["🛒","Mercado","supermercado"],["💊","Farmácia","farmácia"]];
+function nearAnchor(d){
+  if(nearGeoPos) return { label:"sua localização", lat:nearGeoPos.lat, lon:nearGeoPos.lon };
+  const last = agOrder(d.agenda).filter(x=>x.place || x.txt).pop();
+  const park = parkList(d)[0];
+  if(park) return { label:park, q:park };
+  if(last) return { label:last.txt, q:placeQ(last, d.city) };
+  return { label:d.city, q:cityHint(d.city) || d.city };
+}
+function nearMapUrl(cat, a){
+  return a.lat!=null ? `https://www.google.com/maps/search/${enc(cat)}/@${a.lat},${a.lon},15z` : mapsSearch(`${cat} perto de ${a.q}`);
+}
+const nearKey = (d, a) => `near2-${tripId}-${d.id}-${norm(a.label)}`;
+function nearHtml(d){
+  const a = nearAnchor(d), cached = cacheGet(nearKey(d,a), 60*60*1000);
+  return `${d.types.includes("parque") && qParksOfDay(d).length ? `<div class="near-box" id="nearPark"><h4>⏱️ ${esc(qParksOfDay(d)[0])} agora</h4><div class="skel"></div></div>` : ""}
+    <button class="near-ai" data-near-ai>✨ ${cached ? "Atualizar" : "Ver"} o que está movimentado ${d.id===todayId() ? "hoje" : "neste dia"}</button>
+    <div id="nearAi">${cached ? nearAiHtml(cached) : `<div class="fc-empty" style="margin-bottom:10px">A IA sugere o que costuma lotar, melhores horários e lugares que valem a pena em ${esc(d.city)}.</div>`}</div>
+    <div class="near-box"><h4>📍 Perto de ${esc(a.label)}</h4>
+      <div class="near-grid">${NEAR_CATS.map(([e,l,q]) => `<a href="${nearMapUrl(q, a)}" target="_blank" rel="noopener"><span>${e}</span>${l}</a>`).join("")}</div>
+      <button class="near-geo" data-near-geo>${nearGeoPos ? "📍 Usando sua localização" : "📍 Usar minha localização"}</button>
+      <div class="near-meta">No Google Maps, cada lugar mostra se está cheio agora e os horários de pico.</div>
+    </div>`;
+}
+function nearAiHtml(c){
+  const lines = c.text.split("\n").map(s => s.trim()).filter(Boolean);
+  const li = lines.filter(s => /^[-•*]\s/.test(s)).map(s => s.replace(/^[-•*]\s+/, ""));
+  const body = (li.length ? `<ul>${li.map(s => `<li>${esc(s).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>")}</li>`).join("")}</ul>` : `<div>${esc(c.text).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\n/g,"<br>")}</div>`);
+  return `<div class="near-box"><h4>Movimento e dicas</h4>${body}
+    ${c.sources?.length ? `<div class="near-src">${c.sources.slice(0,6).map(s => `<a href="${esc(s.uri)}" target="_blank" rel="noopener">${esc(s.title || "fonte")}</a>`).join("")}</div>` : ""}
+    ${c.entry ? `<div class="near-gs" data-gs></div>` : ""}
+    <div class="near-meta">Gerado ${ago(c.t)} pela IA • confira horários e eventos antes de ir</div></div>`;
+}
+function mountSearchEntry(c){
+  const host = $("#nearAi [data-gs]"); if(!host || !c?.entry) return;
+  const root = host.attachShadow ? host.attachShadow({ mode:"open" }) : host;
+  root.innerHTML = c.entry;   // sugestões da Pesquisa Google (exigido pelos termos de uso)
+}
+async function nearAfterRender(d){
+  const a = nearAnchor(d), cached = cacheGet(nearKey(d,a), 60*60*1000);
+  if(cached) mountSearchEntry(cached);
+  const box = $("#nearPark");
+  if(box){
+    const pn = qParksOfDay(d)[0];
+    try{
+      const data = await liveOf(pn);
+      if(!$("#nearPark")) return;
+      const open = data.filter(x => x.type==="ATTRACTION" && x.status==="OPERATING" && x.wait!=null);
+      if(!open.length){ box.innerHTML = `<h4>⏱️ ${esc(pn)}</h4>🌙 Fechado agora — os tempos aparecem no horário de funcionamento.`; return; }
+      const avg = Math.round(open.reduce((s,x)=>s+x.wait,0)/open.length);
+      const lvl = avg<=20 ? "🟢 tranquilo" : avg<=40 ? "🟡 movimento normal" : avg<=60 ? "🟠 cheio" : "🔴 muito cheio";
+      const short = [...open].sort((x,y)=>x.wait-y.wait).slice(0,3), long = [...open].sort((x,y)=>y.wait-x.wait).filter(x => !short.includes(x) && x.wait>=45).slice(0,2);
+      box.innerHTML = `<h4>⏱️ ${esc(pn)} agora — ${lvl}</h4>Espera média <b>${avg} min</b> em ${open.length} atrações.
+        <ul>${short.map(x => `<li>✅ <b>${esc(x.name)}</b> — ${x.wait} min</li>`).join("")}${long.map(x => `<li>⛔ ${esc(x.name)} — ${x.wait} min</li>`).join("")}</ul>
+        <div class="fc-btns" style="margin-top:6px"><button class="fc-btn sec" data-queue="${d.id}">Ver todas as filas</button></div>`;
+    }catch(err){ if($("#nearPark")) box.innerHTML = `<h4>⏱️ ${esc(pn)}</h4>Sem dados de filas agora.`; }
+  }
+}
+function nearGeo(){
+  if(!navigator.geolocation) return toast("Localização indisponível neste aparelho");
+  navigator.geolocation.getCurrentPosition(p => { nearGeoPos = { lat:+p.coords.latitude.toFixed(5), lon:+p.coords.longitude.toFixed(5) }; renderFocus(); },
+    () => toast("Não foi possível obter sua localização"), { enableHighAccuracy:false, timeout:10000, maximumAge:300000 });
+}
+async function nearAI(d){
+  const box = $("#nearAi"); if(!box) return;
+  if(!aiCfg.siteKey){ box.innerHTML = `<div class="near-box">A IA ainda não foi configurada. Use “✨ Configurar IA” no rodapé.</div>`; return; }
+  const a = nearAnchor(d), isToday = d.id===todayId();
+  box.innerHTML = `<div class="near-box"><span class="spin"></span>Pensando…<div class="skel"></div></div>`;
+  const prompt = `Data: ${d.id} (${isToday ? "hoje, agora são " + nowHM() : "data futura do roteiro"}). Cidade: ${cityHint(d.city) || d.city}.${parkList(d).length ? " Parque do dia: " + parkList(d).join(", ") + "." : ""} Referência: ${a.lat!=null ? `coordenadas ${a.lat},${a.lon}` : a.q}.
+Com base no que você sabe sobre o lugar, responda em português do Brasil, bem curto:
+- eventos ou feriados que costumam acontecer nessa época na região (diga "confirmar" se não tiver certeza);
+- lugares e atrações que costumam lotar nesse dia/horário e o melhor horário para ir;
+- 3 sugestões perto da referência que valem a pena.
+Formato: uma linha por item começando com "- ", título em **negrito**, " — " e uma frase. No máximo 8 linhas. Sem introdução nem conclusão.`;
+  let lastErr = null;
+  for(const model of ["gemini-3.5-flash-lite"]){
+    try{
+      const gm = await getAIModel(model, { generationConfig:{ temperature:0.5, maxOutputTokens:700 } });
+      const r = (await gm.generateContent(prompt)).response;
+      const meta = r.candidates?.[0]?.groundingMetadata || {};
+      const c = { t:Date.now(), text:r.text().trim(),
+        sources:(meta.groundingChunks||[]).map(x => x.web).filter(Boolean).map(w => ({ uri:w.uri, title:w.title })),
+        entry: meta.searchEntryPoint?.renderedContent || "" };
+      cacheSet(nearKey(d,a), c);
+      if(focusDay===d.id && focusTab==="perto"){ const b = $("#nearAi"); if(b){ b.innerHTML = nearAiHtml(c); mountSearchEntry(c); } }
+      return;
+    }catch(err){ console.warn("Perto/IA", model, err); lastErr = err; const s = errText(err); if(isAppCheckErr(s) || isNetErr(s)) break; }
+  }
+  const b = $("#nearAi"); if(b) b.innerHTML = `<div class="near-box">${aiErrMsg(lastErr)}</div>`;
+}
+/* =========================================================
+   CONTAS (várias pessoas + presentes)
+   ========================================================= */
+const MODES = { igual:{ label:"Igual", emoji:"½" }, consumo:{ label:"Por consumo", emoji:"🍽️" }, exato:{ label:"Valores exatos", emoji:"✏️" } };
+let eDraft = null;
+function renderContas(){
+  if(!trip) return;
+  const pids = ALL(), net = M.balances(expenses, pids), tr = M.settle(net), { paid, used } = M.paidUsed(expenses, pids);
+  const sc = $("#settleCard");
+  if(!tr.length){ sc.className = "bal zero"; sc.innerHTML = `<div class="lbl">Saldo</div><div class="big">Tudo certo ✓</div><div class="who">Ninguém deve nada a ninguém</div>`; }
+  else {
+    sc.className = "bal";
+    sc.innerHTML = `<div class="lbl">Para ficar todo mundo quite</div>` + tr.map(t => `<div class="tr">${avatar(t.from,"av")}<div class="txt"><b>${esc(pName(t.from))}</b> paga <b>${esc(pName(t.to))}</b></div><div class="amt">${fmt(t.amount)}</div>${avatar(t.to,"av")}</div>`).join("");
+  }
+  $("#people").innerHTML = people().map(p => { const n = net[p.id]||0; return `<div class="pcard" style="--pc:${p.color}"><div class="nm">${avatar(p.id,"av")}${esc(p.name)}</div>
+    <div class="kv">Pagou <b>${fmt(paid[p.id]||0)}</b></div><div class="kv">Consumiu <b>${fmt(used[p.id]||0)}</b></div>
+    <div class="kv">Saldo <b class="${n>0?"pos":n<0?"neg":""}">${n>0?"+":""}${fmt(n)}</b></div></div>`; }).join("");
+  const g = M.giftSummary(expenses);
+  $("#giftCard").innerHTML = g.total ? `<div class="gift"><div class="gh"><div>🎁 Presentes<small>Fora da divisão — só para registro</small></div><div>${fmt(g.total)}</div></div>
+    ${Object.entries(g.by).map(([p,v]) => `<div class="kv" style="margin-top:6px"><span>${avatar(p)} ${esc(pName(p))} ofereceu</span><b>${fmt(v)}</b></div>`).join("")}</div>` : "";
+  const me = meId(), list = [...expenses].sort((a,b) => (b.date||"").localeCompare(a.date||"") || b.at-a.at);
+  $("#expList").innerHTML = list.length ? list.map(e => {
+    const r = M.sharesOf(e), mine = !e.gift && !r.err && me && r.shares[me] ? r.shares[me] : 0;
+    const n = (e.among||[]).length;
+    const sub = e.gift ? `🎁 Presente de ${pName(e.payer)}${e.giftTo?.length ? " para " + e.giftTo.map(pName).join(", ") : ""}`
+      : e.mode==="acerto" ? `${pName(e.payer)} pagou a ${pName(e.to)}`
+      : `${pName(e.payer)} pagou • ${MODES[e.mode]?.label||""} ${n>=ALL().length ? "entre todos" : "entre " + e.among.map(pName).join(", ")}`;
+    return `<article class="exp ${e.gift?"isgift":""}" data-eid="${e.id}">
+      <div class="ic">${e.gift?"🎁":e.mode==="acerto"?"🤝":MODES[e.mode]?.emoji||"💵"}</div>
+      <div><div class="t">${esc(e.desc||"Sem descrição")}</div><div class="s">${e.date?shortDate(e.date)+" • ":""}${esc(sub)}${r.err?" • ⚠️ revisar":""}</div></div>
+      <div class="v">${fmt(e.total)}${mine ? `<small>sua parte ${fmt(mine)}</small>` : e.gift ? `<small>fora da divisão</small>` : ""}</div></article>`;
+  }).join("") : `<div class="empty-box">Nenhuma despesa ainda.<br>Toque em <b>+ Nova despesa</b>.</div>`;
+}
+function openExp(id, preset){
+  const ex = id ? expenses.find(e=>e.id===id) : null;
+  eDraft = ex ? structuredClone(ex) : { id:null, desc:"", total:0, payer:meId() || ALL()[0], mode:"igual", among:ALL(), parts:{}, rest:"igual", gift:false, giftTo:[], date:todayId(), ...preset };
+  eDraft.parts ||= {}; eDraft.among ||= []; eDraft.giftTo ||= [];
+  const isAc = eDraft.mode==="acerto";
+  $("#eTitle").textContent = isAc ? (ex?"Editar acerto":"Registrar acerto") : (ex?"Editar despesa":"Nova despesa");
+  $("#eDesc").value = eDraft.desc; $("#eTotal").value = fmtIn(eDraft.total); $("#eDate").value = eDraft.date || "";
+  $("#eCur").textContent = curSym(); $("#eGift").checked = !!eDraft.gift;
+  $("#ePayerLbl").textContent = isAc ? "Quem está pagando de volta" : "Quem pagou";
+  $("#eDel").classList.toggle("hidden", !ex);
+  drawExp(); sheet("expSheet", true);
+}
+closers.expSheet = () => { sheet("expSheet", false); eDraft = null; renderContas(); };
+const chipP = (id, on, attr) => `<button class="opt ${on?"on":""}" style="--c:${pColor(id)}" ${attr}="${id}"><i></i>${esc(pName(id))}</button>`;
+function drawExp(){
+  const d = eDraft, isAc = d.mode==="acerto";
+  $("#ePayer").innerHTML = ALL().map(p => chipP(p, d.payer===p, "data-payer")).join("");
+  $("#eToWrap").classList.toggle("hidden", !isAc);
+  $("#eTo").innerHTML = ALL().filter(p => p!==d.payer).map(p => chipP(p, d.to===p, "data-to")).join("");
+  $("#eGiftBox").classList.toggle("hidden", isAc);
+  $("#eGiftWrap").classList.toggle("hidden", isAc || !d.gift);
+  $("#eGiftTo").innerHTML = ALL().filter(p => p!==d.payer).map(p => chipP(p, d.giftTo.includes(p), "data-gto")).join("");
+  $("#eSplitWrap").classList.toggle("hidden", isAc || d.gift);
+  $("#eAmong").innerHTML = ALL().map(p => chipP(p, d.among.includes(p), "data-among")).join("");
+  $("#eAll").textContent = d.among.length===ALL().length ? "Nenhum" : "Todos";
+  $("#eModes").innerHTML = Object.entries(MODES).map(([k,v]) => `<button class="opt ${d.mode===k?"on":""}" data-mode="${k}">${v.emoji} ${v.label}</button>`).join("");
+  let h = "";
+  if(d.mode==="consumo" || d.mode==="exato"){
+    h = `<div class="hint" style="margin-top:0">${d.mode==="consumo" ? "Quanto foi <b>só</b> de cada um. O restante é dividido no fim." : "Parte de cada um (a soma tem que dar o total)."}</div>`
+      + d.among.map(p => `<div class="splitrow"><div class="nm"><i style="background:${pColor(p)}"></i>${esc(pName(p))}</div><div class="money"><span>${curSym()}</span><input type="text" inputmode="decimal" data-part="${p}" value="${esc(d.parts[p]||"")}" placeholder="0,00"></div></div>`).join("");
+    if(d.mode==="consumo") h += `<div class="label" style="margin-top:8px">Restante (taxa, gorjeta, itens divididos)</div><div class="opts"><button class="opt ${d.rest!=="prop"?"on":""}" data-rest="igual">Dividir igual</button><button class="opt ${d.rest==="prop"?"on":""}" data-rest="prop">Proporcional ao consumo</button></div>`;
+  }
+  $("#eSplit").innerHTML = h;
+  drawPreview();
+}
+function drawPreview(){
+  const d = eDraft; d.total = M.toCents($("#eTotal").value);
+  if(!d.total){ $("#ePreview").innerHTML = `<span style="color:var(--muted)">Informe o valor total.</span>`; return; }
+  if(d.mode==="acerto"){ $("#ePreview").innerHTML = d.to ? `➜ <b>${esc(pName(d.payer))}</b> devolve <b>${fmt(d.total)}</b> a <b>${esc(pName(d.to))}</b>` : `<span class="err">Escolha para quem.</span>`; return; }
+  if(d.gift){ $("#ePreview").innerHTML = `🎁 <b>${esc(pName(d.payer))}</b> oferece <b>${fmt(d.total)}</b>${d.giftTo.length ? " para " + d.giftTo.map(p => esc(pName(p))).join(", ") : ""}. <br><span style="color:var(--muted)">Não entra na divisão das contas.</span>`; return; }
+  const r = M.sharesOf(d);
+  if(r.err){
+    const msg = r.err==="among" ? "Escolha entre quem dividir." : r.err==="sum" ? `A soma das partes (${fmt(r.sum)}) precisa dar ${fmt(d.total)}.` : `O consumo individual (${fmt(r.sum)}) passa do total.`;
+    $("#ePreview").innerHTML = `<span class="err">⚠️ ${msg}</span>`; return;
+  }
+  const back = d.total - (r.shares[d.payer]||0);
+  $("#ePreview").innerHTML = Object.entries(r.shares).map(([p,c]) => `${esc(pName(p))}: <b>${fmt(c)}</b>`).join(" • ")
+    + (r.rest ? `<br><span style="color:var(--muted)">Restante rateado: ${fmt(r.rest)}</span>` : "")
+    + `<br>➜ ${esc(pName(d.payer))} recebe de volta <b>${fmt(back)}</b> no total`;
+}
+$("#ePayer").addEventListener("click", e => { const b=e.target.closest("[data-payer]"); if(b){ eDraft.payer=b.dataset.payer; if(eDraft.to===eDraft.payer) eDraft.to=""; eDraft.giftTo = eDraft.giftTo.filter(p=>p!==eDraft.payer); drawExp(); } });
+$("#eTo").addEventListener("click", e => { const b=e.target.closest("[data-to]"); if(b){ eDraft.to=b.dataset.to; drawExp(); } });
+$("#eGiftTo").addEventListener("click", e => { const b=e.target.closest("[data-gto]"); if(!b) return; const p=b.dataset.gto; eDraft.giftTo = eDraft.giftTo.includes(p) ? eDraft.giftTo.filter(x=>x!==p) : [...eDraft.giftTo, p]; drawExp(); });
+$("#eGift").addEventListener("change", e => { eDraft.gift = e.target.checked; drawExp(); });
+$("#eAmong").addEventListener("click", e => { const b=e.target.closest("[data-among]"); if(!b) return; const p=b.dataset.among; eDraft.among = eDraft.among.includes(p) ? eDraft.among.filter(x=>x!==p) : ALL().filter(x => x===p || eDraft.among.includes(x)); drawExp(); });
+$("#eAll").onclick = () => { eDraft.among = eDraft.among.length===ALL().length ? [] : ALL(); drawExp(); };
+$("#eModes").addEventListener("click", e => { const b=e.target.closest("[data-mode]"); if(b){ eDraft.mode=b.dataset.mode; drawExp(); } });
+$("#eSplit").addEventListener("click", e => { const r=e.target.closest("[data-rest]"); if(r){ eDraft.rest=r.dataset.rest; drawExp(); } });
+$("#eSplit").addEventListener("input", e => {
+  const p = e.target.dataset.part; if(!p) return;
+  eDraft.parts[p] = e.target.value;
+  if(eDraft.mode==="exato" && eDraft.among.length===2){
+    const o = eDraft.among.find(x => x!==p), T = M.toCents($("#eTotal").value), rest = T - M.toCents(e.target.value);
+    if(T && rest>=0){ eDraft.parts[o] = fmtIn(rest) || "0,00"; const inp = $(`#eSplit [data-part="${o}"]`); if(inp) inp.value = eDraft.parts[o]; }
+  }
+  drawPreview();
+});
+$("#eTotal").addEventListener("input", drawPreview);
+$("#eSave").onclick = async () => {
+  const d = eDraft; d.total = M.toCents($("#eTotal").value);
+  d.desc = $("#eDesc").value.trim() || (d.mode==="acerto" ? "Acerto" : d.gift ? "Presente" : "");
+  d.date = $("#eDate").value;
+  if(!d.total) return toast("Informe o valor");
+  if(!d.gift){ const r = M.sharesOf(d); if(r.err) return toast(r.err==="to" ? "Escolha para quem" : r.err==="among" ? "Escolha entre quem dividir" : "Confira os valores das partes"); }
+  const parts = {}; (d.among||[]).forEach(p => { if(d.parts[p]) parts[p] = d.parts[p]; });
+  const rec = { id: d.id || uid("e"), desc:d.desc, total:d.total, payer:d.payer, mode:d.mode, among:d.mode==="acerto" ? [] : d.among, parts, rest:d.rest||"igual",
+    gift: d.mode!=="acerto" && !!d.gift, giftTo: d.gift ? d.giftTo : [], to: d.mode==="acerto" ? d.to : "", date:d.date, by:meId(), at:Date.now() };
+  closeSheet("expSheet");
+  try{ await api.saveExp(rec); toast(rec.gift ? "Presente registrado 🎁" : "Despesa salva ✓"); }catch(err){ console.error(err); toast("Erro ao salvar"); }
+};
+$("#eDel").onclick = async () => { if(!confirm("Excluir esta despesa?")) return; const id = eDraft.id; closeSheet("expSheet"); await api.delExp(id); toast("Excluída"); };
+$("#addExpBtn").onclick = () => { if(!people().length) return toast("Adicione pessoas à viagem primeiro (👥)"); openExp(null); };
+$("#settleBtn").onclick = () => {
+  const tr = M.settle(M.balances(expenses, ALL())), me = meId();
+  const s = tr.find(t => t.from===me) || tr[0];
+  openExp(null, s ? { mode:"acerto", payer:s.from, to:s.to, total:s.amount, desc:"Acerto" } : { mode:"acerto", to:"", desc:"Acerto" });
+};
+$("#expList").addEventListener("click", e => { const c=e.target.closest(".exp"); if(c) openExp(c.dataset.eid); });
+/* =========================================================
+   QUEM É VOCÊ / PESSOAS / CONVITE / AJUSTES
+   ========================================================= */
+function openClaim(){
+  const free = people().filter(p => !p.uid);
+  $("#clList").innerHTML = free.length ? free.map(p => `<button class="opt" style="--c:${p.color}" data-claim="${p.id}"><i style="width:10px;height:10px;border-radius:50%;background:${p.color};display:inline-block"></i>Sou ${esc(p.name)}</button>`).join("")
+    : `<span style="color:var(--muted);font-size:13.5px">Todos da lista já entraram. Adicione seu nome abaixo.</span>`;
+  $("#clNew").value = firstName();
+  sheet("clSheet", true);
+}
+$("#clList").addEventListener("click", async e => {
+  const b = e.target.closest("[data-claim]"); if(!b) return;
+  const ppl = people().map(p => p.id===b.dataset.claim ? { ...p, uid:user.uid } : p);
+  try{ await api.updateTrip({ people:ppl }); sheet("clSheet", false); toast("Pronto ✓"); }catch(err){ toast("Erro: " + (err.code||err.message)); }
+});
+$("#clAdd").onclick = async () => {
+  const n = $("#clNew").value.trim(); if(!n) return;
+  const ppl = [...people(), { id:uid("p"), name:n, color:PERSON_COLORS[people().length % PERSON_COLORS.length], uid:user.uid }];
+  try{ await api.updateTrip({ people:ppl }); sheet("clSheet", false); toast("Pronto ✓"); }catch(err){ toast("Erro: " + (err.code||err.message)); }
+};
+const inviteLink = () => `${location.origin}${location.pathname}?convite=${tripId}.${trip.inviteCode}`;
+function drawPeople(){
+  const usedBy = id => expenses.some(e => e.payer===id || e.to===id || (e.among||[]).includes(id)) || docs.some(a => a.by===id);
+  $("#ppList").innerHTML = people().map(p => `<div class="pp-row" data-pp="${p.id}">
+      <button class="dotc" style="background:${p.color}" data-ppcolor title="Trocar cor"></button>
+      <input type="text" value="${esc(p.name)}" data-ppname>
+      <small>${p.uid===user.uid ? "você" : p.uid ? "entrou ✓" : "sem conta"}</small>
+      ${!p.uid && !usedBy(p.id) ? `<button class="x" data-ppdel title="Remover">×</button>` : ""}
+    </div>`).join("");
+  $("#ppLink").value = inviteLink();
+  $("#ppNewCode").classList.toggle("hidden", trip.owner!==user.uid);
+}
+$("#peopleBtn").onclick = () => { drawPeople(); sheet("ppSheet", true); };
+$("#ppList").addEventListener("click", async e => {
+  const row = e.target.closest("[data-pp]"); if(!row) return;
+  const id = row.dataset.pp;
+  if(e.target.closest("[data-ppcolor]")){
+    const p = P(id), next = PERSON_COLORS[(PERSON_COLORS.indexOf(p.color)+1) % PERSON_COLORS.length];
+    await api.updateTrip({ people: people().map(x => x.id===id ? { ...x, color:next } : x) });
+  }
+  if(e.target.closest("[data-ppdel]") && confirm(`Remover ${pName(id)} da viagem?`)) await api.updateTrip({ people: people().filter(x => x.id!==id) });
+});
+$("#ppList").addEventListener("change", async e => {
+  const inp = e.target.closest("[data-ppname]"); if(!inp) return;
+  const id = inp.closest("[data-pp]").dataset.pp, name = inp.value.trim(); if(!name) return;
+  await api.updateTrip({ people: people().map(x => x.id===id ? { ...x, name } : x) }); toast("Nome atualizado ✓");
+});
+const ppAdd = async () => {
+  const n = $("#ppNew").value.trim(); if(!n) return;
+  await api.updateTrip({ people:[...people(), { id:uid("p"), name:n, color:PERSON_COLORS[people().length % PERSON_COLORS.length] }] });
+  $("#ppNew").value = ""; toast(`${n} adicionado(a) ✓`);
+};
+$("#ppAdd").onclick = ppAdd;
+$("#ppNew").addEventListener("keydown", e => { if(e.key==="Enter"){ e.preventDefault(); ppAdd(); } });
+$("#ppCopy").onclick = async () => { try{ await navigator.clipboard.writeText(inviteLink()); toast("Link copiado ✓"); }catch{ $("#ppLink").select(); toast("Selecione e copie o link"); } };
+$("#ppShare").onclick = async () => {
+  const text = `Entre na viagem "${trip.name}" no Roteiro:`;
+  if(navigator.share){ try{ await navigator.share({ title:trip.name, text, url:inviteLink() }); }catch{} }
+  else { await navigator.clipboard?.writeText(`${text} ${inviteLink()}`); toast("Link copiado ✓"); }
+};
+$("#ppNewCode").onclick = async () => { if(!confirm("Gerar um novo link? O link antigo deixa de funcionar para quem ainda não entrou.")) return; await api.updateTrip({ inviteCode:randCode() }); toast("Novo link gerado ✓"); };
+/* Ajustes */
+let stCur = "USD", stPhoto = null;
+function drawCvPrev(){
+  const ph = stPhoto ?? coverPhoto, p = $("#cvPrev");
+  p.style.backgroundImage = ph ? `url("${ph}")` : ""; p.textContent = ph ? "" : "Sem foto — usando o fundo padrão";
+  $("#cvRemove").classList.toggle("hidden", !ph);
+}
+function drawStCur(){ $("#stCur").innerHTML = Object.entries(CURRENCIES).map(([k,v]) => `<button class="opt ${stCur===k?"on":""}" data-cur="${k}">${v} ${k}</button>`).join(""); }
+$("#settingsBtn").onclick = () => {
+  $("#stName").value = trip.name; $("#stHome").value = homeName(); stCur = trip.currency || "USD"; stPhoto = null;
+  $("#stMsg").textContent = ""; $("#cvFile").value = ""; drawStCur(); drawCvPrev();
+  $("#stDelete").classList.toggle("hidden", trip.owner!==user.uid); $("#stLeave").classList.toggle("hidden", trip.owner===user.uid);
+  sheet("stSheet", true);
+};
+$("#stCur").addEventListener("click", e => { const b = e.target.closest("[data-cur]"); if(b){ stCur = b.dataset.cur; drawStCur(); } });
+async function shrinkPhoto(file){
+  let src; try{ src = await createImageBitmap(file); }
+  catch{ src = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = URL.createObjectURL(file); }); }
+  for(const [max, q] of [[1600,.82],[1400,.76],[1200,.72],[1000,.68],[800,.62]]){
+    const sc = Math.min(1, max/Math.max(src.width, src.height)), c = document.createElement("canvas");
+    c.width = Math.round(src.width*sc); c.height = Math.round(src.height*sc);
+    c.getContext("2d").drawImage(src, 0, 0, c.width, c.height);
+    const url = c.toDataURL("image/jpeg", q); if(url.length < 650_000) return url;
+  }
+  throw new Error("Não foi possível reduzir esta foto.");
+}
+$("#cvFile").addEventListener("change", async e => {
+  const f = e.target.files[0]; if(!f) return;
+  $("#stMsg").textContent = "Preparando a foto…";
+  try{ stPhoto = await shrinkPhoto(f); $("#stMsg").textContent = "Foto pronta. Toque em Salvar."; drawCvPrev(); }catch(err){ $("#stMsg").textContent = "⚠️ " + err.message; }
+});
+$("#cvRemove").onclick = () => { stPhoto = ""; $("#cvFile").value = ""; drawCvPrev(); };
+$("#stSave").onclick = async () => {
+  const name = $("#stName").value.trim(); if(!name) return toast("Dê um nome à viagem");
+  $("#stSave").disabled = true;
+  try{
+    await api.updateTrip({ name, currency:stCur, home:$("#stHome").value.trim() || "Brasil" });
+    if(stPhoto!==null && stPhoto!==coverPhoto) await api.setPhoto(stPhoto);
+    sheet("stSheet", false); toast("Ajustes salvos ✓");
+  }catch(err){ $("#stMsg").textContent = "⚠️ " + (err.code || err.message); }
+  $("#stSave").disabled = false;
+};
+$("#stLeave").onclick = async () => {
+  if(!confirm("Sair desta viagem? Você deixa de ver o roteiro (pode voltar com um novo convite).")) return;
+  await api.updateTrip({ members: fs.arrayRemove(user.uid), people: people().map(p => p.uid===user.uid ? { ...p, uid:null } : p) });
+  goTrips(); toast("Você saiu da viagem");
+};
+$("#stDelete").onclick = async () => {
+  if(prompt(`Para excluir "${trip.name}" para todos, digite EXCLUIR:`)!=="EXCLUIR") return;
+  const tid = tripId; goTrips();
+  try{ await fs.deleteDoc(fs.doc(db, "trips", tid)); toast("Viagem excluída"); }catch(err){ toast("Erro: " + (err.code||err.message)); }
+};
+/* =========================================================
+   APP INSTALÁVEL + ATUALIZAÇÃO AUTOMÁTICA
+   ========================================================= */
+const isStandalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+let installEvt = null;
+if("serviceWorker" in navigator && (location.protocol==="https:" || location.hostname==="localhost")) navigator.serviceWorker.register("sw.js").catch(err => console.warn("SW", err));
+window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); installEvt = e; if(!isStandalone()) $("#installBtn").classList.remove("hidden"); });
+window.addEventListener("appinstalled", () => { $("#installBtn").classList.add("hidden"); toast("App instalado ✓"); });
+if(isIOS && !isStandalone() && location.protocol==="https:") $("#installBtn").classList.remove("hidden");
+$("#installBtn").onclick = async () => {
+  if(installEvt){ installEvt.prompt(); await installEvt.userChoice; installEvt = null; $("#installBtn").classList.add("hidden"); return; }
+  if(isIOS) toast("No Safari: Compartilhar (⬆️) → “Adicionar à Tela de Início”");
+};
+// Confere se há versão nova publicada no GitHub e aplica sozinho (sem reinstalar)
+let pendingUpdate = false;
+async function checkUpdate(){
+  if(!navigator.onLine) return;
+  try{
+    const r = await fetch("version.json?t=" + Date.now(), { cache:"no-store" }); if(!r.ok) return;
+    const { v } = await r.json();
+    if(v && v !== APP_VERSION && sessionStorage.getItem("upd-tried") !== v){
+      sessionStorage.setItem("upd-tried", v);   // evita recarregar em loop
+      pendingUpdate = true;
+      const reg = await navigator.serviceWorker?.getRegistration?.(); await reg?.update?.().catch(()=>{});
+      applyUpdate();
+    }
+  }catch{}
+}
+function applyUpdate(){
+  if(!pendingUpdate) return;
+  if(openSheets.size || dBusy || aiBusy){ toast("Nova versão disponível — será aplicada ao fechar esta janela"); return; }
+  location.reload();
+}
+document.addEventListener("visibilitychange", () => { if(document.visibilityState==="visible"){ checkUpdate(); if(trip) renderFocus(); } });
+setInterval(checkUpdate, 30*60*1000);
+setInterval(() => { if(trip){ renderHero(); if(!editing && focusTab==="prog") renderFocus(); } }, 60_000);
+setInterval(() => { wxKey = ""; loadWeather(); }, 3*36e5);
+setInterval(() => { if(pendingUpdate && !openSheets.size) location.reload(); }, 5000);
+/* ---------- Início ---------- */
+/* =========================================================
+   GIFT CARDS — privados, guardados na conta de cada pessoa
+   users/{uid}/giftcards/{id}   +   users/{uid}/gcphotos/{id}
+   ========================================================= */
+let gcPendingOpen = null;
+let gcards = [], gcUnsub = null, gcOpen = null, gcDraft = null, gcUseKind = "use", gcPhotos = {}, gcShow = {};
+const GC_COLORS = ["#1e3a8a","#7c3aed","#be185d","#0f766e","#b45309","#334155","#047857","#9333ea"];
+const fmtC = (c, cur) => { try{ return new Intl.NumberFormat("pt-BR",{ style:"currency", currency:cur||"USD" }).format((c||0)/100); }catch{ return `${CURRENCIES[cur]||cur} ${((c||0)/100).toFixed(2).replace(".",",")}`; } };
+const gcBal = g => (g.initial||0) + (g.uses||[]).reduce((s,u) => s + (u.kind==="reload" ? u.amt : -u.amt), 0);
+const gcTotalIn = g => (g.initial||0) + (g.uses||[]).filter(u => u.kind==="reload").reduce((s,u) => s+u.amt, 0);
+const last4 = n => (n||"").replace(/\s/g,"").slice(-4);
+const UD = (...p) => fs.doc(db, "users", user.uid, ...p);
+(function injectGift(){
+  const css = document.createElement("style");
+  css.textContent = `
+  .gc-sum{text-align:left}
+  #gcList{margin-top:12px}
+  .gc-sum .row{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-top:4px}
+  .gc-sum .big{font-size:26px}
+  .gcc{position:relative;border-radius:18px;padding:16px;margin-bottom:10px;color:#fff;cursor:pointer;overflow:hidden;
+    background:linear-gradient(135deg,var(--gc),color-mix(in srgb,var(--gc) 55%,#000));box-shadow:0 10px 24px -14px var(--gc)}
+  .gcc::after{content:"";position:absolute;right:-40px;top:-40px;width:150px;height:150px;border-radius:50%;background:rgba(255,255,255,.08)}
+  .gcc .top{display:flex;justify-content:space-between;align-items:center;font-size:12px;opacity:.85}
+  .gcc .store{font-size:18px;font-weight:700;margin-top:10px;letter-spacing:-.01em}
+  .gcc .num{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;opacity:.8;margin-top:2px;letter-spacing:.08em}
+  .gcc .gbal{display:flex;justify-content:space-between;align-items:flex-end;margin-top:14px}
+  .gcc .gbal b{font-size:22px;font-weight:700}
+  .gcc .gbal small{font-size:11.5px;opacity:.8}
+  .gcc .gbar{height:5px;border-radius:9px;background:rgba(255,255,255,.22);margin-top:10px;overflow:hidden}
+  .gcc .gbar i{display:block;height:100%;background:#fff;border-radius:9px}
+  .gcc.empty{opacity:.55}
+  .gc-photo{border-radius:16px;overflow:hidden;background:var(--soft);display:grid;place-items:center;min-height:120px;margin-top:10px}
+  .gc-photo img{display:block;width:100%;max-height:260px;object-fit:contain;background:#000}
+  .gc-field{display:flex;align-items:center;gap:8px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;margin-top:8px;background:var(--card)}
+  .gc-field .k{font-size:11.5px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.04em;width:58px}
+  .gc-field .v{flex:1;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:16px;font-weight:600;letter-spacing:.06em;word-break:break-all}
+  .gc-field button{border:0;background:var(--soft2);color:var(--text2);border-radius:8px;width:34px;height:32px;display:grid;place-items:center;cursor:pointer}
+  .gc-big{display:flex;justify-content:space-between;align-items:flex-end;margin-top:14px}
+  .gc-big b{font-size:28px;font-weight:700;letter-spacing:-.02em}
+  .gc-big small{color:var(--muted);font-size:12.5px}
+  .gc-hist{margin-top:6px}
+  .gc-h{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;padding:9px 2px;border-bottom:1px solid var(--line);font-size:14px}
+  .gc-h small{display:block;color:var(--muted);font-size:12px}
+  .gc-h .m{font-weight:700}
+  .gc-h .m.neg{color:#dc2626}.gc-h .m.pos{color:#059669}
+  .gc-h .x{border:0;background:none;color:var(--faint);font-size:18px;cursor:pointer}
+  .gc-rep{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:8px}
+  .gc-rep table{width:100%;border-collapse:collapse;font-size:13px}
+  .gc-rep th{text-align:left;color:var(--muted);font-weight:600;font-size:11.5px;padding:4px 2px;border-bottom:1px solid var(--line)}
+  .gc-rep td{padding:6px 2px;border-bottom:1px solid var(--line)}
+  .gc-rep td.r,.gc-rep th.r{text-align:right}
+  .gc-lock{display:flex;gap:8px;align-items:center;justify-content:center;font-size:12px;color:var(--muted);margin-top:14px}
+  .gc-lock svg.ic{width:14px;height:14px}
+  `;
+  document.head.appendChild(css);
+  // aba
+  const tab = document.createElement("button");
+  tab.className = "tab"; tab.dataset.view = "Gift"; tab.innerHTML = `<span class="ti">${ic("card")}</span>Cartões`;
+  $(".tabbar").appendChild(tab);
+  VIEWS.push("Gift");
+  const view = document.createElement("div");
+  view.id = "viewGift"; view.className = "hidden";
+  view.innerHTML = `
+    <section class="bal gc-sum" id="gcSum"></section>
+    <div class="row-btns"><button class="btn primary" id="gcAdd">+ Novo gift card</button></div>
+    <section id="gcList"></section>
+    <div class="segment">Relatório de uso</div>
+    <section id="gcReport"></section>
+    <div class="gc-lock">${ic("lock")}Só você vê seus cartões. Eles ficam na sua conta e aparecem em todas as suas viagens.</div>`;
+  $("#viewContas").after(view);
+  // telas
+  const wrap = document.createElement("div");
+  wrap.innerHTML = `
+  <div class="backdrop" id="gcViewSheetBd"></div>
+  <aside class="sheet" id="gcViewSheet"><div class="grab"></div><div id="gcViewBody"></div>
+    <div class="actions"><button class="btn danger" id="gcDel">${ic("trash")}</button><button class="btn ghost" id="gcEditBtn">Editar</button><button class="btn primary" data-close="gcViewSheet">Fechar</button></div></aside>
+  <div class="backdrop top" id="gcEditSheetBd"></div>
+  <aside class="sheet top" id="gcEditSheet"><div class="grab"></div>
+    <h2 id="gcEditTitle">Novo gift card</h2>
+    <div class="label">Loja / marca</div><input type="text" id="gcStore" placeholder="Ex.: Amazon, Target, Disney">
+    <div class="label">Número do cartão</div><input type="text" id="gcNum" placeholder="Número completo" autocomplete="off" inputmode="numeric">
+    <div class="label">Senha / PIN</div><input type="text" id="gcPin" placeholder="Opcional" autocomplete="off">
+    <div class="two" style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+      <div><div class="label">Saldo inicial</div><div class="money"><span id="gcCurSym">US$</span><input type="text" id="gcInit" inputmode="decimal" placeholder="0,00"></div></div>
+      <div><div class="label">Validade</div><input type="date" id="gcExp"></div>
+    </div>
+    <div class="label">Moeda</div><div class="opts" id="gcCur"></div>
+    <div class="label">Cor</div><div class="opts" id="gcColor"></div>
+    <div class="label">Foto do cartão</div>
+    <div class="gc-photo" id="gcPhotoPrev"></div>
+    <div class="row-btns"><label class="btn ghost cv-pick">Escolher foto<input type="file" id="gcPhotoFile" accept="image/*" hidden></label><button class="btn ghost hidden" id="gcPhotoDel">Remover foto</button></div>
+    <div class="label">Observação</div><input type="text" id="gcNote" placeholder="Ex.: presente de aniversário; só vale nos EUA">
+    <div class="ai-status" id="gcMsg"></div>
+    <div class="actions"><button class="btn ghost" data-close="gcEditSheet">Cancelar</button><button class="btn primary" id="gcSave">Salvar</button></div></aside>
+  <div class="backdrop top" id="gcUseSheetBd"></div>
+  <aside class="sheet top" id="gcUseSheet"><div class="grab"></div>
+    <h2 id="gcUseTitle">Registrar uso</h2><div class="sub" id="gcUseSub" style="text-transform:none"></div>
+    <div class="opts" id="gcUseKinds" style="margin-top:10px"></div>
+    <div class="label">Valor</div><div class="money"><span id="gcUseSym">US$</span><input type="text" id="gcUseAmt" inputmode="decimal" placeholder="0,00"></div>
+    <div class="label">Onde / descrição</div><input type="text" id="gcUsePlace" placeholder="Ex.: Compras na Target">
+    <div class="label">Data</div><input type="date" id="gcUseDate">
+    <div class="preview" id="gcUsePrev"></div>
+    <div class="actions"><button class="btn ghost" data-close="gcUseSheet">Cancelar</button><button class="btn primary" id="gcUseSave">Registrar</button></div></aside>`;
+  document.body.append(...wrap.children);
+  ["gcViewSheet","gcEditSheet","gcUseSheet"].forEach(id => $("#"+id+"Bd").addEventListener("click", () => closeSheet(id)));
+})();
+closers.gcViewSheet = () => { sheet("gcViewSheet", false); gcOpen = null; };
+function watchGift(){
+  gcUnsub?.();
+  gcUnsub = fs.onSnapshot(fs.collection(db, "users", user.uid, "giftcards"), snap => {
+    gcards = snap.docs.map(d => d.data()).sort((a,b) => (a.at||0)-(b.at||0));
+    renderGift(); if(gcOpen) drawGcView();
+    if(gcPendingOpen && gcards.some(g => g.id===gcPendingOpen)){ const id = gcPendingOpen; gcPendingOpen = null; openGc(id); }
+  }, err => { console.warn("giftcards", err); $("#gcList").innerHTML = `<div class="empty-box">Não foi possível carregar seus cartões.<br><small>${esc(err.code||err.message)} — publique as novas Regras do Firestore.</small></div>`; });
+}
+function renderGift(){
+  if(!$("#gcList")) return;
+  const byCur = {};
+  gcards.forEach(g => { const c = byCur[g.cur||"USD"] ||= { bal:0, used:0, n:0 }; c.bal += gcBal(g); c.used += gcTotalIn(g) - gcBal(g); c.n++; });
+  const curs = Object.entries(byCur);
+  $("#gcSum").innerHTML = `<div class="lbl">Saldo total nos gift cards</div>` + (curs.length ? curs.map(([cur,v]) =>
+    `<div class="row"><span class="big">${fmtC(v.bal, cur)}</span><span style="color:var(--muted);font-size:13px">${v.n} cartão${v.n>1?"es":""} • usado ${fmtC(v.used, cur)}</span></div>`).join("")
+    : `<div class="big">—</div><div class="who">Cadastre seu primeiro cartão</div>`);
+  $("#gcList").innerHTML = gcards.length ? gcards.map(g => {
+    const b = gcBal(g), tot = gcTotalIn(g) || 1, pct = Math.max(0, Math.min(100, 100*b/tot));
+    const exp = g.exp ? `vence ${new Date(g.exp+"T12:00:00").toLocaleDateString("pt-BR",{month:"short",year:"numeric"}).replace(".","")}` : "";
+    return `<article class="gcc ${b<=0?"empty":""}" style="--gc:${g.color||GC_COLORS[0]}" data-gc="${g.id}">
+      <div class="top"><span>${ic("card")} Gift card</span><span>${esc(exp)}</span></div>
+      <div class="store">${esc(g.store||"Sem nome")}</div>
+      <div class="num">•••• ${esc(last4(g.number)||"----")}</div>
+      <div class="gbal"><div><small>Saldo</small><br><b>${fmtC(b, g.cur)}</b></div><small>de ${fmtC(tot, g.cur)}</small></div>
+      <div class="gbar"><i style="width:${pct}%"></i></div></article>`;
+  }).join("") : `<div class="empty-box">Nenhum gift card ainda.<br>Toque em <b>+ Novo gift card</b>.</div>`;
+  // relatório
+  const uses = gcards.flatMap(g => (g.uses||[]).map(u => ({ ...u, g }))).sort((a,b) => (b.date||"").localeCompare(a.date||"") || (b.at||0)-(a.at||0));
+  const usedOnly = uses.filter(u => u.kind!=="reload");
+  const byMonth = {};
+  usedOnly.forEach(u => { const k = (u.date||"").slice(0,7) + "|" + (u.g.cur||"USD"); byMonth[k] = (byMonth[k]||0) + u.amt; });
+  $("#gcReport").innerHTML = gcards.length ? `
+    <div class="gc-rep"><table><tr><th>Cartão</th><th class="r">Carregado</th><th class="r">Usado</th><th class="r">Saldo</th></tr>
+      ${gcards.map(g => `<tr><td>${esc(g.store)} <span style="color:var(--muted)">•${esc(last4(g.number))}</span></td><td class="r">${fmtC(gcTotalIn(g), g.cur)}</td><td class="r">${fmtC(gcTotalIn(g)-gcBal(g), g.cur)}</td><td class="r"><b>${fmtC(gcBal(g), g.cur)}</b></td></tr>`).join("")}
+    </table></div>
+    ${Object.keys(byMonth).length ? `<div class="gc-rep"><table><tr><th>Mês</th><th class="r">Gasto</th></tr>${Object.entries(byMonth).sort((a,b)=>b[0].localeCompare(a[0])).map(([k,v]) => { const [m,cur] = k.split("|"); return `<tr><td>${m ? new Date(m+"-15T12:00:00").toLocaleDateString("pt-BR",{month:"long",year:"numeric"}) : "Sem data"}</td><td class="r">${fmtC(v,cur)}</td></tr>`; }).join("")}</table></div>` : ""}
+    <div class="gc-rep"><div class="label" style="margin:0 0 4px">Últimos lançamentos</div>${uses.slice(0,15).map(u => `<div class="gc-h"><div>${esc(u.place || (u.kind==="reload"?"Recarga":"Uso"))}<small>${esc(u.g.store)} • ${u.date ? shortDate(u.date) : "—"}</small></div><span class="m ${u.kind==="reload"?"pos":"neg"}">${u.kind==="reload"?"+":"−"}${fmtC(u.amt, u.g.cur)}</span><span></span></div>`).join("") || `<div style="color:var(--muted);font-size:13px">Nenhum uso registrado.</div>`}</div>`
+    : "";
+}
+$("#viewGift").addEventListener("click", e => { const c = e.target.closest("[data-gc]"); if(c) openGc(c.dataset.gc); });
+async function loadGcPhoto(id){
+  if(id in gcPhotos) return gcPhotos[id];
+  try{ const s = await fs.getDoc(UD("gcphotos", id)); gcPhotos[id] = s.exists() ? s.data().data : ""; }catch{ gcPhotos[id] = ""; }
+  return gcPhotos[id];
+}
+function openGc(id){ gcOpen = id; gcShow = {}; drawGcView(); sheet("gcViewSheet", true);
+  const g = gcards.find(x => x.id===id); if(g?.hasPhoto) loadGcPhoto(id).then(() => { if(gcOpen===id) drawGcView(); }); }
+function drawGcView(){
+  const g = gcards.find(x => x.id===gcOpen); if(!g){ closeSheet("gcViewSheet"); return; }
+  const b = gcBal(g), ph = gcPhotos[g.id];
+  const sec = (k, label, val) => val ? `<div class="gc-field"><span class="k">${label}</span><span class="v">${gcShow[k] ? esc(val) : "•".repeat(Math.min(val.length,12))}</span>
+      <button data-gcshow="${k}" title="Mostrar">${ic(gcShow[k] ? "eyeoff" : "eye")}</button><button data-gccopy="${k}" title="Copiar">${ic("copy")}</button></div>` : "";
+  const hist = [...(g.uses||[])].sort((a,b) => (b.date||"").localeCompare(a.date||"") || (b.at||0)-(a.at||0));
+  $("#gcViewBody").innerHTML = `
+    <h2>${esc(g.store||"Gift card")}</h2>
+    <div class="sub" style="text-transform:none">${g.exp ? "Validade: " + new Date(g.exp+"T12:00:00").toLocaleDateString("pt-BR") : "Sem validade informada"}${g.note ? " • " + esc(g.note) : ""}</div>
+    <div class="gc-photo">${ph ? `<img src="${ph}" alt="Foto do cartão">` : g.hasPhoto ? `<div class="skel" style="width:100%;height:140px;margin:0"></div>` :
+      `<article class="gcc" style="--gc:${g.color||GC_COLORS[0]};width:100%;margin:0;cursor:default"><div class="top"><span>${ic("card")} Gift card</span></div><div class="store">${esc(g.store||"")}</div><div class="num">•••• ${esc(last4(g.number))}</div></article>`}</div>
+    <div class="gc-big"><div><small>Saldo restante</small><br><b>${fmtC(b, g.cur)}</b></div><small>carregado ${fmtC(gcTotalIn(g), g.cur)}</small></div>
+    ${sec("number","Número",g.number)}${sec("pin","Senha",g.pin)}
+    <div class="row-btns"><button class="btn primary" data-gcuse="use">${ic("minus")} Registrar uso</button><button class="btn ghost" data-gcuse="reload">${ic("plus")} Recarga</button></div>
+    <div class="label">Histórico</div>
+    <div class="gc-hist">${hist.length ? hist.map(u => `<div class="gc-h"><div>${esc(u.place || (u.kind==="reload"?"Recarga":"Uso"))}<small>${u.date ? new Date(u.date+"T12:00:00").toLocaleDateString("pt-BR") : "—"}</small></div>
+      <span class="m ${u.kind==="reload"?"pos":"neg"}">${u.kind==="reload"?"+":"−"}${fmtC(u.amt, g.cur)}</span><button class="x" data-gcudel="${u.id}" title="Apagar">×</button></div>`).join("")
+      : `<div style="color:var(--muted);font-size:13.5px">Nenhum uso registrado ainda.</div>`}</div>`;
+}
+$("#gcViewBody").addEventListener("click", async e => {
+  const g = gcards.find(x => x.id===gcOpen); if(!g) return;
+  const sh = e.target.closest("[data-gcshow]"); if(sh){ gcShow[sh.dataset.gcshow] = !gcShow[sh.dataset.gcshow]; drawGcView(); return; }
+  const cp = e.target.closest("[data-gccopy]"); if(cp){ const v = cp.dataset.gccopy==="pin" ? g.pin : g.number; try{ await navigator.clipboard.writeText(v); toast("Copiado ✓"); }catch{ toast(v); } return; }
+  const us = e.target.closest("[data-gcuse]"); if(us){ openGcUse(us.dataset.gcuse); return; }
+  const del = e.target.closest("[data-gcudel]"); if(del && confirm("Apagar este lançamento?")){
+    await fs.setDoc(UD("giftcards", g.id), { ...g, uses:(g.uses||[]).filter(u => u.id!==del.dataset.gcudel) }); toast("Apagado"); }
+});
+/* --- cadastro / edição --- */
+function openGcEdit(id){
+  const g = id ? gcards.find(x => x.id===id) : null;
+  gcDraft = g ? { ...g, photo: undefined } : { id:null, store:"", number:"", pin:"", cur: trip?.currency || "USD", initial:0, exp:"", note:"", color: GC_COLORS[gcards.length % GC_COLORS.length], uses:[] };
+  $("#gcEditTitle").textContent = g ? "Editar gift card" : "Novo gift card";
+  $("#gcStore").value = gcDraft.store; $("#gcNum").value = gcDraft.number; $("#gcPin").value = gcDraft.pin || "";
+  $("#gcInit").value = gcDraft.initial ? (gcDraft.initial/100).toFixed(2).replace(".",",") : ""; $("#gcExp").value = gcDraft.exp || ""; $("#gcNote").value = gcDraft.note || "";
+  $("#gcMsg").textContent = ""; $("#gcPhotoFile").value = "";
+  drawGcEdit(); sheet("gcEditSheet", true);
+  if(g?.hasPhoto) loadGcPhoto(g.id).then(() => drawGcEdit());
+}
+function drawGcEdit(){
+  const d = gcDraft;
+  $("#gcCur").innerHTML = Object.entries(CURRENCIES).map(([k,v]) => `<button class="opt ${d.cur===k?"on":""}" data-gccur="${k}">${v} ${k}</button>`).join("");
+  $("#gcCurSym").textContent = CURRENCIES[d.cur] || d.cur;
+  $("#gcColor").innerHTML = GC_COLORS.map(c => `<button class="opt ${d.color===c?"on":""}" data-gccol="${c}" style="--c:${c};width:38px;height:38px;padding:0;background:${c};border-color:${d.color===c?"var(--ink)":"transparent"}"></button>`).join("");
+  const ph = d.photo !== undefined ? d.photo : (d.id ? gcPhotos[d.id] : "");
+  $("#gcPhotoPrev").innerHTML = ph ? `<img src="${ph}" alt="">` : `<span style="color:var(--muted);font-size:13px;padding:20px">Tire uma foto da frente (ou do verso com o código)</span>`;
+  $("#gcPhotoDel").classList.toggle("hidden", !ph);
+}
+$("#gcAdd").onclick = () => openGcEdit(null);
+$("#gcEditBtn").onclick = () => openGcEdit(gcOpen);
+$("#gcCur").addEventListener("click", e => { const b = e.target.closest("[data-gccur]"); if(b){ gcDraft.cur = b.dataset.gccur; drawGcEdit(); } });
+$("#gcColor").addEventListener("click", e => { const b = e.target.closest("[data-gccol]"); if(b){ gcDraft.color = b.dataset.gccol; drawGcEdit(); } });
+$("#gcPhotoFile").addEventListener("change", async e => {
+  const f = e.target.files[0]; if(!f) return; $("#gcMsg").textContent = "Preparando a foto…";
+  try{ gcDraft.photo = await shrinkPhoto(f); $("#gcMsg").textContent = ""; drawGcEdit(); }catch(err){ $("#gcMsg").textContent = "⚠️ " + err.message; }
+});
+$("#gcPhotoDel").onclick = () => { gcDraft.photo = ""; drawGcEdit(); };
+$("#gcSave").onclick = async () => {
+  const d = gcDraft;
+  d.store = $("#gcStore").value.trim(); d.number = $("#gcNum").value.trim(); d.pin = $("#gcPin").value.trim();
+  d.initial = M.toCents($("#gcInit").value); d.exp = $("#gcExp").value; d.note = $("#gcNote").value.trim();
+  if(!d.store) return toast("Informe a loja"); if(!d.number) return toast("Informe o número do cartão");
+  const id = d.id || uid("g"), photo = d.photo;
+  const rec = { id, store:d.store, number:d.number, pin:d.pin, cur:d.cur, initial:d.initial, exp:d.exp, note:d.note, color:d.color, uses:d.uses||[], at:d.at||Date.now(),
+    hasPhoto: photo !== undefined ? !!photo : !!d.hasPhoto };
+  $("#gcSave").disabled = true;
+  try{
+    if(photo !== undefined){ if(photo) await fs.setDoc(UD("gcphotos", id), { data:photo }); else await fs.deleteDoc(UD("gcphotos", id)).catch(()=>{}); gcPhotos[id] = photo || ""; }
+    await fs.setDoc(UD("giftcards", id), rec);
+    sheet("gcEditSheet", false); toast("Gift card salvo ✓");
+    if(!d.id){ if(gcards.some(g => g.id===id)) openGc(id); else gcPendingOpen = id; }
+  }catch(err){ $("#gcMsg").className = "ai-status err"; $("#gcMsg").textContent = "Erro ao salvar: " + (err.code || err.message); }
+  $("#gcSave").disabled = false;
+};
+$("#gcDel").onclick = async () => {
+  const g = gcards.find(x => x.id===gcOpen); if(!g || !confirm(`Excluir o gift card ${g.store}?`)) return;
+  closeSheet("gcViewSheet");
+  await fs.deleteDoc(UD("giftcards", g.id)); await fs.deleteDoc(UD("gcphotos", g.id)).catch(()=>{}); toast("Excluído");
+};
+/* --- uso / recarga --- */
+function openGcUse(kind){
+  const g = gcards.find(x => x.id===gcOpen); if(!g) return;
+  gcUseKind = kind;
+  $("#gcUseAmt").value = ""; $("#gcUsePlace").value = ""; $("#gcUseDate").value = todayId();
+  $("#gcUseSym").textContent = CURRENCIES[g.cur] || g.cur;
+  drawGcUse(); sheet("gcUseSheet", true); setTimeout(() => $("#gcUseAmt").focus(), 250);
+}
+function drawGcUse(){
+  const g = gcards.find(x => x.id===gcOpen); if(!g) return;
+  $("#gcUseTitle").textContent = gcUseKind==="reload" ? "Recarga" : "Registrar uso";
+  $("#gcUseSub").textContent = `${g.store} •••• ${last4(g.number)} — saldo ${fmtC(gcBal(g), g.cur)}`;
+  $("#gcUseKinds").innerHTML = [["use","Uso"],["reload","Recarga"]].map(([k,l]) => `<button class="opt ${gcUseKind===k?"on":""}" data-gck="${k}">${l}</button>`).join("");
+  const amt = M.toCents($("#gcUseAmt").value), after = gcBal(g) + (gcUseKind==="reload" ? amt : -amt);
+  $("#gcUsePrev").innerHTML = amt ? `Saldo depois: <b style="color:${after<0?"#dc2626":"inherit"}">${fmtC(after, g.cur)}</b>${after<0 ? " — maior que o saldo" : ""}` : `<span style="color:var(--muted)">Informe o valor.</span>`;
+}
+$("#gcUseKinds").addEventListener("click", e => { const b = e.target.closest("[data-gck]"); if(b){ gcUseKind = b.dataset.gck; drawGcUse(); } });
+$("#gcUseAmt").addEventListener("input", drawGcUse);
+$("#gcUseSave").onclick = async () => {
+  const g = gcards.find(x => x.id===gcOpen); if(!g) return;
+  const amt = M.toCents($("#gcUseAmt").value); if(!amt) return toast("Informe o valor");
+  if(gcUseKind==="use" && amt > gcBal(g) && !confirm("O valor é maior que o saldo. Registrar mesmo assim?")) return;
+  const u = { id:uid("u"), kind:gcUseKind, amt, place:$("#gcUsePlace").value.trim(), date:$("#gcUseDate").value, trip:trip?.name || "", at:Date.now() };
+  try{ await fs.setDoc(UD("giftcards", g.id), { ...g, uses:[...(g.uses||[]), u] }); sheet("gcUseSheet", false); toast(gcUseKind==="reload" ? "Recarga registrada ✓" : "Uso registrado ✓"); }
+  catch(err){ toast("Erro: " + (err.code || err.message)); }
+};
+
+/* =========================================================
+   "ME AJUDE A ARRUMAR MINHA MALA"
+   Lista pronta por regras (dias, clima, roteiro, destino) + IA opcional.
+   ========================================================= */
+const PK_WHERE = { mao:"mala de mão", desp:"despachada", corpo:"vai no corpo", bolsa:"bolsa/mochila" };
+let pk = null;
+(function injectPack(){
+  const css = document.createElement("style");
+  css.textContent = `
+  .pk-info{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .pk-info span{font-size:12px;font-weight:500;color:var(--text2);border:1px solid var(--line);border-radius:999px;padding:3px 9px;background:var(--card)}
+  .pk-cat{margin-top:14px}
+  .pk-cat h4{display:flex;justify-content:space-between;margin:0 0 4px;font-size:12px;font-weight:600;color:var(--muted);letter-spacing:.04em;text-transform:uppercase}
+  .pk-it{display:grid;grid-template-columns:24px 1fr auto;gap:10px;align-items:center;padding:8px 2px;border-bottom:1px solid var(--line);cursor:pointer}
+  .pk-it .cb{width:22px;height:22px;border-radius:7px;border:2px solid var(--line);display:grid;place-items:center;color:transparent;font-size:12px;font-weight:900}
+  .pk-it.on .cb{background:#16a34a;border-color:#16a34a;color:#fff}
+  .pk-it .t{font-size:14.5px}
+  .pk-it .t small{display:block;font-size:11.5px;color:var(--muted)}
+  .pk-it .q{display:flex;align-items:center;gap:4px}
+  .pk-it .q button{width:26px;height:26px;border-radius:8px;border:1px solid var(--line);background:var(--card);display:grid;place-items:center;padding:0;cursor:pointer}
+  .pk-it .q b{min-width:18px;text-align:center;font-size:14px}
+  .pk-tips{background:var(--soft);border-radius:14px;padding:10px 14px;margin-top:14px;font-size:13.5px;color:var(--text2)}
+  .pk-tips summary{font-weight:600;cursor:pointer}
+  .pk-tips li{margin:5px 0}`;
+  document.head.appendChild(css);
+  const btn = document.createElement("button");
+  btn.className = "plan-btn"; btn.id = "packBtn";
+  btn.innerHTML = `<span class="pi">${ic("suitcase")}</span><span><b>Me ajude a arrumar minha mala</b><small>Lista pronta pelo clima, dias e roteiro — a IA personaliza</small></span>${ic("chev")}`;
+  $("#ckFilter").after(btn);
+  const wrap = document.createElement("div");
+  wrap.innerHTML = `
+  <div class="backdrop" id="pkSheetBd"></div>
+  <aside class="sheet" id="pkSheet"><div class="grab"></div>
+    <h2>Arrumar a mala</h2>
+    <div class="pk-info" id="pkInfo"></div>
+    <div class="label">Para quem</div><div class="opts who-opts" id="pkWho"></div>
+    <div class="label">Bagagem</div><div class="opts" id="pkBag"></div>
+    <div class="label">Dá para lavar roupa na viagem?</div><div class="opts" id="pkWash"></div>
+    <div class="label">Estilo</div><div class="opts" id="pkStyle"></div>
+    <div id="pkList"></div>
+    <div class="label">Algo especial? (opcional)</div>
+    <input type="text" id="pkExtra" placeholder="Ex.: vou a um casamento; levo bebê; uso lentes de contato">
+    <button class="btn ai" id="pkAi" style="width:100%;margin-top:12px">Personalizar com IA</button>
+    <div class="ai-status" id="pkStatus"></div>
+    <details class="pk-tips"><summary>Dicas para arrumar</summary><ul id="pkTips"></ul></details>
+    <div class="actions"><button class="btn ghost" data-close="pkSheet">Fechar</button><button class="btn primary" id="pkAdd">Adicionar à lista</button></div></aside>`;
+  document.body.append(...wrap.children);
+  $("#pkSheetBd").addEventListener("click", () => closeSheet("pkSheet"));
+})();
+function tripClimate(){
+  let mn = Infinity, mx = -Infinity, rainy = 0, n = 0, prev = false;
+  days.forEach(d => { const w = weather[norm(d.city)]?.[d.id]; if(!w) return; n++; mn = Math.min(mn, w.min); mx = Math.max(mx, w.max); if(w.rain >= 40) rainy++; if(w.kind==="prev") prev = true; });
+  return n ? { min:Math.round(mn), max:Math.round(mx), rainy, n, prev } : null;
+}
+function tripFacts(){
+  const nDays = days.length || 1;
+  const cl = tripClimate();
+  const cold = cl ? cl.min <= 10 : false, freezing = cl ? cl.min <= 2 : false, hot = cl ? cl.max >= 26 : false, rain = cl ? cl.rainy >= 2 : false;
+  const park = days.some(d => d.types.includes("parque")), flights = days.filter(d => d.types.includes("voo")).length;
+  const beach = /miami|cancún|cancun|rio|salvador|fortaleza|natal|maceió|florian|punta|caribe|havaí|honolulu|bali|phuket|ibiza|nice|algarve|lisboa/i.test(cityNames().join(" ")) && hot;
+  const countries = (trip?.cities||[]).map(c => (c.country||"").split(",").pop().trim()).filter(Boolean);
+  const intl = countries.some(c => !/brasil|brazil/i.test(c)) && /brasil/i.test(homeName());
+  const shopping = days.some(d => d.types.includes("compras"));
+  return { nDays, cl, cold, freezing, hot, rain, park, flights, beach, intl, shopping };
+}
+function packRules(o, f){
+  const cap = o.wash ? Math.min(f.nDays, 7) : f.nDays, light = o.bag==="mao";
+  const W = (base) => light ? "mao" : base;
+  const it = []; const add = (cat, txt, qty=1, where="desp") => { if(qty>0) it.push({ id:uid("k"), cat, txt, qty, where:W(where), on:true }); };
+  // Documentos e dinheiro
+  add("Documentos", f.intl ? "Passaporte" : "Documento com foto", 1, "bolsa");
+  if(f.intl) add("Documentos", "Visto / autorização de entrada (se exigido)", 1, "bolsa");
+  add("Documentos", "Seguro-viagem (impresso ou no celular)", 1, "bolsa");
+  add("Documentos", "Cartões de crédito/débito internacionais", 1, "bolsa");
+  if(f.intl) add("Documentos", "Um pouco de dinheiro local", 1, "bolsa");
+  if(days.some(d => /carro|alug/i.test(d.detail||""))) add("Documentos", "Carteira de motorista (e PID, se exigida)", 1, "bolsa");
+  // Roupas
+  const tops = Math.min(cap + 1, light ? 6 : 12);
+  add("Roupas", f.hot ? "Camisetas leves" : "Camisetas / blusas", tops);
+  add("Roupas", "Roupas íntimas", Math.min(cap + 1, light ? 7 : 14));
+  add("Roupas", "Meias", Math.min(cap + 1, light ? 7 : 14));
+  if(f.hot) add("Roupas", "Bermudas / shorts", Math.max(2, Math.ceil(cap/3)));
+  add("Roupas", "Calças", f.cold ? Math.max(2, Math.ceil(cap/3)) : 1, f.cold ? "desp" : "desp");
+  add("Roupas", "Pijama", cap > 7 ? 2 : 1);
+  if(f.cold){ add("Roupas", "Casaco pesado / jaqueta", 1, "corpo"); add("Roupas", "Blusa de frio / moletom", 2); add("Roupas", "Segunda pele (térmica)", f.freezing ? 2 : 1); }
+  else add("Roupas", "Casaquinho leve (ar-condicionado e noite)", 1, "mao");
+  if(f.freezing){ add("Roupas", "Gorro", 1); add("Roupas", "Luvas", 1); add("Roupas", "Cachecol", 1); }
+  if(o.style==="capricho") add("Roupas", "Roupa para jantar/saída especial", 1);
+  // Calçados
+  add("Calçados", "Tênis confortável para caminhar", 1, "corpo");
+  if(f.nDays > 4 || f.park) add("Calçados", "Segundo tênis (revezar)", 1);
+  add("Calçados", "Chinelo", 1);
+  if(o.style==="capricho") add("Calçados", "Sapato social / sandália", 1);
+  // Praia / calor / chuva
+  if(f.beach || f.hot){ add("Praia e sol", "Roupa de banho", 2); add("Praia e sol", "Óculos de sol", 1, "bolsa"); add("Praia e sol", "Boné / chapéu", 1); add("Praia e sol", "Protetor solar (até 100 ml na mão)", 1); }
+  if(f.rain || f.park) add("Chuva", "Capa de chuva descartável / guarda-chuva compacto", 1, "mao");
+  // Parques
+  if(f.park){ add("Parques", "Pochete ou mochila pequena", 1, "mao"); add("Parques", "Garrafa de água reutilizável", 1, "mao"); add("Parques", "Saquinho estanque para celular", 1, "mao"); }
+  // Higiene
+  add("Higiene", "Escova e pasta de dente", 1, "mao");
+  add("Higiene", "Desodorante", 1);
+  add("Higiene", "Shampoo / condicionador (≤100 ml se for na mão)", 1);
+  add("Higiene", "Remédios de uso contínuo (com receita)", 1, "mao");
+  add("Higiene", "Kit básico: analgésico, antialérgico, curativos", 1, "mao");
+  // Eletrônicos
+  add("Eletrônicos", "Carregador e cabo do celular", 1, "mao");
+  add("Eletrônicos", "Power bank (sempre na mão, nunca despachado)", 1, "mao");
+  if(f.intl) add("Eletrônicos", "Adaptador de tomada universal", 1, "mao");
+  add("Eletrônicos", "Fone de ouvido", 1, "mao");
+  // Voo
+  if(f.flights){ add("Para o voo", "Travesseiro de pescoço", 1, "mao"); add("Para o voo", "Muda de roupa na mala de mão (se extraviar)", 1, "mao"); }
+  // Compras
+  if(f.shopping && !light) add("Extras", "Mala dobrável extra para as compras", 1);
+  add("Extras", "Cubos organizadores / sacos de compressão", light ? 2 : 3);
+  add("Extras", "Saco para roupa suja", 1);
+  return it;
+}
+const PK_TIPS = [
+  "Enrole as roupas em vez de dobrar: ocupa menos espaço e amassa menos.",
+  "Use cubos organizadores: um para partes de cima, um para baixo, um para íntimas.",
+  "Sapatos no fundo da mala, perto das rodinhas; meias dentro dos sapatos.",
+  "Na mala de mão: remédios, documentos, eletrônicos, power bank e uma muda de roupa.",
+  "Líquidos na mala de mão: frascos de até 100 ml, num saquinho transparente.",
+  "Leve no corpo as peças mais pesadas (casaco, tênis) no dia do voo.",
+  "Deixe 20% de espaço livre para as compras — ou leve uma mala dobrável.",
+  "Tire foto da mala aberta e da etiqueta: ajuda se ela for extraviada.",
+];
+function openPack(){
+  if(!trip) return;
+  pk = { who: meId() || "Todos", bag:"desp", wash:false, style:"basico", items:[], ai:false };
+  $("#pkExtra").value = ""; $("#pkStatus").textContent = ""; $("#pkStatus").className = "ai-status";
+  $("#pkTips").innerHTML = PK_TIPS.map(t => `<li>${esc(t)}</li>`).join("");
+  pkRegen(); sheet("pkSheet", true); $("#pkSheet").scrollTop = 0; aiWarmup();
+}
+function pkRegen(){ pk.items = packRules(pk, tripFacts()); pk.ai = false; drawPack(); }
+function drawPack(){
+  const f = tripFacts(), cl = f.cl;
+  $("#pkInfo").innerHTML = [`${f.nDays} dias`, cl ? `${cl.min}° a ${cl.max}°${cl.prev ? "" : " (média histórica)"}` : "clima ainda indisponível",
+    cl && cl.rainy ? `chuva em ${cl.rainy} dia(s)` : "", f.park ? "dias de parque" : "", f.flights ? `${f.flights} voo(s)` : "", f.intl ? "internacional" : ""].filter(Boolean).map(x => `<span>${esc(x)}</span>`).join("");
+  $("#pkWho").innerHTML = [`<button class="opt ${pk.who==="Todos"?"on":""}" data-pkw="Todos">Todos</button>`, ...people().map(p => `<button class="opt ${pk.who===p.id?"on":""}" style="--c:${p.color}" data-pkw="${p.id}"><i></i>${esc(p.name)}</button>`)].join("");
+  $("#pkBag").innerHTML = [["mao","Só mala de mão"],["desp","Mão + despachada"]].map(([k,l]) => `<button class="opt ${pk.bag===k?"on":""}" data-pkb="${k}">${l}</button>`).join("");
+  $("#pkWash").innerHTML = [[true,"Sim"],[false,"Não"]].map(([k,l]) => `<button class="opt ${pk.wash===k?"on":""}" data-pkl="${k}">${l}</button>`).join("");
+  $("#pkStyle").innerHTML = [["basico","Básico"],["capricho","Caprichado"]].map(([k,l]) => `<button class="opt ${pk.style===k?"on":""}" data-pks="${k}">${l}</button>`).join("");
+  const cats = {}; pk.items.forEach(x => (cats[x.cat] ||= []).push(x));
+  $("#pkList").innerHTML = Object.entries(cats).map(([c, arr]) => `<div class="pk-cat"><h4><span>${esc(c)}</span><span>${arr.filter(x=>x.on).length}/${arr.length}</span></h4>
+    ${arr.map(x => `<div class="pk-it ${x.on?"on":""}" data-pki="${x.id}"><span class="cb">✓</span><div class="t">${esc(x.txt)}<small>${esc(PK_WHERE[x.where]||"")}</small></div>
+      <div class="q"><button data-pkq="-1" aria-label="Menos">${ic("minus")}</button><b>${x.qty}</b><button data-pkq="1" aria-label="Mais">${ic("plus")}</button></div></div>`).join("")}</div>`).join("");
+  const n = pk.items.filter(x => x.on).length;
+  $("#pkAdd").textContent = n ? `Adicionar ${n} à lista Bagagem` : "Adicionar à lista";
+  $("#pkAdd").disabled = !n;
+}
+$("#packBtn").onclick = openPack;
+$("#pkSheet").addEventListener("click", e => {
+  const w = e.target.closest("[data-pkw]"); if(w){ pk.who = w.dataset.pkw; drawPack(); return; }
+  const b = e.target.closest("[data-pkb]"); if(b){ pk.bag = b.dataset.pkb; pkRegen(); return; }
+  const l = e.target.closest("[data-pkl]"); if(l){ pk.wash = l.dataset.pkl==="true"; pkRegen(); return; }
+  const s = e.target.closest("[data-pks]"); if(s){ pk.style = s.dataset.pks; pkRegen(); return; }
+  const row = e.target.closest("[data-pki]"); if(!row) return;
+  const x = pk.items.find(i => i.id===row.dataset.pki); if(!x) return;
+  const q = e.target.closest("[data-pkq]"); if(q){ x.qty = Math.max(1, Math.min(30, x.qty + +q.dataset.pkq)); drawPack(); return; }
+  x.on = !x.on; drawPack();
+});
+$("#pkAi").onclick = async () => {
+  if(aiBusy) return;
+  if(!aiCfg.siteKey){ $("#pkStatus").className = "ai-status err"; $("#pkStatus").textContent = "A IA ainda não foi configurada."; return; }
+  const f = tripFacts(), cl = f.cl;
+  const prompt = `Você é especialista em arrumar malas de viagem. Viagem: ${trip.name}; cidades: ${cityNames().join(", ")}; saindo de ${homeName()}; ${f.nDays} dias (${days[0]?.id} a ${days[days.length-1]?.id}).
+Clima: ${cl ? `mín ${cl.min}°C, máx ${cl.max}°C, chuva em ${cl.rainy} de ${cl.n} dias${cl.prev ? "" : " (média histórica)"}` : "desconhecido — considere a época do ano"}.
+Atividades: ${[...new Set(days.flatMap(d => d.types))].join(", ") || "variadas"}${f.park ? "; parques: " + [...new Set(days.flatMap(parkList))].join(", ") : ""}.
+Bagagem: ${pk.bag==="mao" ? "SÓ mala de mão (seja enxuto)" : "mala de mão + despachada"}; lavar roupa: ${pk.wash ? "sim" : "não"}; estilo: ${pk.style}.${$("#pkExtra").value.trim() ? " Pedido especial: " + $("#pkExtra").value.trim() + "." : ""}
+Lista atual (ajuste quantidades, remova o que não faz sentido e acrescente o que falta para ESTE destino e época):
+${pk.items.map(x => `${x.cat}|${x.txt}|${x.qty}|${x.where}`).join("\n")}
+Regras: no máximo 45 itens; português do Brasil; "onde" deve ser mao, desp, corpo ou bolsa (líquidos >100 ml e objetos cortantes nunca na mão; power bank e remédios sempre na mão); itens curtos.
+Responda SOMENTE com JSON: {"itens":[{"cat":"","txt":"","qtd":1,"onde":"desp"}],"dicas":["", ""]}`;
+  aiBusy = true; $("#pkAi").disabled = true; $("#pkStatus").className = "ai-status"; $("#pkStatus").innerHTML = `<span class="spin"></span>Personalizando a lista…`;
+  let j = null, lastErr = null;
+  for(const plan of aiPlanOrder()){
+    try{
+      const model = await getAIModel(plan.model, { generationConfig:{ responseMimeType:"application/json", temperature:0.4, maxOutputTokens:3000 } });
+      const txt = (await model.generateContent(prompt)).response.text();
+      j = JSON.parse(txt.slice(txt.indexOf("{"), txt.lastIndexOf("}")+1)); break;
+    }catch(err){ lastErr = err; console.warn("Mala/IA", err); const s = errText(err); if(isAppCheckErr(s) || isNetErr(s) || isQuotaErr(s)) break; }
+  }
+  aiBusy = false; $("#pkAi").disabled = false;
+  const arr = (j?.itens || []).filter(x => x && x.txt);
+  if(!arr.length){ $("#pkStatus").className = "ai-status err"; $("#pkStatus").innerHTML = j ? "A IA não retornou itens. A lista pronta continua valendo." : aiErrMsg(lastErr); return; }
+  pk.items = arr.slice(0,45).map(x => ({ id:uid("k"), cat:String(x.cat||"Outros").slice(0,30), txt:String(x.txt).slice(0,80), qty:Math.max(1, Math.min(30, parseInt(x.qtd)||1)), where: PK_WHERE[x.onde] ? x.onde : "desp", on:true }));
+  pk.ai = true;
+  if(j.dicas?.length) $("#pkTips").innerHTML = [...j.dicas.slice(0,6), ...PK_TIPS.slice(0,4)].map(t => `<li>${esc(t)}</li>`).join("");
+  $("#pkStatus").textContent = "Lista personalizada pela IA. Revise e toque em Adicionar.";
+  drawPack();
+};
+$("#pkAdd").onclick = async () => {
+  const sel = pk.items.filter(x => x.on); if(!sel.length) return;
+  const who = pk.who, have = new Set(items.filter(x => x.list==="bagagem" && x.who===who).map(x => norm(x.text)));
+  $("#pkAdd").disabled = true;
+  let n = 0, t = Date.now();
+  try{
+    for(const x of sel){
+      const text = (x.qty > 1 ? `${x.qty}× ` : "") + x.txt;
+      if(have.has(norm(text))) continue;
+      await api.saveItem({ id:uid("c"), list:"bagagem", text, cat:x.cat, where:x.where, who, done:false, doneBy:"", by:meId(), at:t++ }); n++;
+    }
+    sheet("pkSheet", false); toast(n ? `${n} itens adicionados à Bagagem` : "Esses itens já estavam na lista");
+  }catch(err){ toast("Erro: " + (err.code || err.message)); $("#pkAdd").disabled = false; }
+};
+
+/* =========================================================
+   VISUAL CLEAN — sobrescreve o app.css
+   ========================================================= */
+(function cleanTheme(){
+  const css = document.createElement("style");
+  css.textContent = `
+  body{font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+  svg.ic{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto;vertical-align:-3px}
+  .hero{background:linear-gradient(135deg,#1e3a8a 0%,#312e81 60%,#4c1d95 100%)}
+  [data-theme=dark] .hero{background:linear-gradient(135deg,#0f1d4a,#1e1b4b 60%,#2e1065)}
+  .hero-bg:not(.has){background:none}
+  .hero h1{font-weight:700;letter-spacing:-.02em;text-shadow:none}
+  .hero p{opacity:.65}
+  .icon-btn{width:34px;height:34px;border-radius:10px;background:rgba(255,255,255,.1);border:0;backdrop-filter:none}
+  .icon-btn svg.ic{width:18px;height:18px}
+  .pill{background:rgba(255,255,255,.1);border:0;font-weight:500}
+  .countdown{background:none;border:0;padding:0;margin-top:14px;backdrop-filter:none;gap:6px}
+  .countdown b{font-size:15px;color:#fff;font-weight:600}
+  .countdown span{color:rgba(255,255,255,.8);font-weight:400}
+  .stats{gap:0;padding:0;border-radius:16px}
+  .stat{background:none;border-radius:0;border-right:1px solid var(--line);padding:12px 2px}
+  .stat:last-child{border-right:0}
+  .stat b{font-weight:600;font-size:19px}
+  .fcard{background:var(--card);color:var(--ink);border:1px solid var(--line);border-top:3px solid var(--blue);border-radius:16px;box-shadow:0 1px 2px rgba(17,24,39,.04);padding:14px}
+  .fcard.now{box-shadow:0 1px 2px rgba(17,24,39,.04)}
+  .fc-top{align-items:center}
+  .fc-badge{font-size:11px;font-weight:600;letter-spacing:.04em;color:var(--blue);background:color-mix(in srgb,var(--blue) 10%,transparent);padding:3px 8px;border-radius:6px}
+  .fc-badge.now{background:color-mix(in srgb,var(--blue) 12%,transparent);color:var(--blue)}
+  .fc-navs{display:flex;gap:4px}
+  .fc-nav{width:28px;height:28px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--muted);display:grid;place-items:center;padding:0}
+  .fc-head{grid-template-columns:1fr auto;margin-top:10px}
+  .fc-date{display:none}
+  .fc-wd{opacity:1;color:var(--muted);font-weight:500}
+  .fc-city{font-size:19px;font-weight:600}
+  .fcard .route .pl{color:var(--pc)}
+  .fcard .wx{background:none;color:var(--text2);padding:0}
+  .fc-tags{gap:6px;margin-top:6px}
+  .fc-back{background:color-mix(in srgb,var(--blue) 10%,transparent);color:var(--blue)}
+  .fc-tabs{background:var(--soft);padding:3px;border-radius:10px}
+  .fc-tabs button{color:var(--muted);font-weight:500;border-radius:8px;padding:7px 4px}
+  .fc-tabs button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+  .fc-next{background:var(--soft);display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px}
+  .fc-next small{letter-spacing:0;text-transform:none;font-weight:400;color:var(--muted);opacity:1;font-size:12px}
+  .fc-next .big{font-size:14px;font-weight:500;margin:0}
+  .fc-next .big b{color:var(--blue);font-weight:600}
+  .fc-ag{gap:0}
+  .fc-ag > div{padding:7px 0;border-bottom:1px solid var(--line);align-items:center;font-size:14px}
+  .fc-ag > div:last-child{border-bottom:0}
+  .fc-ag .t{opacity:1;color:var(--muted);font-weight:500;font-size:13px}
+  .fc-ag .past{opacity:1;color:var(--faint)}
+  .fc-ag a{color:var(--faint)}
+  .fc-empty{opacity:1;color:var(--muted)}
+  .fc-docs{margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
+  .fc-docs h5{margin:0 0 6px;font-size:11.5px;font-weight:600;color:var(--muted);letter-spacing:.04em;text-transform:uppercase}
+  .fc-docs .fpanel{background:none;padding:0;margin-top:8px}
+  .fc-btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;font-weight:500;padding:8px 12px}
+  .fc-btns .fc-btn:first-child{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+  .fc-btn.sec{background:var(--card);color:var(--ink)}
+  .fc-tomorrow{opacity:1;color:var(--muted);border-top:1px solid var(--line)}
+  .fc-tomorrow b{color:var(--ink);font-weight:600}
+  .fcard .doc-chip{background:color-mix(in srgb,var(--dc) 8%,var(--card))}
+  .fcard .skel{background:linear-gradient(90deg,var(--soft) 25%,var(--soft2) 50%,var(--soft) 75%);background-size:200% 100%}
+  .near-box{background:var(--soft);color:var(--ink)}
+  .near-box h4{opacity:1;color:var(--muted);font-weight:600}
+  .near-grid a{background:var(--card);border:1px solid var(--line);font-weight:500}
+  .near-src a{background:var(--card);border:1px solid var(--line)}
+  .near-geo{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+  .near-meta{opacity:1;color:var(--muted)}
+  .plan-btn{width:100%;margin-top:12px;display:flex;align-items:center;gap:10px;text-align:left;cursor:pointer;color:var(--ink);border-radius:16px;padding:12px 14px;
+    border:1px solid color-mix(in srgb,#7c3aed 22%,var(--line));background:linear-gradient(135deg,color-mix(in srgb,#7c3aed 7%,var(--card)),color-mix(in srgb,#2563eb 5%,var(--card)))}
+  .plan-btn .pi{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;background:linear-gradient(135deg,#7c3aed,#2563eb);color:#fff;flex:0 0 auto}
+  .plan-btn b{display:block;font-size:14px;font-weight:600}
+  .plan-btn small{display:block;color:var(--muted);font-size:12px;font-weight:400}
+  .plan-btn > svg:last-child{margin-left:auto;color:var(--faint)}
+  .chip{font-weight:500;padding:6px 12px;font-size:13px;color:var(--text2)}
+  .chip .cdot{width:7px;height:7px;border-radius:50%;display:inline-block}
+  .segment{font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;margin:18px 2px 8px}
+  .segment::after{display:none}
+  .segment .sw{width:7px;height:7px}
+  .day{grid-template-columns:44px 1fr;border-radius:16px;padding:14px 14px 14px 12px;margin-bottom:8px;border:1px solid var(--line);
+    background:linear-gradient(135deg,color-mix(in srgb,var(--tc) 6%,var(--card)),var(--card) 60%);box-shadow:0 1px 2px rgba(17,24,39,.04)}
+  [data-theme=dark] .day{background:linear-gradient(135deg,color-mix(in srgb,var(--tc) 10%,var(--card)),var(--card) 60%)}
+  .day::before{content:"";position:absolute;left:0;top:14px;bottom:14px;width:3px;border-radius:0 3px 3px 0;background:var(--tc)}
+  .day:hover{box-shadow:0 1px 2px rgba(17,24,39,.06)}
+  .day.today{box-shadow:none;border-color:var(--blue)}
+  .day.focus{box-shadow:none;border-color:color-mix(in srgb,var(--blue) 50%,var(--line))}
+  .badge-today{background:var(--blue);color:#fff;font-weight:600;font-size:10.5px}
+  .date{background:none;box-shadow:none;color:var(--muted);padding:2px 0 0}
+  .date b{color:var(--tc);font-size:20px;font-weight:600}
+  [data-theme=dark] .date b{color:color-mix(in srgb,var(--tc) 70%,#fff)}
+  .date span{font-size:11px;letter-spacing:.04em}
+  .city{font-size:16px;font-weight:600}
+  .tag{display:inline-flex;align-items:center;gap:5px;font-weight:500;border-radius:7px;padding:3px 8px;color:var(--text2);
+    border:1px solid color-mix(in srgb,var(--c) 25%,var(--line));background:color-mix(in srgb,var(--c) 8%,var(--card))}
+  [data-theme=dark] .tag{color:var(--text2)}
+  .tag svg.ic{width:13px;height:13px;color:var(--c)}
+  .agenda{background:none;padding:0;font-size:13.5px}
+  .agenda .t{color:var(--muted);font-weight:500}
+  .agenda a{opacity:.55}
+  .q-btn{background:var(--card);border:1px solid var(--line);color:var(--text2);font-weight:500;border-radius:8px;padding:5px 9px}
+  .q-btn svg.ic{color:#8b5cf6}
+  [data-theme=dark] .q-btn{color:var(--text2)}
+  .meta{margin-top:10px;padding-top:10px;border-top:1px solid var(--line);color:var(--muted);font-size:12px}
+  .msum{display:inline-flex;gap:12px;flex-wrap:wrap}
+  .msum svg.ic{width:14px;height:14px;margin-right:4px}
+  .msum .miss{color:#d97706}
+  .see{display:inline-flex;align-items:center;gap:5px;background:none;color:var(--muted);font-weight:500;padding:0}
+  .see svg.ic{width:14px;height:14px}
+  .note{background:none;padding:3px 0}
+  .doc-chip{gap:6px;font-weight:500;border-radius:8px}
+  .doc-chip svg.ic{width:14px;height:14px}
+  .fpanel .fp-l{display:inline-flex;align-items:center;gap:5px;font-weight:600}
+  .tabbar{background:color-mix(in srgb,var(--card) 92%,transparent);border:1px solid var(--line);border-radius:18px;padding:6px;box-shadow:0 8px 24px -12px rgba(17,24,39,.25)}
+  .tab{color:var(--faint);font-weight:500;font-size:10.5px;border-radius:12px;padding:6px 10px;min-width:56px}
+  .tab .ti svg.ic{width:20px;height:20px}
+  .tab.on{background:var(--soft);color:var(--ink)}
+  `;
+  document.head.appendChild(css);
+  const set = (sel, name) => document.querySelectorAll(sel).forEach(b => b.innerHTML = ic(name));
+  const tabIcons = { Roteiro:"cal", Listas:"check", Docs:"clip", Contas:"wallet", Gift:"card" };
+  document.querySelectorAll(".tab").forEach(t => { const s = t.querySelector(".ti"); if(s) s.innerHTML = ic(tabIcons[t.dataset.view] || "cal"); });
+  set("#backBtn","chevl"); set("#peopleBtn","users"); set("#settingsBtn","gear"); set("#installBtn","install"); set("#logoutBtn","logout");
+  applyTheme(document.documentElement.dataset.theme || "light");
+})();
+
+/* =========================================================
+   ROTEIRO COMPLETO POR IA
+   ========================================================= */
+(function injectPlanner(){
+  const css = document.createElement("style");
+  css.textContent = `
+  .pl-days{display:flex;flex-wrap:wrap;gap:6px}
+  .pl-day{border:1.5px solid var(--line);background:var(--card);border-radius:12px;padding:7px 10px;font-weight:600;font-size:13px;cursor:pointer;text-align:center;line-height:1.2}
+  .pl-day small{display:block;font-weight:500;font-size:11px;color:var(--muted);text-transform:capitalize}
+  .pl-day.on{border-color:#7c3aed;background:color-mix(in srgb,#7c3aed 10%,var(--card));color:#7c3aed}
+  [data-theme=dark] .pl-day.on{color:#c4b5fd}
+  .pl-day.busy{border-style:dashed}
+  .pl-group{margin-top:14px;border:1px solid var(--line);border-radius:16px;padding:10px 12px;background:var(--soft)}
+  .pl-gh{display:flex;justify-content:space-between;align-items:center;font-weight:600;font-size:14px}
+  .pl-gh small{font-weight:500;color:var(--muted);text-transform:capitalize}
+  .pl-group .ai-res{background:var(--card)}
+  .pl-left{margin-top:12px}
+  textarea#plActs{min-height:150px}`;
+  document.head.appendChild(css);
+  const wrap = document.createElement("div");
+  wrap.innerHTML = `
+  <div class="backdrop top" id="plSheetBd"></div>
+  <aside class="sheet top" id="plSheet">
+    <div class="grab"></div>
+    <h2>Roteiro completo por IA</h2>
+    <div class="sub" style="text-transform:none">Liste o que querem fazer e escolha os dias. A IA distribui tudo agrupando lugares próximos.</div>
+    <div class="label">Atividades (uma por linha)</div>
+    <textarea id="plActs" placeholder="Ex.:
+Estátua da Liberdade
+Central Park
+Top of the Rock
+Museu MET
+Times Square à noite
+Brooklyn Bridge
+Chelsea Market
+Musical na Broadway
+
+Deixe em branco para a IA sugerir tudo."></textarea>
+    <div class="label">Cidade</div>
+    <div class="opts" id="plCities"></div>
+    <div class="label lbl-row"><span>Dias</span><button class="mini" id="plAllDays">Todos</button></div>
+    <div class="pl-days" id="plDays"></div>
+    <div class="hint" style="margin-top:8px">Dias com borda tracejada já têm voo ou parque — a IA coloca pouca coisa neles.</div>
+    <div class="label">Ritmo</div>
+    <div class="opts" id="plPace"></div>
+    <div class="label">Incluir refeições?</div>
+    <div class="opts" id="plMeals"></div>
+    <div class="label">Algo mais? (opcional)</div>
+    <input type="text" id="plExtra" placeholder="Ex.: hotel em Midtown; preferimos metrô; evitar muita caminhada">
+    <button class="btn ai" id="plGo" style="width:100%;margin-top:14px">Montar roteiro</button>
+    <div class="ai-status" id="plStatus"></div>
+    <div id="plResult"></div>
+    <div class="actions">
+      <button class="btn ghost" data-close="plSheet">Fechar</button>
+      <button class="btn primary" id="plApply" disabled>Adicionar ao roteiro</button>
+    </div>
+  </aside>`;
+  document.body.append(...wrap.children);
+  const btn = document.createElement("button");
+  btn.className = "plan-btn"; btn.id = "planBtn";
+  btn.innerHTML = `<span class="pi">${ic("spark")}</span><span><b>Roteiro completo por IA</b><small>Liste atividades e a IA distribui entre os dias</small></span>${ic("chev")}`;
+  const anchor = document.getElementById("filters");
+  anchor.parentNode.insertBefore(btn, anchor);
+})();
+let pl = null;
+const PL_PACE = ["Tranquilo","Equilibrado","Intenso"];
+const PL_MEALS = ["Não","Almoço","Almoço e jantar"];
+const isBusy = d => d.types.includes("voo") || d.types.includes("parque");
+function plDefaultCity(){
+  const t = todayId(), up = days.filter(d => d.id >= t);
+  const pool = up.length ? up : days, cnt = {};
+  pool.forEach(d => cnt[d.city] = (cnt[d.city]||0) + 1);
+  const fc = days.find(d => d.id===focusDay)?.city;
+  return fc || Object.entries(cnt).sort((a,b) => b[1]-a[1])[0]?.[0] || "";
+}
+function plCityDays(c){ return days.filter(d => d.city===c).map(d => d.id); }
+function openPlanner(){
+  if(!days.length) return toast("A viagem ainda não tem dias");
+  const city = plDefaultCity();
+  pl = { city, sel:new Set(plCityDays(city).filter(id => !isBusy(days.find(d=>d.id===id)))), pace:"Equilibrado", meals:"Almoço", result:null, left:[] };
+  if(!pl.sel.size) pl.sel = new Set(plCityDays(city));
+  $("#plStatus").textContent = ""; $("#plStatus").className = "ai-status"; $("#plResult").innerHTML = ""; $("#plApply").disabled = true;
+  drawPlanner(); $("#plSheet").scrollTop = 0; sheet("plSheet", true); aiWarmup();
+}
+function drawPlanner(){
+  const cities = [...new Set(days.map(d => d.city))];
+  $("#plCities").innerHTML = cities.map(c => `<button class="opt ${pl.city===c?"on":""}" style="--c:${cityColor(c)}" data-plc="${esc(c)}">${esc(c)}</button>`).join("")
+    + `<button class="opt ${pl.city==="__all"?"on":""}" data-plc="__all">Todas</button>`;
+  const list = pl.city==="__all" ? days : days.filter(d => d.city===pl.city);
+  $("#plDays").innerHTML = list.map(d => `<button class="pl-day ${pl.sel.has(d.id)?"on":""} ${isBusy(d)?"busy":""}" data-pld="${d.id}">${shortDate(d.id)}<small>${weekday(d.id).slice(0,3)}${pl.city==="__all" ? " • " + esc(d.city) : ""}</small></button>`).join("");
+  $("#plAllDays").textContent = list.every(d => pl.sel.has(d.id)) ? "Nenhum" : "Todos";
+  $("#plPace").innerHTML = PL_PACE.map(x => `<button class="opt ${pl.pace===x?"on":""}" style="--c:#7c3aed" data-plp="${x}">${x}</button>`).join("");
+  $("#plMeals").innerHTML = PL_MEALS.map(x => `<button class="opt ${pl.meals===x?"on":""}" style="--c:#7c3aed" data-plm="${x}">${x}</button>`).join("");
+}
+document.getElementById("planBtn").onclick = openPlanner;
+$("#plCities").addEventListener("click", e => { const b = e.target.closest("[data-plc]"); if(!b) return; pl.city = b.dataset.plc;
+  const ids = pl.city==="__all" ? days.map(d=>d.id) : plCityDays(pl.city);
+  pl.sel = new Set(ids.filter(id => !isBusy(days.find(d=>d.id===id)))); if(!pl.sel.size) pl.sel = new Set(ids); drawPlanner(); });
+$("#plDays").addEventListener("click", e => { const b = e.target.closest("[data-pld]"); if(!b) return; const id = b.dataset.pld; pl.sel.has(id) ? pl.sel.delete(id) : pl.sel.add(id); drawPlanner(); });
+$("#plAllDays").onclick = () => { const list = (pl.city==="__all" ? days : days.filter(d => d.city===pl.city)).map(d=>d.id);
+  const all = list.every(id => pl.sel.has(id)); list.forEach(id => all ? pl.sel.delete(id) : pl.sel.add(id)); drawPlanner(); };
+$("#plPace").addEventListener("click", e => { const b = e.target.closest("[data-plp]"); if(b){ pl.pace = b.dataset.plp; drawPlanner(); } });
+$("#plMeals").addEventListener("click", e => { const b = e.target.closest("[data-plm]"); if(b){ pl.meals = b.dataset.plm; drawPlanner(); } });
+$("#plSheetBd").addEventListener("click", () => sheet("plSheet", false));
+function plPrompt(){
+  const ids = [...pl.sel].sort();
+  const acts = $("#plActs").value.split("\n").map(s => s.replace(/^[-•*\d.)\s]+/, "").trim()).filter(Boolean);
+  const dayLines = ids.map(id => {
+    const d = days.find(x => x.id===id), r = routeOf(d);
+    const ex = agOrder(d.agenda).map(x => `${x.t||"s/h"} ${x.txt}`).join("; ");
+    const flags = [r ? `DIA DE DESLOCAMENTO ${routeTxt(r)}` : "", parkList(d).length && d.types.includes("parque") ? `DIA DE PARQUE (${parkList(d).join(", ")})` : "", d.detail ? `obs: ${d.detail}` : ""].filter(Boolean).join("; ");
+    return `- ${id} (${weekday(id)}), ${cityHint(d.city) || d.city}${flags ? " — " + flags : ""}${ex ? " — já programado: " + ex : ""}`;
+  }).join("\n");
+  const perDay = { Tranquilo:"2 a 3", Equilibrado:"3 a 4", Intenso:"4 a 6" }[pl.pace];
+  const meals = pl.meals==="Não" ? "Não inclua refeições." : pl.meals==="Almoço" ? "Inclua uma sugestão de almoço por dia perto das atividades (título \"Almoço — nome do lugar\")." : "Inclua almoço e jantar por dia perto das atividades (títulos \"Almoço — nome\" e \"Jantar — nome\").";
+  const task = acts.length
+    ? `Distribua TODAS estas atividades entre os dias (cada uma uma única vez):\n${acts.map(a => "* " + a).join("\n")}\nSe sobrar espaço conforme o ritmo, pode completar com poucas sugestões próximas.`
+    : `Sugira de ${perDay} atividades por dia com o que há de melhor na cidade, sem repetir.`;
+  return `Você é um planejador de viagens para ${Math.max(people().length,1)} pessoa(s) que falam português.
+Dias disponíveis:
+${dayLines}
+
+${task}
+Ritmo: ${pl.pace} (${perDay} atividades por dia, sem contar refeições). ${meals}${$("#plExtra").value.trim() ? "\nObservação: " + $("#plExtra").value.trim() : ""}
+
+Regras:
+- agrupe no mesmo dia lugares próximos entre si e ordene o dia num trajeto lógico;
+- respeite dias e horários de funcionamento típicos (ex.: museus fechados em certos dias; atrações noturnas à noite); se incerto, escreva "confirmar horário" no detalhe;
+- não conflite com o que já está programado; dias de deslocamento ou de parque recebem no máximo 1 atividade leve (ou nenhuma);
+- use somente as datas listadas acima;
+- horários realistas no formato HH:MM; títulos curtos; "detalhe" com até 12 palavras; sem preços;
+- se alguma atividade pedida não couber, coloque em "sobras".
+Responda SOMENTE com JSON:
+{"dias":[{"data":"YYYY-MM-DD","itens":[{"hora":"HH:MM","titulo":"","local":"lugar, cidade, país","detalhe":""}]}],"sobras":[""]}`;
+}
+$("#plGo").onclick = async () => {
+  if(aiBusy) return;
+  if(!aiCfg.siteKey){ $("#plStatus").className = "ai-status err"; $("#plStatus").innerHTML = "A IA ainda não foi configurada. Use “Configurar IA” no rodapé."; return; }
+  if(!pl.sel.size){ $("#plStatus").className = "ai-status err"; $("#plStatus").textContent = "Escolha pelo menos um dia."; return; }
+  const prompt = plPrompt(), t0 = performance.now();
+  aiBusy = true; $("#plGo").disabled = true; $("#plApply").disabled = true;
+  $("#plResult").innerHTML = `<div class="skel"></div><div class="skel"></div><div class="skel"></div>`;
+  $("#plStatus").className = "ai-status"; $("#plStatus").innerHTML = `<span class="spin"></span>Montando o roteiro de ${pl.sel.size} dia(s)…`;
+  let lastErr = null, j = null;
+  for(const plan of aiPlanOrder()){
+    try{
+      const model = await getAIModel(plan.model, { generationConfig:{ responseMimeType:"application/json", temperature:0.4, maxOutputTokens:4096 } });
+      const txt = (await model.generateContent(prompt)).response.text();
+      j = JSON.parse(txt.slice(txt.indexOf("{"), txt.lastIndexOf("}")+1));
+      localStorage.setItem("ia-ok", plan.key);
+      break;
+    }catch(err){
+      console.warn("Planejador", plan.key, err); lastErr = err;
+      const s = errText(err); if(isAppCheckErr(s) || isNetErr(s) || isQuotaErr(s)) break;
+    }
+  }
+  aiBusy = false; $("#plGo").disabled = false;
+  if(!j){ $("#plResult").innerHTML = ""; $("#plStatus").className = "ai-status err"; $("#plStatus").innerHTML = aiErrMsg(lastErr); return; }
+  const ok = new Set(pl.sel);
+  pl.result = (j.dias || []).filter(x => ok.has(x.data)).map(x => ({ data:x.data, itens:(x.itens||[]).filter(i => i && i.titulo).map(i => ({
+    id:uid("s"), on:true, t:/^\d{2}:\d{2}$/.test(i.hora||"") ? i.hora : "", txt:String(i.titulo).slice(0,90), place:String(i.local||i.titulo).slice(0,140), det:String(i.detalhe||"").slice(0,200) })) }))
+    .filter(x => x.itens.length).sort((a,b) => a.data.localeCompare(b.data));
+  pl.left = (j.sobras || []).filter(s => typeof s === "string" && s.trim());
+  const n = pl.result.reduce((s,x) => s + x.itens.length, 0);
+  if(!n){ $("#plResult").innerHTML = ""; $("#plStatus").textContent = "A IA não retornou um roteiro. Tente ajustar as atividades ou os dias."; return; }
+  $("#plStatus").textContent = `Pronto: ${n} atividades em ${pl.result.length} dia(s) (${((performance.now()-t0)/1000).toFixed(1).replace(".",",")} s). Desmarque o que não quiser e ajuste os horários.`;
+  drawPlanResult();
+  setTimeout(() => $("#plResult").scrollIntoView({ block:"start", behavior:"smooth" }), 60);
+};
+function drawPlanResult(){
+  $("#plResult").innerHTML = pl.result.map(g => {
+    const d = days.find(x => x.id===g.data), ex = agOrder(d?.agenda).length;
+    return `<div class="pl-group"><div class="pl-gh"><span>${shortDate(g.data)} • ${esc(d?.city||"")}</span><small>${weekday(g.data)}${ex ? ` • já tem ${ex}` : ""}</small></div>
+      ${g.itens.map(x => `<div class="ai-res ${x.on?"on":""}" data-pli="${x.id}"><span class="cb">✓</span>
+        <div class="grow"><div class="tt">${esc(x.txt)}</div>${x.det?`<div class="dd">${esc(x.det)}</div>`:""}<a class="pl" href="${mapsSearch(x.place)}" target="_blank" rel="noopener">${ic("pin")} ${esc(x.place)}</a></div>
+        <input type="time" value="${esc(x.t)}" data-plt="${x.id}" aria-label="Horário"></div>`).join("")}</div>`;
+  }).join("") + (pl.left.length ? `<div class="hint pl-left">Não couberam nos dias escolhidos: <b>${pl.left.map(esc).join(", ")}</b>. Escolha mais dias ou um ritmo mais intenso.</div>` : "");
+  const n = pl.result.reduce((s,g) => s + g.itens.filter(x => x.on).length, 0);
+  $("#plApply").disabled = !n; $("#plApply").textContent = n ? `Adicionar ${n} ao roteiro` : "Adicionar ao roteiro";
+}
+const plFind = id => { for(const g of pl.result) { const x = g.itens.find(i => i.id===id); if(x) return x; } };
+$("#plResult").addEventListener("click", e => { if(e.target.closest("a,input")) return; const r = e.target.closest("[data-pli]"); if(!r) return; const x = plFind(r.dataset.pli); x.on = !x.on; drawPlanResult(); });
+$("#plResult").addEventListener("input", e => { const i = e.target.closest("[data-plt]"); if(i){ const x = plFind(i.dataset.plt); if(x) x.t = i.value; } });
+$("#plApply").onclick = async () => {
+  if(!pl?.result) return;
+  $("#plApply").disabled = true;
+  let n = 0, nd = 0;
+  try{
+    for(const g of pl.result){
+      const add = g.itens.filter(x => x.on); if(!add.length) continue;
+      const d = days.find(x => x.id===g.data); if(!d) continue;
+      const types = d.types.length ? d.types : ["passeio"];
+      await api.save({ ...d, types, agenda:[...(d.agenda||[]), ...add.map(x => ({ id:uid("h"), t:x.t, txt:x.txt, place:x.place }))], by:meId(), at:Date.now() });
+      n += add.length; nd++;
+    }
+    sheet("plSheet", false);
+    toast(`${n} atividades adicionadas em ${nd} dia(s)`);
+  }catch(err){ console.error(err); toast("Erro ao salvar: " + (err.code || err.message)); $("#plApply").disabled = false; }
+};
+
+
+boot();
+setTimeout(checkUpdate, 4000);
