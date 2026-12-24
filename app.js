@@ -10,7 +10,10 @@ import { createLiveSimulator } from "./js/live-sim.js";
 import { createParkSession } from "./js/park-session.js";
 import { parseHHMM } from "./js/park-engine.js";
 import { mountDayTransitCard } from "./js/transit-card.js";
-const APP_VERSION = "20.0.0";
+import { renderExploreHubHtml } from "./js/explore-hub.js";
+import { renderCityLive } from "./js/city-live.js";
+import { getGoogleMapsKey, saveGoogleMapsKeyLocal, ensureGoogleMap, renderGoogleMapData, panGoogleMapTo, setGoogleMapDark, destroyGoogleMap, isGoogleMapsActive } from "./js/gmaps-view.js";
+const APP_VERSION = "21.0.0";
 const FIREBASE_CONFIG = {
   apiKey: "AIzaSyAWgv7yMRXnpURGJ-m6kpI-iajEYYdvD90",
   authDomain: "roteiro-eua.firebaseapp.com",
@@ -223,7 +226,7 @@ const acct = () => ({ name:user.displayName || user.email || "Sem nome", email:u
 const firstName = () => (user?.displayName || user?.email || "Eu").split(/[ @]/)[0];
 async function afterLogin(){
   $("#userPill").innerHTML = `${user.photoURL ? `<img src="${esc(user.photoURL)}" alt="">` : "👤"} ${esc(user.displayName || user.email || "")}`;
-  fs.onSnapshot(fs.doc(db, "appConfig", "ia"), s => { const d = s.data() || {}, had = !!aiCfg.siteKey; aiCfg = { siteKey: d.siteKey || "", models: d.models || null }; if(Array.isArray(d.models) && d.models.length){ AI_PLANS.splice(0, AI_PLANS.length, ...d.models); } if(!had && aiCfg.siteKey) setTimeout(aiWarmup, 1500); }, err => console.warn("appConfig", err));
+  fs.onSnapshot(fs.doc(db, "appConfig", "ia"), s => { const d = s.data() || {}, had = !!aiCfg.siteKey; aiCfg = { siteKey: d.siteKey || "", models: d.models || null, mapsApiKey: d.mapsApiKey || "" }; if(Array.isArray(d.models) && d.models.length){ AI_PLANS.splice(0, AI_PLANS.length, ...d.models); } if(!had && aiCfg.siteKey) setTimeout(aiWarmup, 1500); }, err => console.warn("appConfig", err));
   watchTrips(); watchGift();
   const inv = sessionStorage.getItem("convite");
   if(inv){
@@ -632,7 +635,7 @@ function renderFocus(){
   const label = isToday ? "HOJE" : (i===0 && t===addDays(d.id,-1) ? "AMANHÃ COMEÇA" : "PRÉVIA");
   const r = routeOf(d);
   if(focusTab==="docs") focusTab = "prog";
-  const tabs = [["prog","Programação",ic("clock")],["perto","Explorar",CG_BUTLER]];
+  const tabs = [["prog","Programação",ic("clock")],["perto","Explorar",ic("spark")]];
   el.innerHTML = `${focusGhosts(i)}<div class="fcard ${isToday?"now":""}" style="--cc:${cityColor(d.city)};${focusColors(d)}">
     <div class="fc-top">
       <span class="fc-badge ${isToday?"now":""}">${isToday?"<i></i>":""}${label} · DIA ${i+1} DE ${days.length}</span>
@@ -3787,7 +3790,7 @@ async function cgSet(id, patch){
   <section class="cg-page" id="cgPage" aria-label="Concierge" aria-hidden="true">
     <div class="cg-head"><div class="row">
       <button type="button" class="back" id="cgBack" aria-label="Voltar ao roteiro">${ic("chevl")}</button>
-      <span class="av">${CG_BUTLER}</span><div><h2>Concierge</h2><small id="cgUpd"></small></div></div>
+      <div><h2>Concierge</h2><small id="cgUpd"></small></div></div>
       <div class="cg-sum" id="cgSum"></div></div>
     <nav class="cg-flt" id="cgFlt"></nav>
     <div class="cg-list" id="cgList" aria-live="polite"></div>
@@ -3864,7 +3867,7 @@ function cgDraw(hi){
   $("#cgUpd").textContent = cgAt ? "Atualizado " + ago(cgAt) : "";
   const vis = act.filter(x => cgFilt==="all" || cgP(x).f===cgFilt);
   $("#cgItems").innerHTML = (vis.length ? vis.map(x => cgCard(x, x.id===hi)).join("")
-      : `<div class="cg-empty">${CG_BUTLER}Nada por aqui agora.</div>`)
+      : `<div class="cg-empty">Nada por aqui agora.</div>`)
     + (hist.length ? `<div class="cg-sec">Histórico</div><div class="cg-hist">${hist.map(x => `<div class="cg-c" style="--k:${cgP(x).color}"><div class="cg-st">${cgStatusLabel(x)}${x.day ? " · " + shortDate(x.day) : ""}</div><h4>${esc(x.title)}</h4></div>`).join("")}</div>` : "");
 }
 $("#cgFab").addEventListener("click", () => cgOpen());
@@ -4420,7 +4423,7 @@ ICON_PATHS.pencil = '<path d="M4 20h4L18.5 9.5a2.1 2.1 0 0 0-3-3L5 17v3z"/><path
   const css = document.createElement("style");
   css.textContent = `
   #tripView .hero{padding:0 !important;min-height:0 !important}
-  #tripView .hero .hero-inner{padding:calc(10px + env(safe-area-inset-top)) 14px 58px !important}
+  #tripView .hero .hero-inner{padding:calc(8px + env(safe-area-inset-top)) 14px 8px !important}
   #tripView #heroTitle,#tripView #heroSub,#tripView #countdown,#tripView #syncPill{display:none !important}
   #tripView .hero-top{align-items:center;gap:8px}
   #tripView .hz-left{flex:1;min-width:0;display:flex;align-items:center;gap:8px}
@@ -5591,7 +5594,7 @@ function drawCgTop(){
   const el = $("#cgTop"); if(!el) return;
   const left = Math.max(0, CHAT_LIM - chatUsed());
   el.innerHTML = `<div class="cg-ask">
-      <div class="cg-ask-h"><span class="av">${CG_BUTLER}</span>${typeof pxGContext!=='undefined'&&pxGContext?.valid()?'Park Strategist':'Pergunte ao Concierge'}${chatMsgs.length ? `<button type="button" data-chatclr>Limpar</button>` : ""}</div>
+      <div class="cg-ask-h">${typeof pxGContext!=='undefined'&&pxGContext?.valid()?'Park Strategist':'Pergunte ao Concierge'}${chatMsgs.length ? `<button type="button" data-chatclr>Limpar</button>` : ""}</div>
       ${chatMsgs.length ? `<div class="cg-msgs" aria-live="polite">${chatMsgs.slice(-8).map(m => `<div class="cg-msg ${m.r}">${m.r==="u" ? esc(m.t) : mdLite(m.t)}${cxCard(m)}${rag281Badge(m)}</div>`).join("")}${chatBusy ? `<div class="cg-msg a"><span class="spin"></span>Pensando…</div>` : ""}</div>`
         : `<div class="cg-sugg">${(typeof pxGContext!=='undefined'&&pxGContext?.valid()?["Estamos cansados","Queremos almoçar","O que vale a pena agora?","Reorganize nosso dia"]:["O que temos amanhã?","Quanto eu devo?","Que roupa devo levar?","Tem dia livre?"]).map(q => `<button type="button" data-chatq="${esc(q)}">${esc(q)}</button>`).join("")}</div>`}
       <form class="cg-askf" id="cgAskF"><input type="text" id="cgAskIn" maxlength="1000" autocomplete="off" placeholder="O que você gostaria de saber?" aria-label="Pergunta ao Concierge" ${chatBusy?"disabled":""}><button type="submit" aria-label="Enviar" ${chatBusy ? "disabled" : ""}>${ic("send")}</button></form>
@@ -5716,7 +5719,7 @@ closeTrip = function(){ ct121(); chatMsgs = []; chatBusy = false; daFake = false
    transform:translateX(-50%)!important;
    width:calc(100% - 20px)!important;max-width:760px!important;min-width:0!important;
    box-sizing:border-box!important;margin:0!important;
-   display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:4px!important;
+   display:grid!important;gap:4px!important;
    align-items:stretch;justify-content:stretch;padding:5px!important;
    background:linear-gradient(155deg,rgba(255,255,255,.48),rgba(255,255,255,.28))!important;
    backdrop-filter:blur(14px) saturate(185%)!important;-webkit-backdrop-filter:blur(14px) saturate(185%)!important;
@@ -5782,7 +5785,7 @@ function cg26Draw(){
  $('#cgItems').before(Object.assign(document.createElement('div'),{id:'cg26Panel',hidden:true}));
  const bubble=document.createElement('aside');bubble.id='cg26Bubble';bubble.hidden=true;bubble.setAttribute('aria-live','polite');document.body.append(bubble);
  const prefs=document.createElement('div');prefs.innerHTML='<div class="label">Proatividade do Concierge (neste aparelho)</div><select id="cg26Pref"><option value="quiet">Discreto</option><option value="balanced">Equilibrado</option><option value="active">Proativo</option></select>';$('#stLeave').before(prefs);$('#settingsBtn').addEventListener('click',()=>$('#cg26Pref').value=cg26Mode());$('#cg26Pref').onchange=e=>{try{localStorage.setItem('cg26mode-'+user?.uid,e.target.value);}catch{}};
- for(const id of ['aiFromAgenda','aiFromTypes']){const b=$('#'+id);if(b)b.innerHTML=CG_BUTLER+' Planejar com Concierge';}
+ for(const id of ['aiFromAgenda','aiFromTypes']){const b=$('#'+id);if(b)b.innerHTML='✨ Planejar com Concierge';}
  $('#plSheet h2').textContent='Planejar com Concierge';
  $('#cg26Tabs').onclick=e=>{const b=e.target.closest('[data-cg26]');if(!b)return;cg26Tab=b.dataset.cg26;cg26Draw();};
  $('#cg26Panel').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.hasAttribute('data-cg26detail')){cgOpen(b.dataset.cg26detail);return;}if(b.hasAttribute('data-cg26day')){const id=$('#cg26Day').value;cgClose();openEditor(id);openAI();}else if(b.hasAttribute('data-cg26multi')){cgClose();openPlanner();}else if(b.hasAttribute('data-cg26explore')){cgClose();showTab('Roteiro');focusTab='perto';renderFocus();$('#focus').scrollIntoView({block:'start'});}else if(b.hasAttribute('data-cg26reels')){cgClose();openTipMural();}};
@@ -6688,6 +6691,283 @@ renderFocus = function() {
     showToast: toast,
   });
 };
+
+/* =========================================================
+   v21.0.0 — LIVE UNIVERSAL + PARQUES CONDICIONAL + GOOGLE MAPS
+             + HUB EXPLORAR DO CONCIERGE + DICAS DOS REELS
+   ========================================================= */
+let v21LiveDay = null;
+
+// 1. Adiciona aba universal "Live" (#viewLive) na dock inferior:
+//    Sem parques: Roteiro · Live · Docs · Contas (4 colunas exatas)
+//    Com parques: Roteiro · Live · Parques · Docs · Contas (5 colunas exatas)
+(function setupV21LiveTab() {
+  const bar = $(".tabbar");
+  const rTab = bar?.querySelector('.tab[data-view="Roteiro"]');
+  if (bar && rTab && !bar.querySelector('.tab[data-view="Live"]')) {
+    const lTab = document.createElement("button");
+    lTab.className = "tab";
+    lTab.dataset.view = "Live";
+    lTab.innerHTML = `<span class="ti"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polygon points="16.2 7.8 14.1 14.1 7.8 16.2 9.9 9.9 16.2 7.8"/></svg></span>Live`;
+    rTab.after(lTab);
+  }
+  if (!$("#viewLive") && $("#viewRoteiro")) {
+    const lv = document.createElement("section");
+    lv.id = "viewLive";
+    lv.className = "hidden";
+    $("#viewRoteiro").after(lv);
+    VIEWS.push("Live");
+  }
+})();
+
+function v21SyncDockColumns() {
+  const bar = $(".tabbar");
+  if (!bar) return;
+  const hasParks = parkEligible282();
+  const pTab = bar.querySelector('.tab[data-view="Parques"]');
+  if (pTab) pTab.hidden = !hasParks;
+  bar.classList.toggle("has-parks", hasParks);
+  bar.classList.toggle("park282", hasParks);
+  const visCount = [...bar.querySelectorAll(".tab")].filter(t => !t.hidden && t.dataset.view !== "Mapa").length || 4;
+  bar.style.setProperty("grid-template-columns", `repeat(${visCount}, minmax(0, 1fr))`, "important");
+}
+
+const v21ParkTabBase = parkTab282;
+parkTab282 = function() {
+  v21ParkTabBase();
+  v21SyncDockColumns();
+};
+
+function v21DrawLiveView() {
+  const root = $("#viewLive");
+  if (!root || !trip || !days.length) return;
+  if (!v21LiveDay || !days.some(d => d.id === v21LiveDay)) {
+    v21LiveDay = days.some(d => d.id === todayId()) ? todayId() : (days.some(d => d.id === focusDay) ? focusDay : days[0].id);
+  }
+  const curDay = days.find(d => d.id === v21LiveDay) || days[0];
+  root.style.setProperty("--cp", v17CityPastel(curDay.city));
+  renderCityLive({
+    root,
+    days,
+    activeDayId: curDay.id,
+    todayId: todayId(),
+    nowHM: nowHM(),
+    agOrder,
+    placeQ,
+    parkList,
+    parkEligible: parkEligible282(),
+    weatherOfDay: d => weather[norm(d?.city)]?.[d?.id] || null,
+    reelsForCity: city => {
+      const used = usedMap();
+      return allTipPlaces().filter(x => norm(x.city) === norm(city) && !used[x.p.id]);
+    },
+    shortDate,
+    weekday,
+    getToken: user?.getIdToken ? () => user.getIdToken() : null,
+    showToast: toast,
+    onSelectDay: id => { v21LiveDay = id; v21DrawLiveView(); },
+    onToggleDone: async (dayId, itemId) => {
+      v17Haptic(14);
+      const d = days.find(x => x.id === dayId);
+      if (!d) return;
+      const nextAg = (d.agenda || []).map(x => x.id === itemId ? { ...x, done: !x.done } : x);
+      d.agenda = nextAg;
+      v21DrawLiveView();
+      try {
+        await api.save({ ...d, agenda: nextAg, by: meId(), at: Date.now() });
+      } catch {
+        toast("Não foi possível salvar agora.");
+      }
+    },
+    onOpenPark: dayId => { parkDay283 = dayId; showTab("Parques"); },
+    onOpenConcierge: d => {
+      cgOpen(null, "chat");
+      const inp = $("#cgAskIn");
+      if (inp) inp.value = `Em ${d.city} (${shortDate(d.id)}): `;
+    },
+    onOpenReels: () => openTipMural(),
+    onOpenMap: dayId => { mp.day = dayId; showTab("Mapa"); },
+    onEditDay: dayId => openEditor(dayId),
+  });
+}
+
+// 2. Hub do Concierge na aba "Explorar" do Cartão do Dia + referência explícita a Instagram/Reels
+nearHtml = function(d) {
+  const a = nearAnchor(d), cached = cacheGet(nearKey(d, a), 60 * 60 * 1000);
+  const ops = (typeof cg !== "undefined" ? cg : []).filter(cgActive)
+    .filter(x => x.day === d.id && x.prio === 2 && (d.id === todayId() || x.gen === "demo"))
+    .sort(cgSort);
+  const used = usedMap();
+  const dic = allTipPlaces().filter(x => norm(x.city) === norm(d.city) && !used[x.p.id]).slice(0, 4);
+  const parks = qParksOfDay(d);
+  return renderExploreHubHtml({
+    day: d,
+    anchor: a,
+    cachedAi: cached,
+    nearAiHtml,
+    opportunities: ops,
+    reelsTips: dic,
+    parkName: parks[0] || "",
+    hasPark: d.types.includes("parque") && parks.length > 0,
+    meetHtml: cgMeetHtml(d),
+    nearCats: NEAR_CATS,
+    nearMapUrl,
+    mapsSearch,
+    nearGeoPos,
+    ic,
+  });
+};
+
+$("#focus")?.addEventListener("click", e => {
+  const hubBtn = e.target.closest("[data-hub]");
+  if (!hubBtn) return;
+  v17Haptic(12);
+  const act = hubBtn.dataset.hub;
+  const d = days.find(x => x.id === focusDay) || days[0];
+  if (act === "ask") {
+    cgOpen(null, "chat");
+    const inp = $("#cgAskIn");
+    if (inp && d) inp.value = `Sobre ${d.city} (${shortDate(d.id)}): `;
+  } else if (act === "reels") {
+    openTipMural();
+  } else if (act === "map") {
+    if (d) mp.day = d.id;
+    showTab("Mapa");
+  }
+});
+
+// 3. Google Maps JS API integrado no #viewMapa (com fallback automático para MapLibre + botão para salvar chave)
+function v21PromptGoogleMapsKey() {
+  const cur = getGoogleMapsKey(aiCfg?.mapsApiKey);
+  const val = window.prompt(
+    "Cole sua chave da Google Maps JavaScript API (restrita ao seu domínio no Google Cloud).\nDeixe em branco para usar o mapa gratuito padrão (MapLibre):",
+    cur
+  );
+  if (val === null) return;
+  const trimmed = val.trim();
+  saveGoogleMapsKeyLocal(trimmed);
+  destroyGoogleMap();
+  if (mp.map) { try { mp.map.remove(); } catch {} mp.map = null; }
+  // Se o usuário for o dono e estiver online, oferece/salva também opcionalmente apenas local para não quebrar regras de appConfig
+  toast(trimmed ? "Google Maps ativado! Recarregando mapa…" : "Voltando para o mapa gratuito padrão.");
+  mpShow();
+}
+
+function v21DrawGMapsBar() {
+  let bar = $("#v21GMapsBar");
+  if (!bar && $("#mpMap")) {
+    bar = document.createElement("div");
+    bar.id = "v21GMapsBar";
+    bar.className = "v21-gmaps-bar";
+    $("#mpMap").before(bar);
+  }
+  if (!bar) return;
+  const key = getGoogleMapsKey(aiCfg?.mapsApiKey);
+  const usingG = !!key && isGoogleMapsActive();
+  bar.innerHTML = usingG
+    ? `<span>🗺 <b>Google Maps ativo</b> · 1 instância em memória</span><button type="button" id="v21GKeyBtn">Chave</button>`
+    : `<span>🗺 Mapa padrão (OpenFreeMap) · <b>Google Maps opcional</b></span><button type="button" id="v21GKeyBtn">🔑 Ativar Google Maps</button>`;
+  bar.querySelector("#v21GKeyBtn").onclick = () => { v17Haptic(); v21PromptGoogleMapsKey(); };
+}
+
+const v21MpShowBase = mpShow;
+mpShow = async function() {
+  const key = getGoogleMapsKey(aiCfg?.mapsApiKey);
+  if (!key) {
+    v21DrawGMapsBar();
+    return v21MpShowBase();
+  }
+  mpWatchGeo();
+  mpRender(true);
+  const box = $("#mpMap");
+  if (!box) return;
+  try {
+    if (mp.map) { try { mp.map.remove(); } catch {} mp.map = null; }
+    const d = days.find(x => x.id === mp.day) || days[0];
+    await ensureGoogleMap({
+      container: box,
+      apiKey: key,
+      centerLngLat: mpCityCenter(d),
+      isDark: document.documentElement.dataset.theme === "dark",
+      onMapClick: ev => mpOnMapClick(ev),
+    });
+    v21DrawGMapsBar();
+    mpMarkers(true);
+  } catch (err) {
+    console.warn("[Voya Google Maps fallback]", err);
+    destroyGoogleMap();
+    toast("Não foi possível carregar o Google Maps — usando mapa padrão.");
+    v21DrawGMapsBar();
+    return v21MpShowBase();
+  }
+};
+
+const v21MpMarkersBase = mpMarkers;
+mpMarkers = function(fit) {
+  if (!isGoogleMapsActive()) return v21MpMarkersBase(fit);
+  const others = voyaSim.isActive() ? voyaSim.getOthers() : voyaPresence.getOthers();
+  renderGoogleMapData({
+    stops: mp.cur || [],
+    lineFeat: mp.lineFeat || [],
+    others,
+    onlyGroup: v18VecOnlyGroup,
+    allDays: mp.day === "all",
+    selectedIdx: mp.sel,
+    colorOf: mpColor,
+    fallbackCenter: mpCityCenter(days.find(x => x.id === mp.day)),
+    fit,
+    dayKey: String(mp.day || ""),
+    onSelectStop: (s, i) => {
+      if (mp.day === "all") { mp.day = s.d.id; mp.sel = -1; mpRender(true); }
+      else mpSelect(i, true);
+    },
+  });
+};
+
+const v21PaintVecBase = v18PaintVecGroupMarkers;
+v18PaintVecGroupMarkers = function(fit) {
+  if (isGoogleMapsActive()) return mpMarkers(fit);
+  return v21PaintVecBase(fit);
+};
+
+const v21MpSelectBase = mpSelect;
+mpSelect = function(i, fromMap) {
+  v21MpSelectBase(i, fromMap);
+  const s = mp.cur?.[i];
+  if (isGoogleMapsActive() && s?.ll && !fromMap) {
+    panGoogleMapTo(s.ll, 15);
+  }
+};
+
+new MutationObserver(() => {
+  if (isGoogleMapsActive()) setGoogleMapDark(document.documentElement.dataset.theme === "dark");
+}).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+
+// Hide/show Google Maps bar junto com o mapa vetorial
+const v21SyncMapaBase = v17SyncMapa;
+v17SyncMapa = async function() {
+  await v21SyncMapaBase();
+  const used3d = !$("#vm16Host")?.classList.contains("hidden");
+  $("#v21GMapsBar")?.classList.toggle("hidden", used3d);
+  if (!used3d) v21DrawGMapsBar();
+};
+
+const v21ShowTabBase = showTab;
+showTab = function(v) {
+  const res = v21ShowTabBase(v);
+  v21SyncDockColumns();
+  if (v === "Live") v21DrawLiveView();
+  return res;
+};
+
+const v21CloseTripBase = closeTrip;
+closeTrip = function() {
+  v21LiveDay = null;
+  destroyGoogleMap();
+  return v21CloseTripBase();
+};
+
+v21SyncDockColumns();
 
 boot();
 setTimeout(checkUpdate, 4000);

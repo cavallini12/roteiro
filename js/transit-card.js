@@ -1,16 +1,23 @@
 /* =========================================================
-   VOYA TRANSIT CARD v20.0.0 — Deslocamento & Transporte Público
-   - Sob demanda no Cartão do Dia (0 chamadas até o usuário tocar)
-   - Consulta POST /transit no Cloudflare Worker (Google Routes API Essentials)
-   - Botão "Maps ↗" sempre gratuito (abre a rota pronta no app do Google Maps)
-   - Funciona em qualquer cidade do mundo, no Claro Editorial e Escuro Midnight
+   VOYA TRANSIT CARD v21.0.0 — Deslocamento & Transporte Público
+   - Sob demanda (0 chamadas à API até o usuário tocar)
+   - Diagnóstico claro se worker-v3.mjs ou GOOGLE_ROUTES_API_KEY ainda não estiver ativo
+   - Layout mobile 100% ajustado (sem estourar tela no campo Destino)
+   - Botão "Maps ↗" sempre gratuito (abre a rota pronta no Google Maps)
    ========================================================= */
 
-const TRANSIT_WORKER_URL = "https://voya-travel-rag-dev.cuiatec.workers.dev/transit";
-const routeCache = new Map(); // key -> { ts, data }
-const cardUiState = new Map(); // dayId -> { open, mode, destIdx, useGps, loading, error, data, lastKey }
+const WORKER_BASE = "https://voya-travel-rag-dev.cuiatec.workers.dev";
+const TRANSIT_WORKER_URL = WORKER_BASE + "/transit";
+const HEALTH_WORKER_URL = WORKER_BASE + "/health";
+
+const routeCache = new Map();
+const cardUiState = new Map();
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const clip = (s, n = 42) => {
+  const str = String(s || "").trim();
+  return str.length > n ? str.slice(0, n - 1).trimEnd() + "…" : str;
+};
 
 function haptic(ms = 12) {
   try {
@@ -63,12 +70,21 @@ function vehicleEmoji(type) {
   if (t.includes("TRAM") || t.includes("LIGHT_RAIL") || t.includes("MONORAIL")) return "🚊";
   if (t.includes("TRAIN") || t.includes("RAIL")) return "🚆";
   if (t.includes("FERRY")) return "⛴";
-  if (t.includes("BUS") || t.includes("TROLLEY")) return "🚌";
-  return "Transit" === t ? "🚇" : "🚌";
+  return "🚌";
 }
 
 function isReadableColor(hex) {
   return typeof hex === "string" && /^#[0-9a-f]{3,6}$/i.test(hex.trim());
+}
+
+async function probeWorkerHealth() {
+  try {
+    const r = await fetch(HEALTH_WORKER_URL, { cache: "no-store" });
+    if (!r.ok) return null;
+    return await r.json();
+  } catch {
+    return null;
+  }
 }
 
 export async function queryTransitRoute({ origin, destination, mode = "TRANSIT", getToken, isToday = false }) {
@@ -76,17 +92,15 @@ export async function queryTransitRoute({ origin, destination, mode = "TRANSIT",
   const cacheKey = `${originKey}|${destination}|${mode}`;
   const ttl = isToday ? 120_000 : 900_000;
   const cached = routeCache.get(cacheKey);
-  if (cached && (Date.now() - cached.ts) < ttl) {
-    return cached.data;
-  }
+  if (cached && (Date.now() - cached.ts) < ttl) return cached.data;
 
   if (!navigator.onLine) {
-    return { ok: false, code: "offline", message: "Sem conexão agora. Abra no Google Maps quando voltar o sinal." };
+    return { ok: false, code: "offline", message: "Sem conexão agora. Abra direto no Google Maps quando voltar o sinal." };
   }
 
   const token = typeof getToken === "function" ? await getToken().catch(() => null) : null;
   if (!token) {
-    return { ok: false, code: "no_auth", message: "Faça login para consultar horários ao vivo ou abra direto no Maps." };
+    return { ok: false, code: "no_auth", message: "Faça login para consultar linhas ao vivo ou abra direto no Google Maps." };
   }
 
   try {
@@ -104,20 +118,42 @@ export async function queryTransitRoute({ origin, destination, mode = "TRANSIT",
       }),
     });
     const j = await r.json().catch(() => ({}));
+
     if (r.status === 501 || j.error === "not_configured") {
       return {
         ok: false,
         code: "not_configured",
-        message: "Ative a chave GOOGLE_ROUTES_API_KEY no Worker para ver linhas e horários aqui dentro — enquanto isso, use o atalho grátis do Maps.",
+        message: "Worker v30 ativo, mas falta adicionar o secret GOOGLE_ROUTES_API_KEY na Cloudflare. Enquanto isso, use o atalho grátis do Maps.",
       };
     }
+
+    if (r.status === 401 || r.status === 404) {
+      const h = await probeWorkerHealth();
+      const ver = parseInt(String(h?.version || "0"), 10);
+      if (h && ver < 30) {
+        return {
+          ok: false,
+          code: "worker_outdated",
+          message: `Seu Cloudflare Worker ainda está na versão ${h.version} (sem a rota /transit). Publique o worker-v3.mjs e adicione GOOGLE_ROUTES_API_KEY — enquanto isso, abra grátis no Maps.`,
+        };
+      }
+      if (h && h.transitConfigured === false) {
+        return {
+          ok: false,
+          code: "not_configured",
+          message: "Falta configurar o secret GOOGLE_ROUTES_API_KEY no seu Cloudflare Worker. Enquanto isso, abra grátis no Maps.",
+        };
+      }
+    }
+
     if (!r.ok) {
-      return {
-        ok: false,
-        code: j.error || ("http_" + r.status),
-        message: j.message || "Não foi possível consultar a rota agora. Abra direto no Google Maps.",
-      };
+      const detail = j.detail ? ` (${clip(j.detail, 90)})` : "";
+      const msg = j.error === "routes_provider_error"
+        ? `A Google Routes API recusou a consulta (HTTP ${j.status || r.status}). Confira se a Routes API está ativada e sem restrição de HTTP referer na chave do Worker.${detail}`
+        : (j.message || `Não foi possível consultar a rota agora (HTTP ${r.status}). Abra direto no Google Maps.`);
+      return { ok: false, code: j.error || ("http_" + r.status), message: msg };
     }
+
     if (!j.found) {
       return {
         ok: false,
@@ -146,7 +182,7 @@ function buildDayStops({ day, agenda, placeQ, parkList }) {
     const q = String(query || "").trim();
     if (!q || seen.has(q.toLowerCase())) return;
     seen.add(q.toLowerCase());
-    stops.push({ label: String(label || q).slice(0, 64), query: q, time: time || "", done: !!done });
+    stops.push({ label: String(label || q).slice(0, 80), query: q, time: time || "", done: !!done });
   };
   for (const pk of (parkList?.(day) || [])) {
     push(pk, placeQ({ txt: pk, place: pk }, day.city), "", false);
@@ -158,12 +194,11 @@ function buildDayStops({ day, agenda, placeQ, parkList }) {
   return stops;
 }
 
-export function mountDayTransitCard({ host, day, isToday, nowHM, agenda, placeQ, parkList, getToken, showToast }) {
+export function mountDayTransitCard({ host, day, isToday, nowHM, agenda, placeQ, parkList, getToken, showToast, stateScope = "focus", defaultOpen = false }) {
   if (!host || !day) return;
   const stops = buildDayStops({ day, agenda, placeQ, parkList });
   if (!stops.length) return;
 
-  // Pick smart default destination: next pending stop today, or first stop on preview
   let defaultIdx = 0;
   if (isToday) {
     const nextIdx = stops.findIndex(s => !s.done && (!s.time || s.time >= nowHM));
@@ -172,20 +207,20 @@ export function mountDayTransitCard({ host, day, isToday, nowHM, agenda, placeQ,
     defaultIdx = 1;
   }
 
-  let st = cardUiState.get(day.id);
+  const skey = `${stateScope}:${day.id}`;
+  let st = cardUiState.get(skey);
   if (!st) {
-    // Remember last mode for this city during session
     let savedMode = "TRANSIT";
     try { savedMode = sessionStorage.getItem("v20-tmode-" + (day.city || "").toLowerCase()) || "TRANSIT"; } catch {}
     st = {
-      open: false,
+      open: !!defaultOpen,
       mode: ["TRANSIT", "WALK", "DRIVE"].includes(savedMode) ? savedMode : "TRANSIT",
       destIdx: defaultIdx,
       useGps: !!isToday,
       loading: false,
       result: null,
     };
-    cardUiState.set(day.id, st);
+    cardUiState.set(skey, st);
   }
   if (st.destIdx >= stops.length) st.destIdx = 0;
 
@@ -203,7 +238,7 @@ export function mountDayTransitCard({ host, day, isToday, nowHM, agenda, placeQ,
     const idx = st.destIdx;
     if (st.useGps) return { mode: "gps", label: "Sua localização atual (GPS)", address: "" };
     if (idx > 0 && stops[idx - 1]) {
-      return { mode: "prev", label: `Saindo de: ${stops[idx - 1].label}`, address: stops[idx - 1].query };
+      return { mode: "prev", label: `Saindo de: ${clip(stops[idx - 1].label, 34)}`, address: stops[idx - 1].query };
     }
     const cityFallback = day.city ? `Centro, ${day.city}` : "";
     return { mode: "city", label: day.city ? `Saindo de: ${day.city}` : "Origem automática", address: cityFallback };
@@ -219,25 +254,16 @@ export function mountDayTransitCard({ host, day, isToday, nowHM, agenda, placeQ,
     let originPayload = null;
     if (st.useGps) {
       const gps = await getCurrentGps();
-      if (gps) {
-        originPayload = gps;
-      } else {
-        // Fallback gracefully if GPS denied/unavailable
+      if (gps) originPayload = gps;
+      else {
         const ctxO = getOriginContext();
-        if (ctxO.address) {
-          originPayload = ctxO.address;
-        } else if (day.city) {
-          originPayload = day.city;
-        } else {
-          st.loading = false;
-          st.result = {
-            ok: false,
-            code: "no_gps",
-            message: "Não foi possível ler seu GPS agora. Toque em 'Abrir no Google Maps' para traçar a rota.",
-          };
-          draw();
-          return;
-        }
+        originPayload = ctxO.address || day.city || null;
+      }
+      if (!originPayload) {
+        st.loading = false;
+        st.result = { ok: false, code: "no_gps", message: "Não foi possível ler seu GPS agora. Toque em 'Maps ↗' para abrir a rota grátis." };
+        draw();
+        return;
       }
     } else {
       const ctxO = getOriginContext();
@@ -303,7 +329,7 @@ export function mountDayTransitCard({ host, day, isToday, nowHM, agenda, placeQ,
           <span class="v20-tr-ic">${modeIcon}</span>
           <span class="v20-tr-title">
             <b>Como chegar${target.time ? " · " + esc(target.time) : ""}</b>
-            <small>${esc(target.label)}</small>
+            <small>${esc(clip(target.label, 38))}</small>
           </span>
         </button>
         <div class="v20-tr-quick">
@@ -316,9 +342,9 @@ export function mountDayTransitCard({ host, day, isToday, nowHM, agenda, placeQ,
         <div class="v20-tr-body">
           ${stops.length > 1 ? `
             <div class="v20-tr-pick">
-              <label>Destino</label>
-              <select data-tr-dest>
-                ${stops.map((s, idx) => `<option value="${idx}" ${idx === st.destIdx ? "selected" : ""}>${s.time ? esc(s.time) + " · " : ""}${esc(s.label)}</option>`).join("")}
+              <label for="v20DestSel-${esc(stateScope)}">Destino</label>
+              <select id="v20DestSel-${esc(stateScope)}" data-tr-dest>
+                ${stops.map((s, idx) => `<option value="${idx}" ${idx === st.destIdx ? "selected" : ""}>${s.time ? esc(s.time) + " · " : ""}${esc(clip(s.label, 38))}</option>`).join("")}
               </select>
             </div>` : ""}
 

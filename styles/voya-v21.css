@@ -1528,3 +1528,289 @@ body.voya-walking-mode #tripView .wrap { padding: 0 !important; max-width: 540px
   color: var(--v-cta-ink);
   border-color: var(--v-cta-border);
 }
+
+
+/* =========================================================
+   VOYA v21.0.0 — REFINAMENTOS DE LAYOUT, LIVE UNIVERSAL,
+   HUB EXPLORAR, GOOGLE MAPS & ZERO ÍCONE GIGANTE NO CONCIERGE
+   ========================================================= */
+
+/* 1. Espaço enxuto entre o topo (nome do roteiro) e o Cartão do Dia */
+#tripView .hero .hero-inner {
+  padding: calc(8px + env(safe-area-inset-top)) 14px 8px !important;
+}
+#tripView .wrap {
+  margin: 0 auto !important;
+  padding: 6px 14px 132px !important;
+}
+#focus {
+  margin-top: 0 !important;
+}
+#focus .fghost.g1 { transform: translateY(-5px) scale(.97) !important; opacity: .78 !important; }
+#focus .fghost.g2 { transform: translateY(-10px) scale(.94) !important; opacity: .42 !important; }
+#focus .fcard {
+  margin: 8px 0 16px !important;
+}
+
+/* 2. Dock inferior translúcida: ajusta exatamente para 4 ou 5 abas sem campo sobrando */
+#tripView .tabbar {
+  display: grid !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  grid-auto-flow: row !important;
+}
+#tripView .tabbar.has-parks {
+  grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+}
+#tripView .tabbar .tab[hidden],
+#tripView .tabbar .tab[data-view="Mapa"] {
+  display: none !important;
+}
+
+/* 3. Remove o ícone gigante do Concierge dentro da tela do Concierge & nos botões */
+#cgPage .cg-head .av,
+#cgTop .cg-ask-h .av,
+#cgItems .cg-empty svg {
+  display: none !important;
+}
+#aiFromAgenda svg,
+#aiFromTypes svg {
+  width: 18px !important;
+  height: 18px !important;
+  flex: 0 0 auto !important;
+}
+
+/* 4. Cartão de Transporte no Cartão do Dia: ajuste 100% mobile no campo Destino */
+.v20-transit,
+.v20-tr-body,
+.v20-tr-pick {
+  max-width: 100% !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+}
+.v20-tr-head {
+  gap: 6px !important;
+  padding: 8px 9px !important;
+}
+.v20-tr-toggle {
+  overflow: hidden !important;
+}
+.v20-tr-pick {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) !important;
+  gap: 4px !important;
+  width: 100% !important;
+}
+.v20-tr-pick label {
+  font-size: 11px !important;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+}
+.v20-tr-pick select {
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+  padding: 8px 10px !important;
+}
+
+/* 5. Hub do Concierge na aba Explorar do Cartão do Dia */
+.v21-hub {
+  display: grid;
+  gap: 10px;
+}
+.v21-hub-acts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+}
+.v21-hact {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 42px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--soft);
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: left;
+}
+.v21-hact span { font-size: 15px; flex: 0 0 auto; }
+.v21-hact b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v21-hact.pri {
+  background: var(--v-cta-grad);
+  color: var(--v-cta-ink);
+  border-color: var(--v-cta-border);
+}
+.v21-hact.reels {
+  border-color: color-mix(in srgb, #e1306c 35%, var(--line));
+  background: color-mix(in srgb, #e1306c 9%, var(--soft));
+}
+.v21-hub-rhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.v21-hub-rhead h4 { margin: 0 !important; }
+.v21-hub-rbtn, .v21-hub-geo {
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+  border-radius: 999px;
+  padding: 4px 9px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.v21-hub-reels {
+  border-color: color-mix(in srgb, #e1306c 26%, var(--line)) !important;
+}
+.v21-r-dot {
+  width: 22px; height: 22px; border-radius: 7px;
+  background: linear-gradient(135deg, #f58529, #dd2a7b, #8134af);
+  color: #fff; font-size: 10px;
+  display: grid; place-items: center; flex: 0 0 auto;
+}
+.v21-hub-empty {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  line-height: 1.42;
+  color: var(--muted);
+}
+
+/* 6. Aba Universal "Live" (#viewLive) */
+.v21-live {
+  display: grid;
+  gap: 11px;
+  padding-bottom: 120px;
+}
+.v21-live-hero {
+  border-radius: 22px;
+  padding: 15px;
+  background:
+    radial-gradient(360px 180px at 100% 0%, color-mix(in srgb, var(--cp, #6366f1) 22%, transparent), transparent 68%),
+    var(--card);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+  display: grid;
+  gap: 10px;
+}
+.v21-live-top {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+}
+.v21-live-pill {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 4px 10px; border-radius: 999px;
+  font-size: 10.5px; font-weight: 800; letter-spacing: .07em;
+  background: color-mix(in srgb, #1ce3b5 18%, var(--soft));
+  color: var(--ink);
+  border: 1px solid color-mix(in srgb, #1ce3b5 40%, var(--line));
+}
+.v21-live-pill i {
+  width: 7px; height: 7px; border-radius: 50%; background: #10b981;
+}
+.v21-live-wx {
+  font-size: 13px; font-weight: 800; color: var(--text2);
+}
+.v21-live-city-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+}
+.v21-live-city-row h2 {
+  margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -.02em;
+}
+.v21-live-city-row small {
+  display: block; font-size: 12.5px; color: var(--muted); margin-top: 2px;
+}
+.v21-live-city-row select {
+  max-width: 155px; border-radius: 11px; border: 1px solid var(--line);
+  background: var(--soft); color: var(--ink); padding: 7px 9px; font-size: 12px; font-weight: 700;
+}
+.v21-live-park-cta {
+  width: 100%; border: 1px solid var(--v-cta-border); border-radius: 14px;
+  padding: 11px 13px; background: var(--v-cta-grad); color: var(--v-cta-ink);
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  text-align: left; cursor: pointer;
+}
+.v21-live-park-cta b { display: block; font-size: 13.5px; font-weight: 800; }
+.v21-live-park-cta small { display: block; font-size: 11.5px; opacity: .82; margin-top: 1px; }
+.v21-live-park-cta span { font-size: 13px; font-weight: 900; white-space: nowrap; }
+
+.v21-live-card {
+  border-radius: 20px;
+  padding: 14px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+}
+.v21-live-kicker {
+  font-size: 10.5px; font-weight: 800; letter-spacing: .08em; color: var(--muted);
+  margin-bottom: 8px;
+}
+.v21-live-next {
+  display: flex; align-items: center; gap: 10px;
+}
+.v21-live-time {
+  min-width: 52px; padding: 7px 8px; border-radius: 11px; text-align: center;
+  background: var(--soft); font-size: 13.5px; font-weight: 800; color: var(--blue);
+}
+.v21-live-ntxt { flex: 1; min-width: 0; }
+.v21-live-ntxt b { display: block; font-size: 15px; font-weight: 700; color: var(--ink); }
+.v21-live-ntxt small { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v21-live-done {
+  flex: 0 0 auto; min-height: 36px; padding: 0 11px; border-radius: 10px;
+  border: 1px solid var(--v-cta-border); background: var(--v-cta-grad); color: var(--v-cta-ink);
+  font-size: 12px; font-weight: 800; cursor: pointer;
+}
+.v21-live-ok { font-size: 16px; font-weight: 800; color: #10b981; }
+.v21-live-empty { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.45; }
+
+.v21-live-grid {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+}
+.v21-lbtn {
+  display: grid; gap: 2px; text-align: left;
+  padding: 12px; border-radius: 16px;
+  border: 1px solid var(--line); background: var(--card); color: var(--ink);
+  box-shadow: var(--shadow); cursor: pointer;
+}
+.v21-lbtn span { font-size: 18px; margin-bottom: 2px; }
+.v21-lbtn b { font-size: 13.5px; font-weight: 700; }
+.v21-lbtn small { font-size: 11.5px; color: var(--muted); }
+
+.v21-live-list { display: grid; gap: 6px; }
+.v21-live-row {
+  display: flex; align-items: center; gap: 8px;
+  padding: 8px 10px; border-radius: 12px; background: var(--soft);
+  font-size: 13px;
+}
+.v21-live-row.done { opacity: .52; text-decoration: line-through; }
+.v21-live-row .t { min-width: 42px; font-weight: 700; color: var(--muted); font-size: 12px; }
+.v21-live-row .tx { flex: 1; min-width: 0; }
+.v21-live-row .ckb {
+  width: 26px; height: 26px; border-radius: 8px;
+  border: 1.5px solid var(--line); background: var(--card); color: #10b981;
+  font-weight: 900; display: grid; place-items: center; cursor: pointer; flex: 0 0 auto;
+}
+
+/* 7. Google Maps status bar em #viewMapa */
+.v21-gmaps-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  margin: 0 0 8px; padding: 8px 10px; border-radius: 12px;
+  background: var(--card); border: 1px solid var(--line);
+  font-size: 12px; color: var(--text2);
+}
+.v21-gmaps-bar b { color: var(--ink); }
+.v21-gmaps-bar button {
+  flex: 0 0 auto; min-height: 32px; padding: 0 10px; border-radius: 9px;
+  border: 1px solid var(--v-cta-border); background: var(--v-cta-grad); color: var(--v-cta-ink);
+  font-size: 11.5px; font-weight: 800; cursor: pointer; white-space: nowrap;
+}
