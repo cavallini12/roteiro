@@ -1,12 +1,12 @@
-/* Roteiro / Voya v21.0.0 — service worker: offline-first + no-store + safe MIME fallback */
-const V = "roteiro-v21.0.0";
+/* Roteiro / Voya v22.0.0 — service worker: offline-first + no-store + safe MIME fallback */
+const V = "roteiro-v22.0.0";
 const API = "roteiro-api";
 const CORE = [
   "./",
   "./index.html",
   "./styles/tokens.css",
   "./app.css",
-  "./styles/voya-v21.css",
+  "./styles/voya-v22.css",
   "./app.js",
   "./money.js",
   "./js/park-engine.js",
@@ -18,9 +18,11 @@ const CORE = [
   "./js/gmaps-view.js",
   "./js/explore-hub.js",
   "./js/city-live.js",
+  "./js/trends-feed.js",
   "./js/park-live.js",
   "./js/mapa-v18.js",
   "./data/park-rag-kb.json",
+  "./data/trends-feed.json",
   "./assets/map-ioa.jpg",
   "./assets/map-mk.jpg",
   "./assets/clara-avatar.jpg",

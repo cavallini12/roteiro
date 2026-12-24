@@ -13,7 +13,8 @@ import { mountDayTransitCard } from "./js/transit-card.js";
 import { renderExploreHubHtml } from "./js/explore-hub.js";
 import { renderCityLive } from "./js/city-live.js";
 import { getGoogleMapsKey, saveGoogleMapsKeyLocal, ensureGoogleMap, renderGoogleMapData, panGoogleMapTo, setGoogleMapDark, destroyGoogleMap, isGoogleMapsActive } from "./js/gmaps-view.js";
-const APP_VERSION = "21.0.0";
+import { renderTrendsPanel } from "./js/trends-feed.js";
+const APP_VERSION = "22.0.0";
 const FIREBASE_CONFIG = {
   apiKey: "AIzaSyAWgv7yMRXnpURGJ-m6kpI-iajEYYdvD90",
   authDomain: "roteiro-eua.firebaseapp.com",
@@ -1440,8 +1441,10 @@ function aiErrMsg(err){
 }
 /* ---------- Configurar IA (global) ---------- */
 function openAISetup(){
-  $("#aiSub").textContent = "Configuração (feita uma vez)";
-  $("#aiKey").value = aiCfg.siteKey || ""; $("#aiSetupMsg").textContent = ""; $("#aiSetupMsg").className = "ai-status";
+  $("#aiSub").textContent = "Configuração global (feita uma vez para todos)";
+  $("#aiKey").value = aiCfg.siteKey || "";
+  if($("#aiMapsKey")) $("#aiMapsKey").value = aiCfg.mapsApiKey || "";
+  $("#aiSetupMsg").textContent = ""; $("#aiSetupMsg").className = "ai-status";
   showAIPane("setup"); sheet("aiSheet", true);
 }
 $$(".aiCfgBtn").forEach(b => b.onclick = openAISetup);
@@ -1450,12 +1453,16 @@ function closeAI(){ sheet("aiSheet", false); }
 $("#aiClose").onclick = closeAI; $("#aiSetupCancel").onclick = closeAI;
 $("#aiSetupSave").onclick = async () => {
   const k = $("#aiKey").value.trim();
-  if(k.length < 20){ $("#aiSetupMsg").className = "ai-status err"; $("#aiSetupMsg").textContent = "Cole a chave completa (normalmente começa com 6L)."; return; }
+  const mk = ($("#aiMapsKey")?.value || "").trim();
+  if(k.length < 20){ $("#aiSetupMsg").className = "ai-status err"; $("#aiSetupMsg").textContent = "Cole a chave completa do reCAPTCHA (normalmente começa com 6L)."; return; }
   try{
-    await fs.setDoc(fs.doc(db, "appConfig", "ia"), { siteKey:k, at:Date.now() });
+    await fs.setDoc(fs.doc(db, "appConfig", "ia"), { siteKey:k, mapsApiKey:mk, at:Date.now() }, { merge: true });
     aiCfg.siteKey = k;
+    aiCfg.mapsApiKey = mk;
+    destroyGoogleMap();
+    if(mp.map){ try{ mp.map.remove(); }catch{} mp.map = null; }
     $("#aiSetupMsg").className = "ai-status";
-    $("#aiSetupMsg").textContent = aiReady && aiKeyUsed && aiKeyUsed!==k ? "✓ Chave salva. Recarregue a página para usar a nova chave." : "✓ Chave salva para todos.";
+    $("#aiSetupMsg").textContent = "✓ Configurações salvas na nuvem para todos os amigos" + (mk ? " (IA + Google Maps ativos)." : ".");
     if(editing && !(aiReady && aiKeyUsed!==k)){ showAIPane("main"); drawAIForm(); }
   }catch(err){ $("#aiSetupMsg").className = "ai-status err"; $("#aiSetupMsg").textContent = "Erro ao salvar: " + (err.code || err.message); }
 };
@@ -6864,10 +6871,16 @@ function v21DrawGMapsBar() {
   if (!bar) return;
   const key = getGoogleMapsKey(aiCfg?.mapsApiKey);
   const usingG = !!key && isGoogleMapsActive();
+  const isAdmin = !trip || trip.owner === user?.uid;
+  if (usingG && !isAdmin) {
+    bar.innerHTML = `<span>🗺 <b>Google Maps</b> · Radar do grupo pronto</span>`;
+    return;
+  }
   bar.innerHTML = usingG
-    ? `<span>🗺 <b>Google Maps ativo</b> · 1 instância em memória</span><button type="button" id="v21GKeyBtn">Chave</button>`
-    : `<span>🗺 Mapa padrão (OpenFreeMap) · <b>Google Maps opcional</b></span><button type="button" id="v21GKeyBtn">🔑 Ativar Google Maps</button>`;
-  bar.querySelector("#v21GKeyBtn").onclick = () => { v17Haptic(); v21PromptGoogleMapsKey(); };
+    ? `<span>🗺 <b>Google Maps ativo</b> · compartilhado com o grupo</span><button type="button" id="v21GKeyBtn">Configurar</button>`
+    : `<span>🗺 Mapa padrão · <b>Google Maps disponível</b></span>${isAdmin ? `<button type="button" id="v21GKeyBtn">🔑 Ativar Google Maps</button>` : ""}`;
+  const btn = bar.querySelector("#v21GKeyBtn");
+  if (btn) btn.onclick = () => { v17Haptic(); openAISetup(); };
 }
 
 const v21MpShowBase = mpShow;
@@ -6968,6 +6981,93 @@ closeTrip = function() {
 };
 
 v21SyncDockColumns();
+
+/* =========================================================
+   v22.0.0 — MURAL DE REELS COM ABA "EM ALTA / NOVIDADES" (PRO)
+   ========================================================= */
+let v22MuralTab = "mine";
+
+(function setupV22ReelsTrends() {
+  const sheetEl = $("#tipMurSheet");
+  if (!sheetEl || $("#v22MurTabs")) return;
+  const h2 = sheetEl.querySelector("h2");
+  if (h2) h2.textContent = "Reels & Novidades";
+
+  const tabs = document.createElement("nav");
+  tabs.id = "v22MurTabs";
+  tabs.className = "v22-mur-tabs";
+  tabs.innerHTML = `
+    <button type="button" class="on" data-v22mt="mine">🎬 Minhas Dicas</button>
+    <button type="button" data-v22mt="trends">🔥 Em Alta <span class="v22-pro-pill">PRO</span></button>
+  `;
+  (h2 || sheetEl.firstElementChild).after(tabs);
+
+  const trendsBox = document.createElement("div");
+  trendsBox.id = "v22TrendsHost";
+  trendsBox.className = "hidden";
+  $("#tmList")?.after(trendsBox);
+
+  tabs.addEventListener("click", e => {
+    const b = e.target.closest("[data-v22mt]");
+    if (!b) return;
+    v17Haptic(10);
+    v22SetMuralTab(b.dataset.v22mt);
+  });
+})();
+
+function v22SetMuralTab(tab) {
+  v22MuralTab = tab === "trends" ? "trends" : "mine";
+  $$("#v22MurTabs button").forEach(b => b.classList.toggle("on", b.dataset.v22mt === v22MuralTab));
+  const isTrends = v22MuralTab === "trends";
+  ["#tmDetect", "#tipMurSheet .tip-form", "#tmBg", "#tmCities", "#tmList"].forEach(sel => {
+    const el = $(sel);
+    if (el) el.classList.toggle("hidden", isTrends);
+  });
+  const tHost = $("#v22TrendsHost");
+  if (!tHost) return;
+  tHost.classList.toggle("hidden", !isTrends);
+  if (isTrends) {
+    renderTrendsPanel({
+      container: tHost,
+      tripCities: cityNames(),
+      tripParks: [...new Set(days.flatMap(d => parkList(d)))],
+      days,
+      focusDayId: focusDay,
+      shortDate,
+      onAddToDay: async (dayId, item) => {
+        const d = days.find(x => x.id === dayId);
+        if (!d) return;
+        const nextItem = {
+          id: uid("h"),
+          t: "",
+          txt: item.title.slice(0, 120),
+          ...(item.place ? { place: item.place } : {}),
+        };
+        const nextAg = [...(d.agenda || []), nextItem];
+        try {
+          await api.save({ ...d, agenda: nextAg, by: meId(), at: Date.now() });
+          toast(`✓ Adicionado em ${shortDate(dayId)} (${d.city})`);
+        } catch (err) {
+          toast("Não foi possível salvar: " + (err.code || err.message));
+        }
+      },
+    });
+  }
+}
+
+const v22OpenMuralBase = openTipMural;
+openTipMural = function(initialTab = "mine") {
+  v22OpenMuralBase();
+  v22SetMuralTab(initialTab === "trends" ? "trends" : "mine");
+};
+
+$("#focus")?.addEventListener("click", e => {
+  const trBtn = e.target.closest('[data-hub="trends"]');
+  if (trBtn) {
+    v17Haptic(12);
+    openTipMural("trends");
+  }
+});
 
 boot();
 setTimeout(checkUpdate, 4000);

@@ -40,7 +40,7 @@ export function renderExploreHubHtml({
       </button>
       <button type="button" class="v21-hact reels" data-hub="reels">
         <span>🎬</span>
-        <b>Dicas dos Reels</b>
+        <b>Reels & Em Alta</b>
       </button>
       <button type="button" class="v21-hact" data-hub="map">
         <span>🗺</span>
@@ -64,7 +64,7 @@ export function renderExploreHubHtml({
     <div class="near-box v21-hub-reels">
       <div class="v21-hub-rhead">
         <h4>🎬 Dicas dos Reels por perto</h4>
-        <button type="button" class="v21-hub-rbtn" data-hub="reels">${reelsTips.length ? "Ver todos" : "+ Importar Reel"}</button>
+        <div style="display:flex;gap:5px"><button type="button" class="v21-hub-rbtn" data-hub="trends">🔥 Em Alta</button><button type="button" class="v21-hub-rbtn" data-hub="reels">${reelsTips.length ? "Ver todos" : "+ Reel"}</button></div>
       </div>
       ${reelsTips.length
         ? reelsTips.map(x => `

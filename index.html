@@ -14,9 +14,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Voya">
 <script>(function(){var t=localStorage.getItem("tema")||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");document.documentElement.dataset.theme=t;})();</script>
-<link rel="stylesheet" href="styles/tokens.css?v=21.0.0">
-<link rel="stylesheet" href="app.css?v=21.0.0">
-<link rel="stylesheet" href="styles/voya-v21.css?v=21.0.0">
+<link rel="stylesheet" href="styles/tokens.css?v=22.0.0">
+<link rel="stylesheet" href="app.css?v=22.0.0">
+<link rel="stylesheet" href="styles/voya-v22.css?v=22.0.0">
 </head>
 <body>
 <div id="bootView" class="splash" role="status" aria-live="polite">
@@ -372,7 +372,11 @@
       <li>No Firebase: <b>Segurança → App Check</b> → registre o app Web com <b>reCAPTCHA Enterprise</b>.</li>
       <li>No Firebase: <b>AI Services → AI Logic</b> → <b>Gemini Developer API</b>.</li>
     </ol>
+    <label class="label" for="aiKey" style="margin-top:8px">Chave do site reCAPTCHA (IA Gemini)</label>
     <input type="text" id="aiKey" placeholder="Chave do site (começa com 6L…)">
+    <label class="label" for="aiMapsKey" style="margin-top:12px">Google Maps JavaScript API (opcional · vale para todos os amigos)</label>
+    <input type="text" id="aiMapsKey" placeholder="Chave do Google Maps (começa com AIza…)">
+    <div class="hint" style="margin-top:4px">Restrinja esta chave ao seu domínio no Google Cloud. Seus amigos não precisarão digitar nenhuma API.</div>
     <div class="ai-status" id="aiSetupMsg"></div>
     <div class="actions">
       <button class="btn ghost" id="aiSetupCancel">Fechar</button>
@@ -441,6 +445,6 @@
   </div>
 </aside>
 <div class="toast" id="toast"></div>
-<script type="module" src="app.js?v=21.0.0"></script>
+<script type="module" src="app.js?v=22.0.0"></script>
 </body>
 </html>
