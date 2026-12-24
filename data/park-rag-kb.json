@@ -1,0 +1,2727 @@
+{
+  "version": "2.0.0",
+  "updatedAt": "2026-12-23",
+  "description": "Base tática local do Voya Park Intelligence (camada offline-first do RAG híbrido).",
+  "crisisPlaybooks": {
+    "rain_storm": {
+      "id": "playbook:rain_storm",
+      "title": "Tempestade / Raios no Parque",
+      "urgency": "URGENT",
+      "voiceLead": "Chuva ou raios detectados: atrações abertas suspendem a operação. Vamos priorizar experiências cobertas com ar-condicionado ou adiantar a refeição.",
+      "tactics": [
+        "Montanhas-russas e atrações externas param quando há raios em raio de ~10 milhas, mesmo antes da chuva cair.",
+        "Evite correr para a loja da entrada: restaurantes Quick-Service com Mobile Order ou shows longos absorvem a chuva com conforto.",
+        "Fique de olho na reabertura: assim que o tempo firma, quem já estiver perto das atrações externas pega fila muito abaixo da média."
+      ],
+      "ragTags": [
+        "crisis:rain",
+        "weather:rain",
+        "indoor:priority"
+      ]
+    },
+    "ride_down": {
+      "id": "playbook:ride_down",
+      "title": "Atração Parada Temporariamente (Down)",
+      "urgency": "OPPORTUNITY",
+      "voiceLead": "A atração parou temporariamente. Vamos pivotar imediatamente para a melhor alternativa na mesma área sem queimar deslocamento.",
+      "tactics": [
+        "Se você já estiver na fila e receber Multiple Experience Pass (Disney), guarde para usar na reabertura ou em outra concorrida.",
+        "Se ainda não entrou na fila, não espere na porta: faça uma atração vizinha curta e monitore o status pelo guia.",
+        "Atrações que acabam de reabrir após downtime costumam ficar 15 a 25 minutos com fila 40% menor."
+      ],
+      "ragTags": [
+        "crisis:ride_down",
+        "pivot:nearby"
+      ]
+    },
+    "high_heat": {
+      "id": "playbook:high_heat",
+      "title": "Calor Intenso / Índice UV Alto",
+      "urgency": "NORMAL",
+      "voiceLead": "Sensação térmica elevada agora. Vamos alternar para atrações com fila interna climatizada ou um show sentado para recuperar o fôlego.",
+      "tactics": [
+        "Peça copos de água gelada gratuitos (ice water) em qualquer balcão Quick-Service na Disney e na Universal.",
+        "Entre 12h e 15h30, evite filas totalmente expostas ao sol e priorize shows longos ou dark rides climatizadas.",
+        "Se estiver com crianças, reduza o ritmo para 1 atração forte + 1 pausa coberta."
+      ],
+      "ragTags": [
+        "crisis:heat",
+        "indoor:ac",
+        "hydration"
+      ]
+    },
+    "tired_group": {
+      "id": "playbook:tired_group",
+      "title": "Recuperação de Energia do Grupo",
+      "urgency": "NORMAL",
+      "voiceLead": "Ritmo puxado até aqui. Recomendo uma pausa inteligente: show sentado com ar-condicionado ou passeio tranquilo sem caminhar longe.",
+      "tactics": [
+        "Uma pausa planejada de 30 minutos sentado no ar-condicionado rende 2 horas extras de disposição à noite.",
+        "Evite cruzar o parque cansado: resolva descanso, banheiro e lanche na mesma área atual.",
+        "Se for fazer Mobile Order, faça o pedido ainda sentado antes de levantar."
+      ],
+      "ragTags": [
+        "crisis:tired",
+        "rest:ac",
+        "pace:recovery"
+      ]
+    },
+    "hungry_now": {
+      "id": "playbook:hungry_now",
+      "title": "Almoço / Lanche Rápido Sem Perder 1 Hora",
+      "urgency": "NORMAL",
+      "voiceLead": "Vamos comer bem sem pegar fila de caixa: faça Mobile Order agora enquanto caminha até o restaurante recomendado da área.",
+      "tactics": [
+        "Entre 12h15 e 13h45 os balcões lotam; pedir pelo app 15 minutos antes garante retirada quase imediata.",
+        "Toque em 'Estou aqui / Prepare my order' cerca de 5 minutos antes de chegar ao restaurante.",
+        "Em dias cheios, um adulto busca a bandeja enquanto o resto do grupo já garante a mesa."
+      ],
+      "ragTags": [
+        "crisis:hungry",
+        "dining:mobile_order"
+      ]
+    },
+    "anchor_soon": {
+      "id": "playbook:anchor_soon",
+      "title": "Proteção de Compromisso Fixo",
+      "urgency": "URGENT",
+      "voiceLead": "Seu próximo compromisso está chegando. Melhor ir direto com folga e aproveitar para banheiro e água no caminho.",
+      "tactics": [
+        "Restaurantes Table-Service costumam tolerar até 15 minutos, mas o check-in pelo app abre 20 minutos antes.",
+        "Para shows grandes e desfiles, bons lugares esgotam 20 a 30 minutos antes do início."
+      ],
+      "ragTags": [
+        "anchor:protect",
+        "timing:buffer"
+      ]
+    },
+    "safety_alert": {
+      "id": "playbook:safety_alert",
+      "title": "Alerta Oficial de Segurança",
+      "urgency": "URGENT",
+      "voiceLead": "Alerta oficial ativo no parque. Siga imediatamente as orientações dos funcionários e procure abrigo coberto.",
+      "tactics": [
+        "Recomendações automáticas suspensas até a normalização oficial.",
+        "Procure áreas internas fechadas (restaurantes, teatros ou lojas grandes) longe de estruturas metálicas."
+      ],
+      "ragTags": [
+        "crisis:safety",
+        "official:alert"
+      ]
+    }
+  },
+  "parks": [
+    {
+      "id": "mk",
+      "name": "Magic Kingdom",
+      "aliases": [
+        "magic kingdom",
+        "mk",
+        "disney magic kingdom"
+      ],
+      "resort": "Walt Disney World",
+      "theme": {
+        "primary": "#263e80",
+        "accent": "#c89b3c"
+      },
+      "defaultOpen": "09:00",
+      "defaultClose": "22:00",
+      "ropeDropStrategy": "Sem Early Entry, evite correr direto para Seven Dwarfs (já abre com fila de hóspedes). Comece por Adventureland/Liberty Square (Jungle Cruise -> Pirates -> Haunted Mansion) ou Tomorrowland (Space Mountain) e deixe Fantasyland para após 19h.",
+      "rainStrategy": "Fantasyland e Liberty Square brilham na chuva: Mickey's PhilharMagic, Haunted Mansion, Pirates of the Caribbean e It's a Small World operam normalmente.",
+      "lands": [
+        "Main Street",
+        "Adventureland",
+        "Frontierland",
+        "Liberty Square",
+        "Fantasyland",
+        "Tomorrowland"
+      ],
+      "walkMatrix": {
+        "Main Street": {
+          "Main Street": 2,
+          "Adventureland": 5,
+          "Frontierland": 7,
+          "Liberty Square": 6,
+          "Fantasyland": 7,
+          "Tomorrowland": 5
+        },
+        "Adventureland": {
+          "Main Street": 5,
+          "Adventureland": 3,
+          "Frontierland": 4,
+          "Liberty Square": 5,
+          "Fantasyland": 8,
+          "Tomorrowland": 10
+        },
+        "Frontierland": {
+          "Main Street": 7,
+          "Adventureland": 4,
+          "Frontierland": 3,
+          "Liberty Square": 4,
+          "Fantasyland": 7,
+          "Tomorrowland": 11
+        },
+        "Liberty Square": {
+          "Main Street": 6,
+          "Adventureland": 5,
+          "Frontierland": 4,
+          "Liberty Square": 2,
+          "Fantasyland": 4,
+          "Tomorrowland": 9
+        },
+        "Fantasyland": {
+          "Main Street": 7,
+          "Adventureland": 8,
+          "Frontierland": 7,
+          "Liberty Square": 4,
+          "Fantasyland": 4,
+          "Tomorrowland": 6
+        },
+        "Tomorrowland": {
+          "Main Street": 5,
+          "Adventureland": 10,
+          "Frontierland": 11,
+          "Liberty Square": 9,
+          "Fantasyland": 6,
+          "Tomorrowland": 3
+        }
+      },
+      "diningSpots": {
+        "Fantasyland": {
+          "name": "Pinocchio Village Haus",
+          "mobileOrder": true,
+          "ac": true,
+          "tip": "Peça mesa no andar superior ou virada para a área interna do It's a Small World."
+        },
+        "Liberty Square": {
+          "name": "Columbia Harbour House",
+          "mobileOrder": true,
+          "ac": true,
+          "tip": "Melhor refúgio climatizado do parque: suba para o 2º andar, quase sempre há mesas vazias."
+        },
+        "Tomorrowland": {
+          "name": "Cosmic Ray's Starlight Café",
+          "mobileOrder": true,
+          "ac": true,
+          "tip": "Grande capacidade e ar-condicionado forte; faça Mobile Order antes de chegar."
+        },
+        "Adventureland": {
+          "name": "Aloha Isle / Skipper Canteen",
+          "mobileOrder": true,
+          "ac": false,
+          "tip": "Mobile Order no Aloha Isle evita 15 min de fila pelo Dole Whip."
+        }
+      },
+      "coolDownSpots": {
+        "Tomorrowland": "Carousel of Progress ou PeopleMover — 20 min sentado na sombra/ar-condicionado quase sem fila.",
+        "Fantasyland": "Mickey's PhilharMagic — teatro 4D gelado com filas curtas mesmo no pico da tarde.",
+        "Liberty Square": "Hall of Presidents ou 2º andar do Columbia Harbour House — silêncio e ar-condicionado."
+      },
+      "rides": [
+        {
+          "id": "mk_7dmt",
+          "name": "Seven Dwarfs Mine Train",
+          "aliases": [
+            "seven dwarfs",
+            "mine train",
+            "sete anoes"
+          ],
+          "land": "Fantasyland",
+          "durationMin": 5,
+          "indoor": false,
+          "weatherSensitive": true,
+          "wet": false,
+          "thrill": 2,
+          "heightCm": 97,
+          "singleRider": false,
+          "childSwap": true,
+          "lockers": "none",
+          "priorityDefault": true,
+          "waitCurve": {
+            "9": 55,
+            "10": 65,
+            "11": 75,
+            "12": 75,
+            "13": 70,
+            "14": 70,
+            "15": 65,
+            "16": 65,
+            "17": 60,
+            "18": 55,
+            "19": 50,
+            "20": 45,
+            "21": 35
+          },
+          "tips": [
+            "Fila cai muito nos últimos 30 min antes do fechamento ou durante os fogos.",
+            "Possui Rider Switch (Child Swap): avise o Cast Member logo na entrada da fila."
+          ],
+          "ragTags": [
+            "park:mk",
+            "ride:7dmt",
+            "weather:outdoor",
+            "tip:child_swap"
+          ]
+        },
+        {
+          "id": "mk_tron",
+          "name": "TRON Lightcycle / Run",
+          "aliases": [
+            "tron",
+            "tron lightcycle"
+          ],
+          "land": "Tomorrowland",
+          "durationMin": 5,
+          "indoor": true,
+          "weatherSensitive": false,
+          "wet": false,
+          "thrill": 3,
+          "heightCm": 122,
+          "singleRider": false,
+          "childSwap": true,
+          "lockers": "free_mandatory",
+          "priorityDefault": true,
+          "waitCurve": {
+            "9": 65,
+            "10": 75,
+            "11": 80,
+            "12": 80,
+            "13": 75,
+            "14": 70,
+            "15": 65,
+            "16": 65,
+            "17": 65,
+            "18": 70,
+            "19": 75,
+            "20": 70,
+            "21": 55
+          },
+          "tips": [
+            "Armários gratuitos obrigatórios dentro da fila (ativados com MagicBand ou ingresso físico) — leve só celular no compartimento da moto.",
+            "À noite o visual sob a cobertura iluminada é muito melhor; teste o assento de demonstração na entrada antes de encarar a fila."
+          ],
+          "ragTags": [
+            "park:mk",
+            "ride:tron",
+            "tip:lockers",
+            "tip:night"
+          ]
+        },
+        {
+          "id": "mk_peter",
+          "name": "Peter Pan’s Flight",
+          "aliases": [
+            "peter pan",
+            "peter pans flight"
+          ],
+          "land": "Fantasyland",
+          "durationMin": 5,
+          "indoor": true,
+          "weatherSensitive": false,
+          "wet": false,
+          "thrill": 1,
+          "heightCm": 0,
+          "singleRider": false,
+          "childSwap": false,
+          "lockers": "none",
+          "priorityDefault": false,
+          "waitCurve": {
+            "9": 35,
+            "10": 50,
+            "11": 60,
+            "12": 65,
+            "13": 60,
+            "14": 60,
+            "15": 55,
+            "16": 55,
+            "17": 50,
+            "18": 45,
+            "19": 40,
+            "20": 35,
+            "21": 25
+          },
+          "tips": [
+            "Fila standby tem sala interativa climatizada no quarto das crianças, mas raramente compensa acima de 45 min.",
+            "Excelente opção na chuva por ser 100% coberta."
+          ],
+          "ragTags": [
+            "park:mk",
+            "ride:peter_pan",
+            "indoor:yes"
+          ]
+        },
+        {
+          "id": "mk_space",
+          "name": "Space Mountain",
+          "aliases": [
+            "space mountain"
+          ],
+          "land": "Tomorrowland",
+          "durationMin": 5,
+          "indoor": true,
+          "weatherSensitive": false,
+          "wet": false,
+          "thrill": 3,
+          "heightCm": 112,
+          "singleRider": false,
+          "childSwap": true,
+          "lockers": "none",
+          "priorityDefault": false,
+          "waitCurve": {
+            "9": 25,
+            "10": 40,
+            "11": 50,
+            "12": 55,
+            "13": 55,
+            "14": 50,
+            "15": 50,
+            "16": 45,
+            "17": 40,
+            "18": 35,
+            "19": 30,
+            "20": 25,
+            "21": 20
+          },
+          "tips": [
+            "100% interna e no escuro — ótima fuga de chuva e calor.",
+            "Chacoalha bastante: segure óculos/boné e guarde bolsas entre as pernas."
+          ],
+          "ragTags": [
+            "park:mk",
+            "ride:space_mountain",
+            "indoor:yes"
+          ]
+        },
+        {
+          "id": "mk_peoplemover",
+          "name": "PeopleMover",
+          "aliases": [
+            "peoplemover",
+            "tomorrowland transit"
+          ],
+          "land": "Tomorrowland",
+          "durationMin": 10,
+          "indoor": false,
+          "weatherSensitive": true,
+          "wet": false,
+          "thrill": 1,
+          "heightCm": 0,
+          "singleRider": false,
+          "childSwap": false,
+          "lockers": "none",
+          "priorityDefault": false,
+          "waitCurve": {
+            "9": 5,
+            "10": 10,
+            "11": 15,
+            "12": 15,
+            "13": 15,
+            "14": 15,
+            "15": 15,
+            "16": 15,
+            "17": 10,
+            "18": 10,
+            "19": 10,
+            "20": 10,
+            "21": 5
+          },
+          "tips": [
+            "Melhor pausa estratégica do parque: 10 min sentado na brisa passando por dentro da Space Mountain.",
+            "Fila anda continuamente — mesmo parecendo longa, raramente passa de 12 minutos."
+          ],
+          "ragTags": [
+            "park:mk",
+            "ride:peoplemover",
+            "rest:yes"
+          ]
+        },
+        {
+          "id": "mk_haunted",
+          "name": "Haunted Mansion",
+          "aliases": [
+            "haunted mansion",
+            "mansao mal assombrada"
+          ],
+          "land": "Liberty Square",
+          "durationMin": 8,
+          "indoor": true,
+          "weatherSensitive": false,
+          "wet": false,
+          "thrill": 1,
+          "heightCm": 0,
+          "singleRider": false,
+          "childSwap": false,
+          "lockers": "none",
+          "priorityDefault": false,
+          "waitCurve": {
+            "9": 20,
+            "10": 35,
+            "11": 45,
+            "12": 50,
+            "13": 50,
+            "14": 45,
+            "15": 45,
+            "16": 40,
+            "17": 35,
+            "18": 30,
+            "19": 25,
+            "20": 20,
+            "21": 15
+          },
+          "tips": [
+            "Se o tempo marcado for '13 min', significa que está praticamente sem fila (brincadeira da Disney).",
+            "Após a sala que estica, fique à direita para sair primeiro rumo ao embarque."
+          ],
+          "ragTags": [
+            "park:mk",
+            "ride:haunted_mansion",
+            "indoor:yes"
+          ]
+        },
+        {
+          "id": "mk_pirates",
+          "name": "Pirates of the Caribbean",
+          "aliases": [
+            "pirates",
+            "piratas do caribe"
+          ],
+          "land": "Adventureland",
+          "durationMin": 10,
+          "indoor": true,
+          "weatherSensitive": false,
+          "wet": false,
+          "thrill": 1,
+          "heightCm": 0,
+          "singleRider": false,
+          "childSwap": false,
+          "lockers": "none",
+          "priorityDefault": false,
+          "waitCurve": {
+            "9": 15,
+            "10": 25,
+            "11": 35,
+            "12": 40,
+            "13": 45,
+            "14": 40,
+            "15": 40,
+            "16": 35,
+            "17": 30,
+            "18": 25,
+            "19": 20,
+            "20": 15,
+            "21": 10
+          },
+          "tips": [
+            "Fila interna gelada e capacidade altíssima — excelente para o pico de calor das 13h–15h.",
+            "Tem uma quedinha pequena no escuro, mas quase não molha."
+          ],
+          "ragTags": [
+            "park:mk",
+            "ride:pirates",
+            "indoor:yes",
+            "rest:ac"
+          ]
+        },
+        {
+          "id": "mk_jungle",
+          "name": "Jungle Cruise",
+          "aliases": [
+            "jungle cruise"
+          ],
+          "land": "Adventureland",
+          "durationMin": 10,
+          "indoor": false,
+          "weatherSensitive": true,
+          "wet": false,
+          "thrill": 1,
+          "heightCm": 0,
+          "singleRider": false,
+          "childSwap": false,
+          "lockers": "none",
+          "priorityDefault": false,
+          "waitCurve": {
+            "9": 30,
+            "10": 45,
+            "11": 55,
+            "12": 60,
+            "13": 55,
+            "14": 55,
+            "15": 50,
+            "16": 50,
+            "17": 45,
+            "18": 40,
+            "19": 35,
+            "20": 30,
+            "21": 20
+          },
+          "tips": [
+            "Fila fica quente e lenta no meio da tarde; faça logo cedo ou depois das 19h.",
+            "O passeio à noite tem clima diferente e piadas próprias dos skippers."
+          ],
+          "ragTags": [
+            "park:mk",
+            "ride:jungle_cruise",
+            "weather:outdoor"
+          ]
+        },
+        {
+          "id": "mk_philhar",
+          "name": "Mickey’s PhilharMagic",
+          "aliases": [
+            "philharmagic",
+            "mickeys philharmagic"
+          ],
+          "land": "Fantasyland",
+          "durationMin": 15,
+          "indoor": true,
+          "weatherSensitive": false,
+          "wet": false,
+          "thrill": 1,
+          "heightCm": 0,
+          "singleRider": false,
+          "childSwap": false,
+          "lockers": "none",
+          "priorityDefault": false,
+          "waitCurve": {
+            "9": 10,
+            "10": 10,
+            "11": 15,
+            "12": 15,
+            "13": 20,
+            "14": 20,
+            "15": 15,
+            "16": 15,
+            "17": 15,
+            "18": 10,
+            "19": 10,
+            "20": 10,
+            "21": 5
+          },
+          "tips": [
+            "Show 4D perfeito para descansar as pernas no ar-condicionado quando o grupo cansar ou chover.",
+            "Sente no meio para trás para aproveitar melhor a tela panorâmica."
+          ],
+          "ragTags": [
+            "park:mk",
+            "ride:philharmagic",
+            "indoor:yes",
+            "rest:ac"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ioa",
+      "name": "Islands of Adventure",
+      "aliases": [
+        "islands of adventure",
+        "ioa",
+        "islands"
+      ],
+      "resort": "Universal Orlando",
+      "theme": {
+        "primary": "#244e3c",
+        "accent": "#d97736"
+      },
+      "defaultOpen": "09:00",
+      "defaultClose": "21:00",
+      "ropeDropStrategy": "Hagrid's sempre concentra a multidão na abertura. Se não tiver Early Park Admission, comece pela VelociCoaster ou Forbidden Journey enquanto o fluxo vai todo para Hogsmeade, e pegue Hagrid's no meio da tarde (queda pós-almoço) ou no último minuto antes de fechar.",
+      "rainStrategy": "Spider-Man, Forbidden Journey e Cat in the Hat continuam operando normalmente quando raios fecham VelociCoaster, Hagrid's e Hulk.",
+      "lands": [
+        "Port of Entry",
+        "Marvel",
+        "Toon Lagoon",
+        "Jurassic Park",
+        "Hogsmeade",
+        "Seuss Landing"
+      ],
+      "walkMatrix": {
+        "Port of Entry": {
+          "Port of Entry": 2,
+          "Marvel": 4,
+          "Toon Lagoon": 7,
+          "Jurassic Park": 10,
+          "Hogsmeade": 9,
+          "Seuss Landing": 4
+        },
+        "Marvel": {
+          "Port of Entry": 4,
+          "Marvel": 2,
+          "Toon Lagoon": 4,
+          "Jurassic Park": 7,
+          "Hogsmeade": 11,
+          "Seuss Landing": 8
+        },
+        "Toon Lagoon": {
+          "Port of Entry": 7,
+          "Marvel": 4,
+          "Toon Lagoon": 2,
+          "Jurassic Park": 4,
+          "Hogsmeade": 8,
+          "Seuss Landing": 11
+        },
+        "Jurassic Park": {
+          "Port of Entry": 10,
+          "Marvel": 7,
+          "Toon Lagoon": 4,
+          "Jurassic Park": 3,
+          "Hogsmeade": 4,
+          "Seuss Landing": 8
+        },
+        "Hogsmeade": {
+          "Port of Entry": 9,
+          "Marvel": 11,
+          "Toon Lagoon": 8,
+          "Jurassic Park": 4,
+          "Hogsmeade": 3,
+          "Seuss Landing": 5
+        },
+        "Seuss Landing": {
+          "Port of Entry": 4,
+          "Marvel": 8,
+          "Toon Lagoon": 11,
+          "Jurassic Park": 8,
+          "Hogsmeade": 5,
+          "Seuss Landing": 2
+        }
+      },
+      "diningSpots": {
+        "Hogsmeade": {
+          "name": "Three Broomsticks",
+          "mobileOrder": true,
+          "ac": true,
+          "tip": "Peça pela janela do Mobile Order antes das 11h45; o pátio dos fundos tem vista direta para a VelociCoaster."
+        },
+        "Jurassic Park": {
+          "name": "Thunder Falls Terrace",
+          "mobileOrder": true,
+          "ac": true,
+          "tip": "Comida excelente (frango/costela), ar-condicionado e bem menos fila que Three Broomsticks."
+        },
+        "Marvel": {
+          "name": "Cafe 4",
+          "mobileOrder": true,
+          "ac": true,
+          "tip": "Rápido para pizzas/massas e ótimo abrigo quando chove em Marvel."
+        }
+      },
+      "coolDownSpots": {
+        "Jurassic Park": "Jurassic Park Discovery Center — andar térreo climatizado com ovos de dinossauro e banheiros tranquilos.",
+        "Hogsmeade": "Three Broomsticks ou Hogwarts Express (com ingresso Park-to-Park).",
+        "Marvel": "The Amazing Adventures of Spider-Man — fila toda coberta com ar-condicionado."
+      },
+      "rides": [
+        {
+          "id": "ioa_hagrid",
+          "name": "Hagrid’s Magical Creatures Motorbike Adventure",
+          "aliases": [
+            "hagrid",
+            "hagrids",
+            "motorbike"
+          ],
+          "land": "Hogsmeade",
+          "durationMin": 7,
+          "indoor": false,
+          "weatherSensitive": true,
+          "wet": false,
+          "thrill": 3,
+          "heightCm": 122,
+          "singleRider": true,
+          "childSwap": true,
+          "lockers": "free_mandatory",
+          "priorityDefault": true,
+          "waitCurve": {
+            "9": 85,
+            "10": 95,
+            "11": 90,
+            "12": 80,
+            "13": 75,
+            "14": 70,
+            "15": 75,
+            "16": 75,
+            "17": 70,
+            "18": 65,
+            "19": 60,
+            "20": 55,
+            "21": 45
+          },
+          "tips": [
+            "Armários gratuitos obrigatórios na entrada (bolsas/mochilas não entram); bolsos com zíper para celular são permitidos.",
+            "Single Rider costuma abrir/fechar intermitentemente e nem sempre compensa tanto porque os carrinhos têm 2 lugares — prefira quando a fila normal passar de 80 min.",
+            "Moto tem visão melhor que o sidecar; vale entrar nos últimos 10 min antes do parque fechar."
+          ],
+          "ragTags": [
+            "park:ioa",
+            "ride:hagrid",
+            "tip:lockers",
+            "weather:outdoor",
+            "tip:single_rider"
+          ]
+        },
+        {
+          "id": "ioa_veloci",
+          "name": "Jurassic World VelociCoaster",
+          "aliases": [
+            "velocicoaster",
+            "veloci"
+          ],
+          "land": "Jurassic Park",
+          "durationMin": 5,
+          "indoor": false,
+          "weatherSensitive": true,
+          "wet": false,
+          "thrill": 3,
+          "heightCm": 130,
+          "singleRider": true,
+          "childSwap": true,
+          "lockers": "free_inside_queue",
+          "priorityDefault": true,
+          "waitCurve": {
+            "9": 35,
+            "10": 50,
+            "11": 55,
+            "12": 55,
+            "13": 50,
+            "14": 45,
+            "15": 45,
+            "16": 45,
+            "17": 40,
+            "18": 35,
+            "19": 35,
+            "20": 30,
+            "21": 25
+          },
+          "tips": [
+            "Armários gratuitos de dupla face ficam DENTRO da fila — não precisa parar antes da entrada, mas há detector de metais (bolsos 100% vazios).",
+            "Quando a fila cai para <=30 min é oportunidade rara para o nível da atração.",
+            "Child Swap fica em uma sala climatizada logo antes do embarque."
+          ],
+          "ragTags": [
+            "park:ioa",
+            "ride:velocicoaster",
+            "tip:lockers",
+            "tip:child_swap",
+            "weather:outdoor"
+          ]
+        },
+        {
+          "id": "ioa_forbidden",
+          "name": "Harry Potter and the Forbidden Journey",
+          "aliases": [
+            "forbidden journey",
+            "castelo hogwarts"
+          ],
+          "land": "Hogsmeade",
+          "durationMin": 7,
+          "indoor": true,
+          "weatherSensitive": false,
+          "wet": false,
+          "thrill": 2,
+          "heightCm": 122,
+          "singleRider": true,
+          "childSwap": true,
+          "lockers": "free_mandatory",
+          "priorityDefault": false,
+          "waitCurve": {
+            "9": 25,
+            "10": 40,
+            "11": 50,
+            "12": 50,
+            "13": 45,
+            "14": 45,
+            "15": 40,
+            "16": 35,
+            "17": 30,
+            "18": 25,
+            "19": 20,
+            "20": 15,
+            "21": 15
+          },
+          "tips": [
+            "100% dentro do castelo com ar-condicionado — perfeito para chuva ou calor.",
+            "Se alguém do grupo tiver enjoo com movimento, a fila 'Castle Tour' permite conhecer o castelo sem ir no brinquedo."
+          ],
+          "ragTags": [
+            "park:ioa",
+            "ride:forbidden_journey",
+            "indoor:yes",
+            "tip:lockers"
+          ]
+        },
+        {
+          "id": "ioa_hogwarts",
+          "name": "Hogwarts Express",
+          "aliases": [
+            "hogwarts express",
+            "trem de hogwarts"
+          ],
+          "land": "Hogsmeade",
+          "durationMin": 10,
+          "indoor": true,
+          "weatherSensitive": false,
+          "wet": false,
+          "thrill": 1,
+          "heightCm": 0,
+          "singleRider": false,
+          "childSwap": false,
+          "lockers": "none",
+          "priorityDefault": false,
+          "deadlineMin": 1050,
+          "waitCurve": {
+            "9": 15,
+            "10": 20,
+            "11": 30,
+            "12": 35,
+            "13": 40,
+            "14": 40,
+            "15": 35,
+            "16": 35,
+            "17": 30,
+            "18": 25,
+            "19": 20,
+            "20": 15,
+            "21": 10
+          },
+          "tips": [
+            "Exige ingresso Park-to-Park; o filme interno é diferente na ida e na volta.",
+            "Fique atento ao horário de fechamento do parque vizinho antes de embarcar."
+          ],
+          "ragTags": [
+            "park:ioa",
+            "ride:hogwarts_express",
+            "indoor:yes"
+          ]
+        },
+        {
+          "id": "ioa_spiderman",
+          "name": "The Amazing Adventures of Spider-Man",
+          "aliases": [
+            "spider-man",
+            "spiderman",
+            "homem aranha"
+          ],
+          "land": "Marvel",
+          "durationMin": 8,
+          "indoor": true,
+          "weatherSensitive": false,
+          "wet": false,
+          "thrill": 2,
+          "heightCm": 102,
+          "singleRider": true,
+          "childSwap": true,
+          "lockers": "none",
+          "priorityDefault": false,
+          "waitCurve": {
+            "9": 15,
+            "10": 25,
+            "11": 35,
+            "12": 40,
+            "13": 40,
+            "14": 35,
+            "15": 35,
+            "16": 30,
+            "17": 25,
+            "18": 20,
+            "19": 15,
+            "20": 15,
+            "21": 10
+          },
+          "tips": [
+            "Single Rider aqui funciona muito bem (carrinhos de 4 lugares por fileira) e quase não há restrição de mochilas.",
+            "Ótima escolha durante tempestades de verão."
+          ],
+          "ragTags": [
+            "park:ioa",
+            "ride:spiderman",
+            "indoor:yes",
+            "tip:single_rider"
+          ]
+        },
+        {
+          "id": "ioa_hulk",
+          "name": "The Incredible Hulk Coaster",
+          "aliases": [
+            "hulk",
+            "incredible hulk"
+          ],
+          "land": "Marvel",
+          "durationMin": 5,
+          "indoor": false,
+          "weatherSensitive": true,
+          "wet": false,
+          "thrill": 3,
+          "heightCm": 137,
+          "singleRider": true,
+          "childSwap": true,
+          "lockers": "free_mandatory",
+          "priorityDefault": false,
+          "waitCurve": {
+            "9": 20,
+            "10": 35,
+            "11": 45,
+            "12": 45,
+            "13": 45,
+            "14": 40,
+            "15": 40,
+            "16": 35,
+            "17": 30,
+            "18": 25,
+            "19": 25,
+            "20": 20,
+            "21": 15
+          },
+          "tips": [
+            "Detector de metais rígido na fila: esvazie TODOS os bolsos no armário gratuito antes de entrar.",
+            "Fila cai drasticamente após as 17h."
+          ],
+          "ragTags": [
+            "park:ioa",
+            "ride:hulk",
+            "tip:lockers",
+            "weather:outdoor"
+          ]
+        },
+        {
+          "id": "ioa_river",
+          "name": "Jurassic Park River Adventure",
+          "aliases": [
+            "river adventure",
+            "jurassic park river"
+          ],
+          "land": "Jurassic Park",
+          "durationMin": 8,
+          "indoor": false,
+          "weatherSensitive": true,
+          "wet": true,
+          "thrill": 2,
+          "heightCm": 107,
+          "singleRider": false,
+          "childSwap": true,
+          "lockers": "paid_optional",
+          "priorityDefault": false,
+          "waitCurve": {
+            "9": 15,
+            "10": 20,
+            "11": 30,
+            "12": 40,
+            "13": 45,
+            "14": 45,
+            "15": 40,
+            "16": 30,
+            "17": 25,
+            "18": 15,
+            "19": 10,
+            "20": 10,
+            "21": 10
+          },
+          "tips": [
+            "Fileiras do meio/trás molham bem menos que a 1ª fileira.",
+            "Excelente no calor das 13h–15h; evite ao anoitecer ou em dias frios."
+          ],
+          "ragTags": [
+            "park:ioa",
+            "ride:river_adventure",
+            "wet:yes"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "epic",
+      "name": "Epic Universe",
+      "aliases": [
+        "epic universe",
+        "epic",
+        "universal epic"
+      ],
+      "resort": "Universal Orlando",
+      "theme": {
+        "primary": "#3c2a75",
+        "accent": "#d49b38"
+      },
+      "defaultOpen": "09:00",
+      "defaultClose": "22:00",
+      "ropeDropStrategy": "Super Nintendo World e Ministry of Magic concentram os maiores picos matinais. Se tiver Early Entry, ataque Mine-Cart Madness ou Mario Kart; caso contrário, comece por Dark Universe (Monsters Unchained) e Celestial Park (Stardust Racers) e pegue Nintendo no fim da tarde.",
+      "rainStrategy": "Ministry of Magic (Battle at the Ministry + Le Cirque Arcanus), Mario Kart e Monsters Unchained são totalmente internos — refúgios perfeitos para chuva.",
+      "lands": [
+        "Celestial Park",
+        "Super Nintendo World",
+        "Ministry of Magic",
+        "Dark Universe",
+        "Isle of Berk"
+      ],
+      "walkMatrix": {
+        "Celestial Park": {
+          "Celestial Park": 4,
+          "Super Nintendo World": 6,
+          "Ministry of Magic": 6,
+          "Dark Universe": 6,
+          "Isle of Berk": 6
+        },
+        "Super Nintendo World": {
+          "Celestial Park": 6,
+          "Super Nintendo World": 3,
+          "Ministry of Magic": 9,
+          "Dark Universe": 8,
+          "Isle of Berk": 11
+        },
+        "Ministry of Magic": {
+          "Celestial Park": 6,
+          "Super Nintendo World": 9,
+          "Ministry of Magic": 3,
+          "Dark Universe": 9,
+          "Isle of Berk": 9
+        },
+        "Dark Universe": {
+          "Celestial Park": 6,
+          "Super Nintendo World": 8,
+          "Ministry of Magic": 9,
+          "Dark Universe": 3,
+          "Isle of Berk": 11
+        },
+        "Isle of Berk": {
+          "Celestial Park": 6,
+          "Super Nintendo World": 11,
+          "Ministry of Magic": 9,
+          "Dark Universe": 11,
+          "Isle of Berk": 4
+        }
+      },
+      "diningSpots": {
+        "Celestial Park": {
+          "name": "Pizza Moon / Oak & Star Tavern",
+          "mobileOrder": true,
+          "ac": true,
+          "tip": "Central para todos os portais e com excelente climatização."
+        },
+        "Isle of Berk": {
+          "name": "Mead Hall",
+          "mobileOrder": true,
+          "ac": true,
+          "tip": "Salão viking amplo com ar-condicionado — ótimo para fugir do sol aberto de Berk."
+        },
+        "Super Nintendo World": {
+          "name": "Toadstool Cafe",
+          "mobileOrder": true,
+          "ac": true,
+          "tip": "Muito disputado: monitore disponibilidade cedo se fizer questão de comer lá."
+        }
+      },
+      "coolDownSpots": {
+        "Ministry of Magic": "Le Cirque Arcanus — espetáculo climatizado sentado no meio do dia.",
+        "Dark Universe": "Monsters Unchained — fila e experiência 100% internas e frescas."
+      },
+      "rides": [
+        {
+          "id": "epic_minecart",
+          "name": "Mine-Cart Madness",
+          "aliases": [
+            "mine-cart",
+            "mine cart",
+            "donkey kong"
+          ],
+          "land": "Super Nintendo World",
+          "durationMin": 5,
+          "indoor": false,
+          "weatherSensitive": true,
+          "wet": false,
+          "thrill": 2,
+          "heightCm": 102,
+          "singleRider": true,
+          "childSwap": true,
+          "lockers": "none",
+          "priorityDefault": true,
+          "waitCurve": {
+            "9": 75,
+            "10": 90,
+            "11": 95,
+            "12": 85,
+            "13": 80,
+            "14": 80,
+            "15": 75,
+            "16": 75,
+            "17": 70,
+            "18": 65,
+            "19": 60,
+            "20": 55,
+            "21": 45
+          },
+          "tips": [
+            "Atração externa sujeita a parada por raios — evite deixar só para o horário de chuva da tarde.",
+            "Baixa capacidade por carrinho: qualquer janela abaixo de 50 min é ótima oportunidade."
+          ],
+          "ragTags": [
+            "park:epic",
+            "ride:minecart",
+            "weather:outdoor"
+          ]
+        },
+        {
+          "id": "epic_mario",
+          "name": "Mario Kart: Bowser’s Challenge",
+          "aliases": [
+            "mario kart",
+            "bowsers challenge"
+          ],
+          "land": "Super Nintendo World",
+          "durationMin": 8,
+          "indoor": true,
+          "weatherSensitive": false,
+          "wet": false,
+          "thrill": 1,
+          "heightCm": 102,
+          "singleRider": true,
+          "childSwap": true,
+          "lockers": "none",
+          "priorityDefault": false,
+          "waitCurve": {
+            "9": 45,
+            "10": 60,
+            "11": 70,
+            "12": 65,
+            "13": 60,
+            "14": 60,
+            "15": 55,
+            "16": 50,
+            "17": 45,
+            "18": 40,
+            "19": 35,
+            "20": 30,
+            "21": 25
+          },
+          "tips": [
+            "100% interna e climatizada — ideal para o pico de calor ou chuva.",
+            "Single Rider costuma cortar a fila pela metade, mas pula parte das salas temáticas."
+          ],
+          "ragTags": [
+            "park:epic",
+            "ride:mario_kart",
+            "indoor:yes",
+            "tip:single_rider"
+          ]
+        },
+        {
+          "id": "epic_yoshi",
+          "name": "Yoshi’s Adventure",
+          "aliases": [
+            "yoshi",
+            "yoshis adventure"
+          ],
+          "land": "Super Nintendo World",
+          "durationMin": 6,
+          "indoor": false,
+          "weatherSensitive": true,
+          "wet": false,
+          "thrill": 1,
+          "heightCm": 86,
+          "singleRider": false,
+          "childSwap": false,
+          "lockers": "none",
+          "priorityDefault": false,
+          "waitCurve": {
+            "9": 20,
+            "10": 30,
+            "11": 35,
+            "12": 35,
+            "13": 30,
+            "14": 30,
+            "15": 30,
+            "16": 25,
+            "17": 25,
+            "18": 20,
+            "19": 20,
+            "20": 15,
+            "21": 15
+          },
+          "tips": [
+            "Vista panorâmica ótima para fotos da área Nintendo, mas parte da fila pega sol — prefira manhã cedo ou fim de tarde."
+          ],
+          "ragTags": [
+            "park:epic",
+            "ride:yoshi",
+            "kids:yes"
+          ]
+        },
+        {
+          "id": "epic_ministry",
+          "name": "Battle at the Ministry",
+          "aliases": [
+            "battle at the ministry",
+            "ministry",
+            "ministerio da magia"
+          ],
+          "land": "Ministry of Magic",
+          "durationMin": 12,
+          "indoor": true,
+          "weatherSensitive": false,
+          "wet": false,
+          "thrill": 2,
+          "heightCm": 102,
+          "singleRider": true,
+          "childSwap": true,
+          "lockers": "none",
+          "priorityDefault": true,
+          "waitCurve": {
+            "9": 80,
+            "10": 95,
+            "11": 90,
+            "12": 85,
+            "13": 80,
+            "14": 75,
+            "15": 75,
+            "16": 70,
+            "17": 65,
+            "18": 60,
+            "19": 55,
+            "20": 50,
+            "21": 40
+          },
+          "tips": [
+            "Uma das filas internas mais impressionantes de Orlando (o átrio do Ministério) — ótima para fugir da chuva ou sol forte.",
+            "Confira se o Single Rider está aberto; na fila normal, espere janelas abaixo de 60 min no fim da tarde."
+          ],
+          "ragTags": [
+            "park:epic",
+            "ride:ministry",
+            "indoor:yes"
+          ]
+        },
+        {
+          "id": "epic_cirque",
+          "name": "Le Cirque Arcanus",
+          "aliases": [
+            "cirque arcanus",
+            "le cirque"
+          ],
+          "land": "Ministry of Magic",
+          "durationMin": 25,
+          "indoor": true,
+          "weatherSensitive": false,
+          "wet": false,
+          "thrill": 1,
+          "heightCm": 0,
+          "singleRider": false,
+          "childSwap": false,
+          "lockers": "none",
+          "priorityDefault": false,
+          "waitCurve": {
+            "9": 15,
+            "10": 15,
+            "11": 20,
+            "12": 20,
+            "13": 25,
+            "14": 25,
+            "15": 20,
+            "16": 20,
+            "17": 15,
+            "18": 15,
+            "19": 15,
+            "20": 10,
+            "21": 10
+          },
+          "tips": [
+            "Excelente pausa climatizada de 25 min no meio da tarde; chegue 15 min antes da sessão."
+          ],
+          "ragTags": [
+            "park:epic",
+            "ride:cirque",
+            "indoor:yes",
+            "rest:ac"
+          ]
+        },
+        {
+          "id": "epic_monsters",
+          "name": "Monsters Unchained",
+          "aliases": [
+            "monsters unchained",
+            "frankenstein"
+          ],
+          "land": "Dark Universe",
+          "durationMin": 10,
+          "indoor": true,
+          "weatherSensitive": false,
+          "wet": false,
+          "thrill": 2,
+          "heightCm": 122,
+          "singleRider": true,
+          "childSwap": true,
+          "lockers": "free_mandatory",
+          "priorityDefault": false,
+          "waitCurve": {
+            "9": 25,
+            "10": 35,
+            "11": 40,
+            "12": 40,
+            "13": 35,
+            "14": 35,
+            "15": 35,
+            "16": 30,
+            "17": 30,
+            "18": 25,
+            "19": 20,
+            "20": 20,
+            "21": 15
+          },
+          "tips": [
+            "Altíssima capacidade operacional: a fila gira rápido e quase sempre é o melhor custo-benefício do parque.",
+            "100% coberta — primeira escolha em caso de chuva."
+          ],
+          "ragTags": [
+            "park:epic",
+            "ride:monsters",
+            "indoor:yes"
+          ]
+        },
+        {
+          "id": "epic_stardust",
+          "name": "Stardust Racers",
+          "aliases": [
+            "stardust",
+            "stardust racers"
+          ],
+          "land": "Celestial Park",
+          "durationMin": 5,
+          "indoor": false,
+          "weatherSensitive": true,
+          "wet": false,
+          "thrill": 3,
+          "heightCm": 122,
+          "singleRider": true,
+          "childSwap": true,
+          "lockers": "free_mandatory",
+          "priorityDefault": false,
+          "waitCurve": {
+            "9": 25,
+            "10": 35,
+            "11": 40,
+            "12": 40,
+            "13": 35,
+            "14": 35,
+            "15": 35,
+            "16": 35,
+            "17": 35,
+            "18": 40,
+            "19": 45,
+            "20": 45,
+            "21": 35
+          },
+          "tips": [
+            "Detector de metais obrigatório — use os armários gratuitos na entrada (bolsos vazios).",
+            "À noite os trilhos iluminados fazem a experiência ser outra; vale repetir no escurecer."
+          ],
+          "ragTags": [
+            "park:epic",
+            "ride:stardust",
+            "tip:lockers",
+            "weather:outdoor",
+            "tip:night"
+          ]
+        },
+        {
+          "id": "epic_hiccup",
+          "name": "Hiccup’s Wing Gliders",
+          "aliases": [
+            "hiccup",
+            "wing gliders",
+            "berk"
+          ],
+          "land": "Isle of Berk",
+          "durationMin": 5,
+          "indoor": false,
+          "weatherSensitive": true,
+          "wet": false,
+          "thrill": 2,
+          "heightCm": 102,
+          "singleRider": false,
+          "childSwap": true,
+          "lockers": "free_mandatory",
+          "priorityDefault": false,
+          "waitCurve": {
+            "9": 30,
+            "10": 45,
+            "11": 50,
+            "12": 50,
+            "13": 45,
+            "14": 45,
+            "15": 40,
+            "16": 40,
+            "17": 35,
+            "18": 35,
+            "19": 30,
+            "20": 25,
+            "21": 20
+          },
+          "tips": [
+            "Montanha-russa familiar deliciosa para crianças >= 1,02m, mas fecha com raios — faça antes da chuva da tarde."
+          ],
+          "ragTags": [
+            "park:epic",
+            "ride:hiccup",
+            "weather:outdoor",
+            "kids:yes"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "epc",
+      "name": "EPCOT",
+      "aliases": [
+        "epcot"
+      ],
+      "resort": "Walt Disney World",
+      "theme": {
+        "primary": "#324795",
+        "accent": "#7c5cbf"
+      },
+      "defaultOpen": "09:00",
+      "defaultClose": "21:00",
+      "ropeDropStrategy": "Entrando pela entrada principal, comece em World Discovery (Test Track / Guardians se disponível) ou World Nature (Soarin'). Se entrar pelo International Gateway (Skyliner), Remy's Ratatouille Adventure fica a 3 minutos.",
+      "rainStrategy": "EPCOT tem distâncias longas a céu aberto, mas quase todas as atrações (exceto Test Track) são internas — concentre-se em The Land (Soarin' + Living with the Land + Sunshine Seasons) durante chuvas fortes.",
+      "lands": [
+        "World Celebration",
+        "World Discovery",
+        "World Nature",
+        "World Showcase"
+      ],
+      "walkMatrix": {
+        "World Celebration": {
+          "World Celebration": 3,
+          "World Discovery": 5,
+          "World Nature": 5,
+          "World Showcase": 8
+        },
+        "World Discovery": {
+          "World Celebration": 5,
+          "World Discovery": 3,
+          "World Nature": 8,
+          "World Showcase": 9
+        },
+        "World Nature": {
+          "World Celebration": 5,
+          "World Discovery": 8,
+          "World Nature": 3,
+          "World Showcase": 9
+        },
+        "World Showcase": {
+          "World Celebration": 8,
+          "World Discovery": 9,
+          "World Nature": 9,
+          "World Showcase": 7
+        }
+      },
+      "diningSpots": {
+        "World Nature": {
+          "name": "Sunshine Seasons",
+          "mobileOrder": false,
+          "ac": true,
+          "tip": "No mesmo pavilhão de Soarin' e Living with the Land — refeição variada e gelada sem sair na chuva."
+        },
+        "World Discovery": {
+          "name": "Connections Eatery",
+          "mobileOrder": true,
+          "ac": true,
+          "tip": "Hambúrgueres e pizzas muito bons, salão gigante e Mobile Order rápido."
+        },
+        "World Showcase": {
+          "name": "Regal Eagle Smokehouse (EUA)",
+          "mobileOrder": true,
+          "ac": true,
+          "tip": "Ótimo churrasco americano no meio do World Showcase com Mobile Order."
+        }
+      },
+      "coolDownSpots": {
+        "World Nature": "Pavilhão The Land (Living with the Land + Awesome Planet) — 40 min completos no ar-condicionado.",
+        "World Celebration": "Spaceship Earth — 15 min sentado no escuro gelado."
+      },
+      "rides": [
+        {
+          "id": "epc_guardians",
+          "name": "Guardians of the Galaxy: Cosmic Rewind",
+          "aliases": [
+            "guardians",
+            "cosmic rewind"
+          ],
+          "land": "World Discovery",
+          "durationMin": 6,
+          "indoor": true,
+          "weatherSensitive": false,
+          "wet": false,
+          "thrill": 3,
+          "heightCm": 107,
+          "singleRider": false,
+          "childSwap": true,
+          "lockers": "none",
+          "priorityDefault": true,
+          "waitCurve": {
+            "9": 65,
+            "10": 75,
+            "11": 80,
+            "12": 80,
+            "13": 75,
+            "14": 70,
+            "15": 70,
+            "16": 65,
+            "17": 60,
+            "18": 55,
+            "19": 50,
+            "20": 45,
+            "21": 35
+          },
+          "tips": [
+            "100% interna e considerada uma das melhores atrações de Orlando.",
+            "Quem tem sensibilidade a giro deve manter o olhar fixo para frente no trilho."
+          ],
+          "ragTags": [
+            "park:epc",
+            "ride:guardians",
+            "indoor:yes"
+          ]
+        },
+        {
+          "id": "epc_remy",
+          "name": "Remy’s Ratatouille Adventure",
+          "aliases": [
+            "remy",
+            "ratatouille"
+          ],
+          "land": "World Showcase",
+          "durationMin": 6,
+          "indoor": true,
+          "weatherSensitive": false,
+          "wet": false,
+          "thrill": 1,
+          "heightCm": 0,
+          "singleRider": true,
+          "childSwap": false,
+          "lockers": "none",
+          "priorityDefault": false,
+          "waitCurve": {
+            "9": 50,
+            "10": 65,
+            "11": 70,
+            "12": 70,
+            "13": 65,
+            "14": 60,
+            "15": 55,
+            "16": 55,
+            "17": 50,
+            "18": 45,
+            "19": 40,
+            "20": 35,
+            "21": 25
+          },
+          "tips": [
+            "Fica nos fundos da França — combine com o almoço/crepe na área para não caminhar duas vezes.",
+            "Quando o Single Rider abre, economiza facilmente 30 min."
+          ],
+          "ragTags": [
+            "park:epc",
+            "ride:remy",
+            "indoor:yes",
+            "tip:single_rider"
+          ]
+        },
+        {
+          "id": "epc_frozen",
+          "name": "Frozen Ever After",
+          "aliases": [
+            "frozen",
+            "frozen ever after"
+          ],
+          "land": "World Showcase",
+          "durationMin": 6,
+          "indoor": true,
+          "weatherSensitive": false,
+          "wet": false,
+          "thrill": 1,
+          "heightCm": 0,
+          "singleRider": false,
+          "childSwap": false,
+          "lockers": "none",
+          "priorityDefault": false,
+          "waitCurve": {
+            "9": 45,
+            "10": 60,
+            "11": 65,
+            "12": 65,
+            "13": 60,
+            "14": 60,
+            "15": 55,
+            "16": 50,
+            "17": 45,
+            "18": 40,
+            "19": 35,
+            "20": 30,
+            "21": 20
+          },
+          "tips": [
+            "Fica na Noruega (início do World Showcase); faça logo após a abertura ou nos 30 min finais antes dos fogos."
+          ],
+          "ragTags": [
+            "park:epc",
+            "ride:frozen",
+            "indoor:yes"
+          ]
+        },
+        {
+          "id": "epc_testtrack",
+          "name": "Test Track",
+          "aliases": [
+            "test track"
+          ],
+          "land": "World Discovery",
+          "durationMin": 6,
+          "indoor": false,
+          "weatherSensitive": true,
+          "wet": false,
+          "thrill": 2,
+          "heightCm": 102,
+          "singleRider": true,
+          "childSwap": true,
+          "lockers": "none",
+          "priorityDefault": false,
+          "waitCurve": {
+            "9": 35,
+            "10": 50,
+            "11": 60,
+            "12": 60,
+            "13": 55,
+            "14": 55,
+            "15": 50,
+            "16": 45,
+            "17": 45,
+            "18": 40,
+            "19": 35,
+            "20": 30,
+            "21": 25
+          },
+          "tips": [
+            "Trecho final é externo, então fecha com qualquer raio próximo — priorize enquanto o céu estiver limpo.",
+            "Single Rider costuma ser um dos mais eficientes da Disney."
+          ],
+          "ragTags": [
+            "park:epc",
+            "ride:test_track",
+            "weather:outdoor",
+            "tip:single_rider"
+          ]
+        },
+        {
+          "id": "epc_soarin",
+          "name": "Soarin’ Around the World",
+          "aliases": [
+            "soarin"
+          ],
+          "land": "World Nature",
+          "durationMin": 8,
+          "indoor": true,
+          "weatherSensitive": false,
+          "wet": false,
+          "thrill": 1,
+          "heightCm": 102,
+          "singleRider": false,
+          "childSwap": true,
+          "lockers": "none",
+          "priorityDefault": false,
+          "waitCurve": {
+            "9": 20,
+            "10": 35,
+            "11": 45,
+            "12": 45,
+            "13": 45,
+            "14": 40,
+            "15": 40,
+            "16": 35,
+            "17": 30,
+            "18": 25,
+            "19": 20,
+            "20": 15,
+            "21": 15
+          },
+          "tips": [
+            "Peça ao Cast Member a fileira B1 (centro, fila de cima) para evitar distorção na Torre Eiffel e sem pés balançando na frente."
+          ],
+          "ragTags": [
+            "park:epc",
+            "ride:soarin",
+            "indoor:yes",
+            "rest:ac"
+          ]
+        },
+        {
+          "id": "epc_land",
+          "name": "Living with the Land",
+          "aliases": [
+            "living with the land"
+          ],
+          "land": "World Nature",
+          "durationMin": 14,
+          "indoor": true,
+          "weatherSensitive": false,
+          "wet": false,
+          "thrill": 1,
+          "heightCm": 0,
+          "singleRider": false,
+          "childSwap": false,
+          "lockers": "none",
+          "priorityDefault": false,
+          "waitCurve": {
+            "9": 10,
+            "10": 10,
+            "11": 15,
+            "12": 20,
+            "13": 20,
+            "14": 20,
+            "15": 15,
+            "16": 15,
+            "17": 10,
+            "18": 10,
+            "19": 10,
+            "20": 5,
+            "21": 5
+          },
+          "tips": [
+            "Passeio de barco calmo e climatizado pelas estufas da Disney — perfeito para descansar logo após Soarin'."
+          ],
+          "ragTags": [
+            "park:epc",
+            "ride:living_land",
+            "indoor:yes",
+            "rest:ac"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hs",
+      "name": "Hollywood Studios",
+      "aliases": [
+        "hollywood studios",
+        "hs"
+      ],
+      "resort": "Walt Disney World",
+      "theme": {
+        "primary": "#843b42",
+        "accent": "#c89448"
+      },
+      "defaultOpen": "09:00",
+      "defaultClose": "21:00",
+      "ropeDropStrategy": "Slinky Dog Dash tem fila exposta ao sol e quase não cai ao longo do dia — faça primeiro ou já no fim da noite. Rise of the Resistance costuma ter boa queda após 18h30.",
+      "rainStrategy": "Quase todo o parque (Rise, Tower of Terror, Runaway Railway, Toy Story Mania, Frozen Sing-Along) é coberto! Só Slinky Dog Dash para com raios.",
+      "lands": [
+        "Hollywood Blvd",
+        "Sunset Boulevard",
+        "Echo Lake",
+        "Toy Story Land",
+        "Galaxy’s Edge"
+      ],
+      "walkMatrix": {
+        "Hollywood Blvd": {
+          "Hollywood Blvd": 2,
+          "Sunset Boulevard": 5,
+          "Echo Lake": 4,
+          "Toy Story Land": 7,
+          "Galaxy’s Edge": 9
+        },
+        "Sunset Boulevard": {
+          "Hollywood Blvd": 5,
+          "Sunset Boulevard": 3,
+          "Echo Lake": 7,
+          "Toy Story Land": 9,
+          "Galaxy’s Edge": 11
+        },
+        "Echo Lake": {
+          "Hollywood Blvd": 4,
+          "Sunset Boulevard": 7,
+          "Echo Lake": 3,
+          "Toy Story Land": 8,
+          "Galaxy’s Edge": 6
+        },
+        "Toy Story Land": {
+          "Hollywood Blvd": 7,
+          "Sunset Boulevard": 9,
+          "Echo Lake": 8,
+          "Toy Story Land": 3,
+          "Galaxy’s Edge": 4
+        },
+        "Galaxy’s Edge": {
+          "Hollywood Blvd": 9,
+          "Sunset Boulevard": 11,
+          "Echo Lake": 6,
+          "Toy Story Land": 4,
+          "Galaxy’s Edge": 3
+        }
+      },
+      "diningSpots": {
+        "Galaxy’s Edge": {
+          "name": "Docking Bay 7 Food and Cargo",
+          "mobileOrder": true,
+          "ac": true,
+          "tip": "Melhor comida Quick-Service do parque e salão temático climatizado."
+        },
+        "Echo Lake": {
+          "name": "ABC Commissary",
+          "mobileOrder": true,
+          "ac": true,
+          "tip": "Fácil de conseguir mesa no ar-condicionado com Mobile Order."
+        }
+      },
+      "coolDownSpots": {
+        "Echo Lake": "For the First Time in Forever: Frozen Sing-Along — 30 min de ar-condicionado e risadas.",
+        "Hollywood Blvd": "Walt Disney Presents — galeria museu gelada e tranquila."
+      },
+      "rides": [
+        {
+          "id": "hs_rise",
+          "name": "Star Wars: Rise of the Resistance",
+          "aliases": [
+            "rise of the resistance",
+            "rise"
+          ],
+          "land": "Galaxy’s Edge",
+          "durationMin": 18,
+          "indoor": true,
+          "weatherSensitive": false,
+          "wet": false,
+          "thrill": 2,
+          "heightCm": 102,
+          "singleRider": true,
+          "childSwap": true,
+          "lockers": "none",
+          "priorityDefault": true,
+          "waitCurve": {
+            "9": 70,
+            "10": 85,
+            "11": 90,
+            "12": 85,
+            "13": 80,
+            "14": 75,
+            "15": 75,
+            "16": 70,
+            "17": 65,
+            "18": 55,
+            "19": 45,
+            "20": 35,
+            "21": 30
+          },
+          "tips": [
+            "Experiência longa (~18 min contando pré-shows) e sujeita a paradas técnicas — se cair abaixo de 50 min, vá imediatamente.",
+            "Se estiver na primeira visita, evite Single Rider (pula o pré-show da nave)."
+          ],
+          "ragTags": [
+            "park:hs",
+            "ride:rise",
+            "indoor:yes"
+          ]
+        },
+        {
+          "id": "hs_slinky",
+          "name": "Slinky Dog Dash",
+          "aliases": [
+            "slinky",
+            "slinky dog"
+          ],
+          "land": "Toy Story Land",
+          "durationMin": 5,
+          "indoor": false,
+          "weatherSensitive": true,
+          "wet": false,
+          "thrill": 2,
+          "heightCm": 97,
+          "singleRider": false,
+          "childSwap": true,
+          "lockers": "none",
+          "priorityDefault": true,
+          "waitCurve": {
+            "9": 60,
+            "10": 75,
+            "11": 80,
+            "12": 80,
+            "13": 75,
+            "14": 75,
+            "15": 70,
+            "16": 70,
+            "17": 65,
+            "18": 60,
+            "19": 55,
+            "20": 45,
+            "21": 35
+          },
+          "tips": [
+            "Toy Story Land quase não tem sombra: leve água/boné ou deixe para o entardecer, quando fica linda iluminada.",
+            "Fecha rapidamente com raios."
+          ],
+          "ragTags": [
+            "park:hs",
+            "ride:slinky",
+            "weather:outdoor",
+            "heat:exposed"
+          ]
+        },
+        {
+          "id": "hs_tower",
+          "name": "The Twilight Zone Tower of Terror",
+          "aliases": [
+            "tower of terror",
+            "torre do terror"
+          ],
+          "land": "Sunset Boulevard",
+          "durationMin": 8,
+          "indoor": true,
+          "weatherSensitive": false,
+          "wet": false,
+          "thrill": 3,
+          "heightCm": 102,
+          "singleRider": false,
+          "childSwap": true,
+          "lockers": "none",
+          "priorityDefault": false,
+          "waitCurve": {
+            "9": 35,
+            "10": 50,
+            "11": 60,
+            "12": 65,
+            "13": 60,
+            "14": 55,
+            "15": 55,
+            "16": 50,
+            "17": 45,
+            "18": 40,
+            "19": 35,
+            "20": 30,
+            "21": 25
+          },
+          "tips": [
+            "Se o tempo marcado for '13 min', está sem fila.",
+            "Ótima alternativa coberta quando Slinky fecha por chuva."
+          ],
+          "ragTags": [
+            "park:hs",
+            "ride:tower",
+            "indoor:yes"
+          ]
+        },
+        {
+          "id": "hs_mmrr",
+          "name": "Mickey & Minnie’s Runaway Railway",
+          "aliases": [
+            "runaway railway",
+            "mickey minnie"
+          ],
+          "land": "Hollywood Blvd",
+          "durationMin": 8,
+          "indoor": true,
+          "weatherSensitive": false,
+          "wet": false,
+          "thrill": 1,
+          "heightCm": 0,
+          "singleRider": false,
+          "childSwap": false,
+          "lockers": "none",
+          "priorityDefault": false,
+          "waitCurve": {
+            "9": 30,
+            "10": 45,
+            "11": 55,
+            "12": 55,
+            "13": 50,
+            "14": 50,
+            "15": 45,
+            "16": 45,
+            "17": 40,
+            "18": 35,
+            "19": 30,
+            "20": 25,
+            "21": 20
+          },
+          "tips": [
+            "Para todas as idades e 100% climatizada dentro do Teatro Chinês."
+          ],
+          "ragTags": [
+            "park:hs",
+            "ride:mmrr",
+            "indoor:yes",
+            "kids:yes"
+          ]
+        },
+        {
+          "id": "hs_tsm",
+          "name": "Toy Story Mania!",
+          "aliases": [
+            "toy story mania"
+          ],
+          "land": "Toy Story Land",
+          "durationMin": 8,
+          "indoor": true,
+          "weatherSensitive": false,
+          "wet": false,
+          "thrill": 1,
+          "heightCm": 0,
+          "singleRider": false,
+          "childSwap": false,
+          "lockers": "none",
+          "priorityDefault": false,
+          "waitCurve": {
+            "9": 25,
+            "10": 40,
+            "11": 50,
+            "12": 55,
+            "13": 50,
+            "14": 50,
+            "15": 45,
+            "16": 45,
+            "17": 40,
+            "18": 35,
+            "19": 30,
+            "20": 25,
+            "21": 20
+          },
+          "tips": [
+            "Refúgio de ar-condicionado dentro da Toy Story Land quando o sol apertar."
+          ],
+          "ragTags": [
+            "park:hs",
+            "ride:tsm",
+            "indoor:yes"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ak",
+      "name": "Animal Kingdom",
+      "aliases": [
+        "animal kingdom",
+        "ak"
+      ],
+      "resort": "Walt Disney World",
+      "theme": {
+        "primary": "#2f5a46",
+        "accent": "#c07a3a"
+      },
+      "defaultOpen": "08:00",
+      "defaultClose": "19:00",
+      "ropeDropStrategy": "Parque abre cedo (08h) e fecha cedo! Faça Flight of Passage primeiro ou Kilimanjaro Safaris (animais muito mais ativos pela manhã antes do calor).",
+      "rainStrategy": "Festival of the Lion King, Finding Nemo e Pandora (Flight of Passage / Na'vi River) são cobertos — e o Safari na chuva leve costuma ter leões e elefantes bem ativos!",
+      "lands": [
+        "Discovery Island",
+        "Pandora",
+        "Africa",
+        "Asia"
+      ],
+      "walkMatrix": {
+        "Discovery Island": {
+          "Discovery Island": 3,
+          "Pandora": 5,
+          "Africa": 6,
+          "Asia": 6
+        },
+        "Pandora": {
+          "Discovery Island": 5,
+          "Pandora": 3,
+          "Africa": 7,
+          "Asia": 10
+        },
+        "Africa": {
+          "Discovery Island": 6,
+          "Pandora": 7,
+          "Africa": 3,
+          "Asia": 6
+        },
+        "Asia": {
+          "Discovery Island": 6,
+          "Pandora": 10,
+          "Africa": 6,
+          "Asia": 3
+        }
+      },
+      "diningSpots": {
+        "Pandora": {
+          "name": "Satu’li Canteen",
+          "mobileOrder": true,
+          "ac": true,
+          "tip": "Amplamente eleito o melhor Quick-Service da Disney — peça os bowls via Mobile Order."
+        },
+        "Discovery Island": {
+          "name": "Flame Tree Barbecue",
+          "mobileOrder": true,
+          "ac": false,
+          "tip": "Área de mesas arborizada à beira da água com vista para o Everest."
+        }
+      },
+      "coolDownSpots": {
+        "Africa": "Festival of the Lion King — 30 min de espetáculo Broadway no ar-condicionado.",
+        "Pandora": "Satu'li Canteen — salão grande e muito fresco."
+      },
+      "rides": [
+        {
+          "id": "ak_fop",
+          "name": "Avatar Flight of Passage",
+          "aliases": [
+            "flight of passage",
+            "avatar",
+            "fop"
+          ],
+          "land": "Pandora",
+          "durationMin": 10,
+          "indoor": true,
+          "weatherSensitive": false,
+          "wet": false,
+          "thrill": 2,
+          "heightCm": 112,
+          "singleRider": false,
+          "childSwap": true,
+          "lockers": "none",
+          "priorityDefault": true,
+          "waitCurve": {
+            "8": 60,
+            "9": 80,
+            "10": 95,
+            "11": 95,
+            "12": 90,
+            "13": 85,
+            "14": 80,
+            "15": 75,
+            "16": 70,
+            "17": 60,
+            "18": 45
+          },
+          "tips": [
+            "A fila costuma despencar na última hora de funcionamento; mochilas ficam guardadas num nicho atrás do assento.",
+            "100% interna — ótima se começar a chover."
+          ],
+          "ragTags": [
+            "park:ak",
+            "ride:fop",
+            "indoor:yes"
+          ]
+        },
+        {
+          "id": "ak_navi",
+          "name": "Na’vi River Journey",
+          "aliases": [
+            "navi river",
+            "navi"
+          ],
+          "land": "Pandora",
+          "durationMin": 6,
+          "indoor": true,
+          "weatherSensitive": false,
+          "wet": false,
+          "thrill": 1,
+          "heightCm": 0,
+          "singleRider": false,
+          "childSwap": false,
+          "lockers": "none",
+          "priorityDefault": false,
+          "waitCurve": {
+            "8": 25,
+            "9": 40,
+            "10": 55,
+            "11": 60,
+            "12": 60,
+            "13": 55,
+            "14": 50,
+            "15": 50,
+            "16": 45,
+            "17": 35,
+            "18": 25
+          },
+          "tips": [
+            "Barco visual belíssimo e sem altura mínima, mas raramente compensa acima de 40 min."
+          ],
+          "ragTags": [
+            "park:ak",
+            "ride:navi",
+            "indoor:yes",
+            "kids:yes"
+          ]
+        },
+        {
+          "id": "ak_safari",
+          "name": "Kilimanjaro Safaris",
+          "aliases": [
+            "kilimanjaro",
+            "safaris",
+            "safari"
+          ],
+          "land": "Africa",
+          "durationMin": 20,
+          "indoor": false,
+          "weatherSensitive": true,
+          "wet": false,
+          "thrill": 1,
+          "heightCm": 0,
+          "singleRider": false,
+          "childSwap": false,
+          "lockers": "none",
+          "priorityDefault": true,
+          "deadlineMin": 1050,
+          "waitCurve": {
+            "8": 15,
+            "9": 25,
+            "10": 40,
+            "11": 45,
+            "12": 40,
+            "13": 35,
+            "14": 35,
+            "15": 35,
+            "16": 30,
+            "17": 25,
+            "18": 20
+          },
+          "tips": [
+            "Animais ficam muito mais ativos pela manhã cedo ou após chuva passageira; fecha antes do pôr do sol!",
+            "Sente do lado esquerdo do caminhão para melhores ângulos na savana."
+          ],
+          "ragTags": [
+            "park:ak",
+            "ride:safari",
+            "timing:morning"
+          ]
+        },
+        {
+          "id": "ak_everest",
+          "name": "Expedition Everest",
+          "aliases": [
+            "everest",
+            "expedition everest"
+          ],
+          "land": "Asia",
+          "durationMin": 5,
+          "indoor": false,
+          "weatherSensitive": true,
+          "wet": false,
+          "thrill": 3,
+          "heightCm": 112,
+          "singleRider": true,
+          "childSwap": true,
+          "lockers": "none",
+          "priorityDefault": false,
+          "waitCurve": {
+            "8": 10,
+            "9": 15,
+            "10": 25,
+            "11": 35,
+            "12": 40,
+            "13": 35,
+            "14": 35,
+            "15": 30,
+            "16": 25,
+            "17": 20,
+            "18": 15
+          },
+          "tips": [
+            "Single Rider do Everest é lendário: muitas vezes entra em 5 a 10 min mesmo com fila normal de 45 min."
+          ],
+          "ragTags": [
+            "park:ak",
+            "ride:everest",
+            "tip:single_rider",
+            "weather:outdoor"
+          ]
+        },
+        {
+          "id": "ak_lionking",
+          "name": "Festival of the Lion King",
+          "aliases": [
+            "lion king",
+            "rei leao"
+          ],
+          "land": "Africa",
+          "durationMin": 30,
+          "indoor": true,
+          "weatherSensitive": false,
+          "wet": false,
+          "thrill": 1,
+          "heightCm": 0,
+          "singleRider": false,
+          "childSwap": false,
+          "lockers": "none",
+          "priorityDefault": false,
+          "waitCurve": {
+            "8": 10,
+            "9": 15,
+            "10": 15,
+            "11": 20,
+            "12": 20,
+            "13": 20,
+            "14": 20,
+            "15": 20,
+            "16": 15,
+            "17": 15,
+            "18": 10
+          },
+          "tips": [
+            "Melhor show ao vivo da Disney e 30 min de recuperação total no ar-condicionado."
+          ],
+          "ragTags": [
+            "park:ak",
+            "ride:lionking",
+            "indoor:yes",
+            "rest:ac"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "usf",
+      "name": "Universal Studios Florida",
+      "aliases": [
+        "universal studios florida",
+        "universal studios",
+        "usf"
+      ],
+      "resort": "Universal Orlando",
+      "theme": {
+        "primary": "#244978",
+        "accent": "#d09242"
+      },
+      "defaultOpen": "09:00",
+      "defaultClose": "21:00",
+      "ropeDropStrategy": "Comece por Diagon Alley (Escape from Gringotts) ou Revenge of the Mummy antes das 10h30. O parque é excelente para dias chuvosos porque quase todas as grandes atrações são cobertas!",
+      "rainStrategy": "Universal Studios é o MELHOR parque de Orlando para chuva: Gringotts, Mummy, Transformers, Men in Black, E.T. e Bourne Stuntacular são 100% internos.",
+      "lands": [
+        "Minion Land",
+        "New York",
+        "San Francisco",
+        "Diagon Alley",
+        "World Expo",
+        "Hollywood"
+      ],
+      "walkMatrix": {
+        "Minion Land": {
+          "Minion Land": 2,
+          "New York": 4,
+          "San Francisco": 7,
+          "Diagon Alley": 9,
+          "World Expo": 9,
+          "Hollywood": 5
+        },
+        "New York": {
+          "Minion Land": 4,
+          "New York": 2,
+          "San Francisco": 4,
+          "Diagon Alley": 6,
+          "World Expo": 8,
+          "Hollywood": 7
+        },
+        "San Francisco": {
+          "Minion Land": 7,
+          "New York": 4,
+          "San Francisco": 2,
+          "Diagon Alley": 3,
+          "World Expo": 6,
+          "Hollywood": 8
+        },
+        "Diagon Alley": {
+          "Minion Land": 9,
+          "New York": 6,
+          "San Francisco": 3,
+          "Diagon Alley": 3,
+          "World Expo": 4,
+          "Hollywood": 8
+        },
+        "World Expo": {
+          "Minion Land": 9,
+          "New York": 8,
+          "San Francisco": 6,
+          "Diagon Alley": 4,
+          "World Expo": 3,
+          "Hollywood": 5
+        },
+        "Hollywood": {
+          "Minion Land": 5,
+          "New York": 7,
+          "San Francisco": 8,
+          "Diagon Alley": 8,
+          "World Expo": 5,
+          "Hollywood": 3
+        }
+      },
+      "diningSpots": {
+        "Diagon Alley": {
+          "name": "The Leaky Cauldron",
+          "mobileOrder": true,
+          "ac": true,
+          "tip": "Peça pelo Mobile Order quando já estiver em Diagon Alley; o ambiente interno é super imersivo e fresco."
+        },
+        "Minion Land": {
+          "name": "Minion Cafe",
+          "mobileOrder": true,
+          "ac": true,
+          "tip": "Ótima comida rápida perto da entrada com ar-condicionado."
+        }
+      },
+      "coolDownSpots": {
+        "Hollywood": "The Bourne Stuntacular — 25 min sentado em teatro gelado com efeitos incríveis.",
+        "World Expo": "E.T. Adventure ou Animal Actors — sombra garantida."
+      },
+      "rides": [
+        {
+          "id": "usf_gringotts",
+          "name": "Harry Potter and the Escape from Gringotts",
+          "aliases": [
+            "gringotts",
+            "escape from gringotts"
+          ],
+          "land": "Diagon Alley",
+          "durationMin": 8,
+          "indoor": true,
+          "weatherSensitive": false,
+          "wet": false,
+          "thrill": 2,
+          "heightCm": 107,
+          "singleRider": true,
+          "childSwap": true,
+          "lockers": "free_mandatory",
+          "priorityDefault": true,
+          "waitCurve": {
+            "9": 35,
+            "10": 50,
+            "11": 60,
+            "12": 65,
+            "13": 60,
+            "14": 55,
+            "15": 55,
+            "16": 50,
+            "17": 45,
+            "18": 35,
+            "19": 30,
+            "20": 25,
+            "21": 20
+          },
+          "tips": [
+            "Armários gratuitos obrigatórios à direita da entrada do banco; bolsas pequenas de cintura passam.",
+            "O dragão cospe fogo a cada ~10 min — dá para ouvir o rugido antes!"
+          ],
+          "ragTags": [
+            "park:usf",
+            "ride:gringotts",
+            "indoor:yes",
+            "tip:lockers"
+          ]
+        },
+        {
+          "id": "usf_mummy",
+          "name": "Revenge of the Mummy",
+          "aliases": [
+            "mummy",
+            "revenge of the mummy",
+            "mumia"
+          ],
+          "land": "New York",
+          "durationMin": 5,
+          "indoor": true,
+          "weatherSensitive": false,
+          "wet": false,
+          "thrill": 3,
+          "heightCm": 122,
+          "singleRider": true,
+          "childSwap": true,
+          "lockers": "free_mandatory",
+          "priorityDefault": false,
+          "waitCurve": {
+            "9": 20,
+            "10": 30,
+            "11": 40,
+            "12": 45,
+            "13": 45,
+            "14": 40,
+            "15": 40,
+            "16": 35,
+            "17": 30,
+            "18": 25,
+            "19": 20,
+            "20": 15,
+            "21": 15
+          },
+          "tips": [
+            "Single Rider da Múmia costuma ser um foguete (fileiras de 4 lugares).",
+            "100% interna — nunca fecha por chuva."
+          ],
+          "ragTags": [
+            "park:usf",
+            "ride:mummy",
+            "indoor:yes",
+            "tip:single_rider",
+            "tip:lockers"
+          ]
+        },
+        {
+          "id": "usf_transformers",
+          "name": "TRANSFORMERS: The Ride-3D",
+          "aliases": [
+            "transformers"
+          ],
+          "land": "New York",
+          "durationMin": 6,
+          "indoor": true,
+          "weatherSensitive": false,
+          "wet": false,
+          "thrill": 2,
+          "heightCm": 102,
+          "singleRider": true,
+          "childSwap": true,
+          "lockers": "none",
+          "priorityDefault": false,
+          "waitCurve": {
+            "9": 15,
+            "10": 25,
+            "11": 35,
+            "12": 40,
+            "13": 40,
+            "14": 35,
+            "15": 35,
+            "16": 30,
+            "17": 25,
+            "18": 20,
+            "19": 15,
+            "20": 15,
+            "21": 10
+          },
+          "tips": [
+            "Não exige armário e tem Single Rider muito rápido."
+          ],
+          "ragTags": [
+            "park:usf",
+            "ride:transformers",
+            "indoor:yes",
+            "tip:single_rider"
+          ]
+        },
+        {
+          "id": "usf_mib",
+          "name": "MEN IN BLACK Alien Attack",
+          "aliases": [
+            "men in black",
+            "mib"
+          ],
+          "land": "World Expo",
+          "durationMin": 6,
+          "indoor": true,
+          "weatherSensitive": false,
+          "wet": false,
+          "thrill": 1,
+          "heightCm": 107,
+          "singleRider": true,
+          "childSwap": true,
+          "lockers": "free_mandatory",
+          "priorityDefault": false,
+          "waitCurve": {
+            "9": 15,
+            "10": 20,
+            "11": 30,
+            "12": 35,
+            "13": 35,
+            "14": 30,
+            "15": 30,
+            "16": 25,
+            "17": 20,
+            "18": 15,
+            "19": 15,
+            "20": 10,
+            "21": 10
+          },
+          "tips": [
+            "Dica de pontuação: aperte o botão vermelho quando o agente mandar para ganhar 100.000 pontos!",
+            "Single Rider quase sempre é embarque imediato."
+          ],
+          "ragTags": [
+            "park:usf",
+            "ride:mib",
+            "indoor:yes",
+            "tip:single_rider"
+          ]
+        },
+        {
+          "id": "usf_bourne",
+          "name": "The Bourne Stuntacular",
+          "aliases": [
+            "bourne",
+            "bourne stuntacular"
+          ],
+          "land": "Hollywood",
+          "durationMin": 25,
+          "indoor": true,
+          "weatherSensitive": false,
+          "wet": false,
+          "thrill": 1,
+          "heightCm": 0,
+          "singleRider": false,
+          "childSwap": false,
+          "lockers": "none",
+          "priorityDefault": false,
+          "waitCurve": {
+            "9": 15,
+            "10": 15,
+            "11": 15,
+            "12": 20,
+            "13": 20,
+            "14": 20,
+            "15": 20,
+            "16": 15,
+            "17": 15,
+            "18": 15,
+            "19": 10,
+            "20": 10,
+            "21": 10
+          },
+          "tips": [
+            "Espetáculo técnico impressionante e pausa de 25 min no ar-condicionado — chegue 15 min antes da sessão."
+          ],
+          "ragTags": [
+            "park:usf",
+            "ride:bourne",
+            "indoor:yes",
+            "rest:ac"
+          ]
+        },
+        {
+          "id": "usf_et",
+          "name": "E.T. Adventure",
+          "aliases": [
+            "e.t.",
+            "et adventure"
+          ],
+          "land": "World Expo",
+          "durationMin": 6,
+          "indoor": true,
+          "weatherSensitive": false,
+          "wet": false,
+          "thrill": 1,
+          "heightCm": 86,
+          "singleRider": false,
+          "childSwap": false,
+          "lockers": "none",
+          "priorityDefault": false,
+          "waitCurve": {
+            "9": 15,
+            "10": 20,
+            "11": 30,
+            "12": 35,
+            "13": 35,
+            "14": 30,
+            "15": 30,
+            "16": 25,
+            "17": 20,
+            "18": 15,
+            "19": 15,
+            "20": 10,
+            "21": 10
+          },
+          "tips": [
+            "Clássico climatizado com o famoso cheiro de floresta na fila; ótimo com crianças pequenas."
+          ],
+          "ragTags": [
+            "park:usf",
+            "ride:et",
+            "indoor:yes",
+            "kids:yes"
+          ]
+        }
+      ]
+    }
+  ]
+}

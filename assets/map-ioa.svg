@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#5a8f54"/><stop offset="100%" stop-color="#3a6640"/></linearGradient>
+    <radialGradient id="lagoon" cx="50%" cy="48%" r="52%"><stop offset="0%" stop-color="#69d2e7"/><stop offset="65%" stop-color="#399bb8"/><stop offset="100%" stop-color="#226e8a"/></radialGradient>
+  </defs>
+  <rect width="800" height="600" fill="url(#g)"/>
+  <!-- Central Lagoon -->
+  <path d="M250 250 C290 165, 490 150, 560 240 C605 300, 550 405, 440 420 C320 435, 225 350, 250 250 Z" fill="url(#lagoon)" stroke="#c7b595" stroke-width="10"/>
+  <circle cx="405" cy="295" r="24" fill="#9ee8f7" opacity=".45"/>
+  <circle cx="405" cy="295" r="10" fill="#ffffff" opacity=".85"/>
+  <!-- Perimeter Walkway -->
+  <ellipse cx="405" cy="305" rx="235" ry="175" fill="none" stroke="#e8d8b9" stroke-width="28"/>
+  <path d="M405 478 L405 560" stroke="#e8d8b9" stroke-width="34" stroke-linecap="round"/>
+  <!-- Coaster loops top-left -->
+  <path d="M90 215 C110 80, 195 80, 220 190 C245 95, 315 110, 325 225" stroke="#22a6b3" stroke-width="10" fill="none" stroke-linecap="round"/>
+  <path d="M105 225 C135 120, 195 120, 220 205 C245 130, 300 140, 312 230" stroke="#7ed6df" stroke-width="4" fill="none"/>
+  <!-- Wizard Castle top-right -->
+  <g transform="translate(565,75)">
+    <polygon points="0,125 65,65 145,125" fill="#8b8378"/>
+    <rect x="25" y="45" width="75" height="62" rx="4" fill="#c7bca8" stroke="#6f675c" stroke-width="2"/>
+    <polygon points="48,0 34,48 62,48" fill="#48566a"/>
+    <polygon points="88,16 76,54 100,54" fill="#59697f"/>
+  </g>
+  <!-- Jurassic dome top-center -->
+  <ellipse cx="345" cy="108" rx="44" ry="24" fill="#c9a875" stroke="#7d6440" stroke-width="2"/>
+  <!-- Marvel lower-left -->
+  <rect x="105" y="370" width="54" height="58" rx="6" fill="#d48c54"/>
+  <rect x="168" y="388" width="48" height="52" rx="6" fill="#4f74a8"/>
+  <!-- Seuss lower-right -->
+  <circle cx="635" cy="405" r="32" fill="#e67e9c"/>
+  <circle cx="678" cy="435" r="24" fill="#f3c65f"/>
+  <circle cx="592" cy="445" r="22" fill="#6cc5c0"/>
+  <!-- Entrance Arch -->
+  <rect x="365" y="515" width="80" height="36" rx="8" fill="#d9b675" stroke="#8c6d38" stroke-width="2"/>
+  <rect x="392" y="527" width="26" height="24" rx="12" fill="#3a2c1a"/>
+</svg>

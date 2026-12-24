@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+      <radialGradient id="vglow" cx="50%" cy="42%" r="58%">
+        <stop offset="0%" stop-color="#173073" stop-opacity="0.72"/>
+        <stop offset="100%" stop-color="#091740" stop-opacity="0"/>
+      </radialGradient>
+      <linearGradient id="vlav" x1="0%" y1="100%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="#a584f7"/>
+        <stop offset="55%" stop-color="#b794f6"/>
+        <stop offset="100%" stop-color="#c9adff"/>
+      </linearGradient>
+    </defs>
+  
+  <g transform="translate(240, 244) scale(0.9) translate(-256, -256)">
+    
+      <path d="M 118 148
+               C 112 132, 134 114, 162 118
+               C 188 122, 206 142, 224 176
+               L 258 242
+               C 266 258, 250 282, 226 286
+               C 206 290, 190 278, 178 256
+               L 134 174
+               C 128 162, 122 156, 118 148 Z"
+            fill="#FFFFFF"/>
+    
+    
+      <path d="M 186 266
+               C 202 288, 232 284, 252 256
+               L 304 172
+               C 326 136, 354 118, 392 120
+               C 374 138, 360 162, 344 196
+               L 306 274
+               C 288 308, 260 322, 230 318
+               C 202 314, 184 294, 176 268
+               C 179 266, 182 266, 186 266 Z"
+            fill="url(#vlav)"/>
+    
+    
+      <path d="M 398 54
+               C 402 78, 412 88, 434 92
+               C 412 96, 402 106, 398 130
+               C 394 106, 384 96, 362 92
+               C 384 88, 394 78, 398 54 Z"
+            fill="#1CE3B5"/>
+    
+    
+      <g fill="none" stroke="#FFFFFF" stroke-width="19.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M 128 362 L 152 418 L 176 362"/>
+        <circle cx="223" cy="390" r="28"/>
+        <path d="M 277 362 L 301 416 M 325 362 L 290 442 C 286 450, 280 452, 274 451"/>
+        <circle cx="372" cy="390" r="27"/>
+        <path d="M 399 363 L 399 417"/>
+      </g>
+    
+    
+      <text x="266" y="484" text-anchor="middle" fill="#cbd5e1"
+            font-family="Google Sans, Inter, -apple-system, BlinkMacSystemFont, sans-serif"
+            font-size="24" font-weight="500" letter-spacing="0.8">versão premium</text>
+    
+  </g>
+</svg>

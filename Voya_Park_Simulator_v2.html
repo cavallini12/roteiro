@@ -1,0 +1,1093 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Voya Park Simulator v2 · Decision Engine + RAG Híbrido</title>
+<style>
+:root {
+  --font: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --bg: #080d19;
+  --surface: #111a2e;
+  --card: #162139;
+  --soft: #1d2b47;
+  --line: rgba(148, 163, 184, .18);
+  --ink: #f8fafc;
+  --text2: #cbd5e1;
+  --muted: #94a3b8;
+  --brand: #3b82f6;
+  --accent: #f59e0b;
+  --ok: #22c55e;
+  --warn: #f59e0b;
+  --danger: #ef4444;
+  --radius: 18px;
+}
+[data-theme="sun"] {
+  --bg: #f8fafc;
+  --surface: #ffffff;
+  --card: #ffffff;
+  --soft: #eef2f6;
+  --line: #0f172a;
+  --ink: #090d16;
+  --text2: #1e293b;
+  --muted: #334155;
+  --brand: #1d4ed8;
+  --accent: #b45309;
+  --ok: #15803d;
+  --warn: #b45309;
+  --danger: #b91c1c;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: var(--font);
+  background: var(--bg);
+  color: var(--ink);
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+}
+button, input, select { font: inherit; color: inherit; }
+.shell {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 18px 16px 64px;
+}
+.topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 20px;
+  border-radius: 22px;
+  background: linear-gradient(135deg, #172554, #1e1b4b 60%, #312e81);
+  color: #fff;
+  margin-bottom: 16px;
+  border: 1px solid rgba(255,255,255,.14);
+}
+[data-theme="sun"] .topbar {
+  background: #fff;
+  color: #090d16;
+  border: 2.5px solid #090d16;
+}
+.topbar h1 { margin: 0; font-size: clamp(19px, 3vw, 24px); letter-spacing: -.02em; }
+.topbar small { display: block; opacity: .82; font-size: 12.5px; margin-top: 2px; }
+.top-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.chip-btn {
+  border: 1px solid rgba(255,255,255,.24);
+  background: rgba(255,255,255,.12);
+  color: inherit;
+  border-radius: 11px;
+  padding: 8px 12px;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+[data-theme="sun"] .chip-btn {
+  border: 1.5px solid #090d16;
+  background: #f1f5f9;
+}
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(320px, .85fr);
+  gap: 16px;
+  align-items: start;
+}
+@media (max-width: 920px) {
+  .layout { grid-template-columns: 1fr; }
+}
+.panel {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 16px;
+  margin-bottom: 14px;
+}
+[data-theme="sun"] .panel { border-width: 2px; }
+.panel h2 {
+  margin: 0 0 12px;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.grid-controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+}
+label.field {
+  display: grid;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+}
+label.field input, label.field select {
+  width: 100%;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  padding: 9px 10px;
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 13.5px;
+}
+.btn-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.btn {
+  border: 1px solid var(--line);
+  background: var(--soft);
+  color: var(--ink);
+  border-radius: 12px;
+  padding: 9px 13px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.btn.primary { background: var(--brand); border-color: var(--brand); color: #fff; }
+.btn.ok { background: var(--ok); border-color: var(--ok); color: #052e16; }
+.btn.warn { background: var(--warn); border-color: var(--warn); color: #451a03; }
+.btn.danger { background: var(--danger); border-color: var(--danger); color: #fff; }
+.btn.active { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* Guide Card (Live Experience Preview) */
+.guide-card {
+  border-radius: 22px;
+  padding: 18px;
+  background: linear-gradient(155deg, #0f172a 0%, #172554 100%);
+  color: #f8fafc;
+  border: 1.5px solid rgba(96, 165, 250, .35);
+  box-shadow: 0 20px 44px -20px rgba(0, 0, 0, .65);
+  margin-bottom: 14px;
+}
+.guide-card.opportunity { border-color: rgba(34, 197, 94, .75); }
+.guide-card.urgent { border-color: rgba(245, 158, 11, .85); }
+[data-theme="sun"] .guide-card {
+  background: #ffffff;
+  color: #090d16;
+  border: 2.5px solid #090d16;
+  box-shadow: none;
+}
+.guide-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.guide-badge {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: .09em;
+  text-transform: uppercase;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(59, 130, 246, .25);
+  color: #bfdbfe;
+}
+.guide-card.opportunity .guide-badge { background: rgba(34, 197, 94, .22); color: #86efac; }
+.guide-card.urgent .guide-badge { background: rgba(245, 158, 11, .25); color: #fde68a; }
+[data-theme="sun"] .guide-badge { background: #e2e8f0; color: #090d16; }
+
+.speech-box {
+  margin-top: 12px;
+  padding: 13px 14px;
+  border-radius: 15px;
+  background: rgba(255, 255, 255, .08);
+  border: 1px solid rgba(255, 255, 255, .12);
+  font-size: 14.5px;
+  line-height: 1.5;
+}
+[data-theme="sun"] .speech-box {
+  background: #f1f5f9;
+  border-color: #090d16;
+}
+.target-title {
+  margin: 14px 0 4px;
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -.025em;
+}
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+@media (max-width: 560px) { .metrics { grid-template-columns: repeat(2, 1fr); } }
+.metric {
+  background: rgba(255, 255, 255, .08);
+  border-radius: 13px;
+  padding: 9px 8px;
+  text-align: center;
+}
+[data-theme="sun"] .metric { background: #f1f5f9; border: 1px solid #cbd5e1; }
+.metric small { display: block; font-size: 10.5px; opacity: .78; }
+.metric b { display: block; font-size: 17px; margin-top: 2px; }
+
+.rag-tip {
+  margin-top: 12px;
+  padding: 11px 13px;
+  border-radius: 13px;
+  background: rgba(245, 158, 11, .15);
+  border: 1px solid rgba(245, 158, 11, .38);
+  font-size: 13px;
+}
+[data-theme="sun"] .rag-tip { background: #fef3c7; border-color: #b45309; color: #451a03; }
+
+.reasons {
+  margin: 10px 0 0;
+  padding-left: 18px;
+  font-size: 13px;
+  opacity: .92;
+}
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 10px;
+}
+.tags span {
+  font-family: var(--mono);
+  font-size: 11px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: rgba(148, 163, 184, .18);
+}
+.toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.toggle-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--soft);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.ride-row {
+  display: grid;
+  grid-template-columns: 1.4fr auto auto auto auto;
+  gap: 8px;
+  align-items: center;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+}
+@media (max-width: 680px) {
+  .ride-row { grid-template-columns: 1fr 1fr; }
+}
+.ride-row:last-child { border-bottom: 0; }
+.ride-row strong { display: block; font-size: 13.5px; }
+.ride-row small { color: var(--muted); font-size: 11.5px; }
+.ride-row input[type=number] {
+  width: 68px;
+  padding: 6px 8px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: var(--soft);
+  text-align: center;
+  font-weight: 700;
+}
+.badge-in {
+  display: inline-block;
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: rgba(34, 197, 94, .16);
+  color: var(--ok);
+  margin-left: 4px;
+}
+.badge-out {
+  display: inline-block;
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: rgba(245, 158, 11, .16);
+  color: var(--warn);
+  margin-left: 4px;
+}
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.kpi {
+  background: var(--soft);
+  border-radius: 12px;
+  padding: 10px;
+  text-align: center;
+}
+.kpi b { display: block; font-size: 18px; }
+.kpi small { font-size: 11px; color: var(--muted); }
+pre.json-box {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  overflow: auto;
+  max-height: 260px;
+  margin: 8px 0 0;
+  white-space: pre-wrap;
+}
+ol.log {
+  margin: 0;
+  padding-left: 20px;
+  font-size: 12.5px;
+  color: var(--text2);
+  max-height: 220px;
+  overflow: auto;
+}
+ol.log li { margin: 5px 0; }
+.sim-slider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.sim-slider input { flex: 1; }
+</style>
+</head>
+<body>
+<div class="shell">
+  <header class="topbar">
+    <div>
+      <h1>Voya Park Simulator v2 · Live Engine + RAG Híbrido</h1>
+      <small>Laboratório determinístico (IA: 0 tokens) · Matrizes reais de caminhada, curvas por hora, histerese, perfil do grupo, crises e voz pt-BR.</small>
+    </div>
+    <div class="top-actions">
+      <button class="chip-btn" id="themeBtn" type="button">☀ Modo Sol</button>
+      <button class="chip-btn" id="autoVoiceBtn" type="button">🔊 Voz automática: OFF</button>
+      <button class="chip-btn" id="exportBtn" type="button">⬇ Exportar JSON</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <!-- COLUNA PRINCIPAL: GUIA LIVE + CONTROLES DE CENÁRIO -->
+    <div>
+      <section class="guide-card" id="guideCard" aria-live="polite">
+        <div class="guide-head">
+          <span class="guide-badge" id="guideBadge">RECOMENDAÇÃO AO VIVO</span>
+          <div style="display:flex;gap:6px">
+            <button class="chip-btn" id="speakBtn" type="button">🔊 Ouvir guia</button>
+            <button class="chip-btn" id="stopSpeakBtn" type="button">⏹</button>
+          </div>
+        </div>
+        <div class="speech-box" id="guideSpeech">Carregando cenário…</div>
+        <div class="target-title" id="guideTarget">—</div>
+        <div id="guideSub" style="font-size:13px;opacity:.82"></div>
+        <div class="metrics" id="guideMetrics"></div>
+        <div class="rag-tip" id="guideRagTip" style="display:none"></div>
+        <ul class="reasons" id="guideReasons"></ul>
+        <div class="tags" id="guideTags"></div>
+
+        <div class="btn-row" style="margin-top:14px">
+          <button class="btn primary" id="goBtn" type="button">🚶 Estamos indo</button>
+          <button class="btn ok" id="doneBtn" type="button">✓ Concluímos</button>
+          <button class="btn" id="skipBtn" type="button">⏭ Pular</button>
+          <button class="btn" id="backupBtn" type="button">🔁 Ver plano B</button>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>
+          <span>Cenário do Parque &amp; Relógio</span>
+          <span id="phaseLabel" style="font-size:11px;color:var(--accent)">AGUARDANDO DECISÃO</span>
+        </h2>
+        <div class="grid-controls">
+          <label class="field">Parque
+            <select id="park"></select>
+          </label>
+          <label class="field">Horário local
+            <input id="now" type="time" value="09:30">
+          </label>
+          <label class="field">Área atual (Land)
+            <select id="loc"></select>
+          </label>
+          <label class="field">Compromisso fixo
+            <input id="anchor" type="time" value="12:30">
+          </label>
+          <label class="field">Área do compromisso
+            <select id="dest"></select>
+          </label>
+          <label class="field">Clima
+            <select id="weather">
+              <option value="clear">Normal / Sol</option>
+              <option value="heat">Calor intenso (36°C+)</option>
+              <option value="rain">Chuva / Raios</option>
+              <option value="alert">Alerta oficial</option>
+            </select>
+          </label>
+          <label class="field">Velocidade relógio
+            <select id="speed">
+              <option value="1">1x</option>
+              <option value="10">10x</option>
+              <option value="30" selected>30x</option>
+              <option value="60">60x</option>
+            </select>
+          </label>
+        </div>
+        <div class="btn-row">
+          <button class="btn primary" id="clockBtn" type="button">▶ Iniciar relógio</button>
+          <button class="btn" id="advBtn" type="button">+ 30 min (curva dinâmica)</button>
+          <button class="btn" id="mealBtn" type="button">🍽 Confirmar compromisso</button>
+          <button class="btn" id="resetBtn" type="button">↺ Reiniciar</button>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>Gatilhos de Crise &amp; Eventos em Tempo Real (1 toque)</h2>
+        <div class="btn-row" style="margin-top:0">
+          <button class="btn ok" id="evtDropBtn" type="button">⚡ Queda súbita de fila (-50%)</button>
+          <button class="btn danger" id="evtDownBtn" type="button">🔧 Derrubar atração atual (DOWN)</button>
+          <button class="btn warn" id="crisisRainBtn" type="button">⛈ Tempestade agora</button>
+          <button class="btn" id="crisisTiredBtn" type="button">😮‍💨 Grupo cansado</button>
+          <button class="btn" id="crisisHungryBtn" type="button">🍔 Fome agora (Mobile Order)</button>
+          <button class="btn" id="crisisClearBtn" type="button">✓ Normalizar</button>
+        </div>
+
+        <div class="toggles">
+          <label class="toggle-pill"><input type="checkbox" id="profKids"> Crianças &lt; 1,20m (Child Swap)</label>
+          <label class="toggle-pill"><input type="checkbox" id="profNoThrill"> Evitar radicais</label>
+          <label class="toggle-pill"><input type="checkbox" id="profNoWet"> Evitar molhar</label>
+          <label class="toggle-pill"><input type="checkbox" id="profSingle" checked> Aceita Single Rider</label>
+        </div>
+
+        <div class="sim-slider">
+          <span>Fadiga do grupo: <b id="fatigueVal">2</b>/10</span>
+          <input type="range" id="fatigueRange" min="0" max="10" value="2">
+          <span>Fila máx: <input type="number" id="maxWaitIn" min="15" max="180" value="75" style="width:62px;padding:4px 6px;border-radius:8px;border:1px solid var(--line);background:var(--soft)"> min</span>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>
+          <span>Estado das Atrações (editável ao vivo)</span>
+          <small style="font-weight:500;text-transform:none;letter-spacing:0">Curvas típicas por hora + distância real</small>
+        </h2>
+        <div id="ridesBox"></div>
+      </section>
+    </div>
+
+    <!-- COLUNA LATERAL: AUDITORIA, DECISION PACKET & RAG -->
+    <div>
+      <section class="panel">
+        <h2>Métricas da Simulação</h2>
+        <div class="kpis" id="kpiBox"></div>
+        <div style="font-size:12px;color:var(--muted)" id="hysteresisInfo"></div>
+      </section>
+
+      <section class="panel">
+        <h2>Plano B &amp; Atrações Excluídas</h2>
+        <div id="backupBox" style="font-size:13px"></div>
+        <div id="excludedBox" style="font-size:12.5px;color:var(--muted);margin-top:10px"></div>
+      </section>
+
+      <section class="panel">
+        <h2>Contrato DecisionPacket + RAG Local (JSON)</h2>
+        <small style="color:var(--muted);display:block">Este é exatamente o payload que alimenta o app e o LLM/Voz sem alucinação:</small>
+        <pre class="json-box" id="packetJson"></pre>
+      </section>
+
+      <section class="panel">
+        <h2>Linha do Tempo de Eventos</h2>
+        <ol class="log" id="logList"></ol>
+      </section>
+    </div>
+  </div>
+</div>
+
+<script>
+const KB = {"version": "2.0.0", "updatedAt": "2026-12-23", "description": "Base tática local do Voya Park Intelligence (camada offline-first do RAG híbrido).", "crisisPlaybooks": {"rain_storm": {"id": "playbook:rain_storm", "title": "Tempestade / Raios no Parque", "urgency": "URGENT", "voiceLead": "Chuva ou raios detectados: atrações abertas suspendem a operação. Vamos priorizar experiências cobertas com ar-condicionado ou adiantar a refeição.", "tactics": ["Montanhas-russas e atrações externas param quando há raios em raio de ~10 milhas, mesmo antes da chuva cair.", "Evite correr para a loja da entrada: restaurantes Quick-Service com Mobile Order ou shows longos absorvem a chuva com conforto.", "Fique de olho na reabertura: assim que o tempo firma, quem já estiver perto das atrações externas pega fila muito abaixo da média."], "ragTags": ["crisis:rain", "weather:rain", "indoor:priority"]}, "ride_down": {"id": "playbook:ride_down", "title": "Atração Parada Temporariamente (Down)", "urgency": "OPPORTUNITY", "voiceLead": "A atração parou temporariamente. Vamos pivotar imediatamente para a melhor alternativa na mesma área sem queimar deslocamento.", "tactics": ["Se você já estiver na fila e receber Multiple Experience Pass (Disney), guarde para usar na reabertura ou em outra concorrida.", "Se ainda não entrou na fila, não espere na porta: faça uma atração vizinha curta e monitore o status pelo guia.", "Atrações que acabam de reabrir após downtime costumam ficar 15 a 25 minutos com fila 40% menor."], "ragTags": ["crisis:ride_down", "pivot:nearby"]}, "high_heat": {"id": "playbook:high_heat", "title": "Calor Intenso / Índice UV Alto", "urgency": "NORMAL", "voiceLead": "Sensação térmica elevada agora. Vamos alternar para atrações com fila interna climatizada ou um show sentado para recuperar o fôlego.", "tactics": ["Peça copos de água gelada gratuitos (ice water) em qualquer balcão Quick-Service na Disney e na Universal.", "Entre 12h e 15h30, evite filas totalmente expostas ao sol e priorize shows longos ou dark rides climatizadas.", "Se estiver com crianças, reduza o ritmo para 1 atração forte + 1 pausa coberta."], "ragTags": ["crisis:heat", "indoor:ac", "hydration"]}, "tired_group": {"id": "playbook:tired_group", "title": "Recuperação de Energia do Grupo", "urgency": "NORMAL", "voiceLead": "Ritmo puxado até aqui. Recomendo uma pausa inteligente: show sentado com ar-condicionado ou passeio tranquilo sem caminhar longe.", "tactics": ["Uma pausa planejada de 30 minutos sentado no ar-condicionado rende 2 horas extras de disposição à noite.", "Evite cruzar o parque cansado: resolva descanso, banheiro e lanche na mesma área atual.", "Se for fazer Mobile Order, faça o pedido ainda sentado antes de levantar."], "ragTags": ["crisis:tired", "rest:ac", "pace:recovery"]}, "hungry_now": {"id": "playbook:hungry_now", "title": "Almoço / Lanche Rápido Sem Perder 1 Hora", "urgency": "NORMAL", "voiceLead": "Vamos comer bem sem pegar fila de caixa: faça Mobile Order agora enquanto caminha até o restaurante recomendado da área.", "tactics": ["Entre 12h15 e 13h45 os balcões lotam; pedir pelo app 15 minutos antes garante retirada quase imediata.", "Toque em 'Estou aqui / Prepare my order' cerca de 5 minutos antes de chegar ao restaurante.", "Em dias cheios, um adulto busca a bandeja enquanto o resto do grupo já garante a mesa."], "ragTags": ["crisis:hungry", "dining:mobile_order"]}, "anchor_soon": {"id": "playbook:anchor_soon", "title": "Proteção de Compromisso Fixo", "urgency": "URGENT", "voiceLead": "Seu próximo compromisso está chegando. Melhor ir direto com folga e aproveitar para banheiro e água no caminho.", "tactics": ["Restaurantes Table-Service costumam tolerar até 15 minutos, mas o check-in pelo app abre 20 minutos antes.", "Para shows grandes e desfiles, bons lugares esgotam 20 a 30 minutos antes do início."], "ragTags": ["anchor:protect", "timing:buffer"]}, "safety_alert": {"id": "playbook:safety_alert", "title": "Alerta Oficial de Segurança", "urgency": "URGENT", "voiceLead": "Alerta oficial ativo no parque. Siga imediatamente as orientações dos funcionários e procure abrigo coberto.", "tactics": ["Recomendações automáticas suspensas até a normalização oficial.", "Procure áreas internas fechadas (restaurantes, teatros ou lojas grandes) longe de estruturas metálicas."], "ragTags": ["crisis:safety", "official:alert"]}}, "parks": [{"id": "mk", "name": "Magic Kingdom", "aliases": ["magic kingdom", "mk", "disney magic kingdom"], "resort": "Walt Disney World", "theme": {"primary": "#263e80", "accent": "#c89b3c"}, "defaultOpen": "09:00", "defaultClose": "22:00", "ropeDropStrategy": "Sem Early Entry, evite correr direto para Seven Dwarfs (já abre com fila de hóspedes). Comece por Adventureland/Liberty Square (Jungle Cruise -> Pirates -> Haunted Mansion) ou Tomorrowland (Space Mountain) e deixe Fantasyland para após 19h.", "rainStrategy": "Fantasyland e Liberty Square brilham na chuva: Mickey's PhilharMagic, Haunted Mansion, Pirates of the Caribbean e It's a Small World operam normalmente.", "lands": ["Main Street", "Adventureland", "Frontierland", "Liberty Square", "Fantasyland", "Tomorrowland"], "walkMatrix": {"Main Street": {"Main Street": 2, "Adventureland": 5, "Frontierland": 7, "Liberty Square": 6, "Fantasyland": 7, "Tomorrowland": 5}, "Adventureland": {"Main Street": 5, "Adventureland": 3, "Frontierland": 4, "Liberty Square": 5, "Fantasyland": 8, "Tomorrowland": 10}, "Frontierland": {"Main Street": 7, "Adventureland": 4, "Frontierland": 3, "Liberty Square": 4, "Fantasyland": 7, "Tomorrowland": 11}, "Liberty Square": {"Main Street": 6, "Adventureland": 5, "Frontierland": 4, "Liberty Square": 2, "Fantasyland": 4, "Tomorrowland": 9}, "Fantasyland": {"Main Street": 7, "Adventureland": 8, "Frontierland": 7, "Liberty Square": 4, "Fantasyland": 4, "Tomorrowland": 6}, "Tomorrowland": {"Main Street": 5, "Adventureland": 10, "Frontierland": 11, "Liberty Square": 9, "Fantasyland": 6, "Tomorrowland": 3}}, "diningSpots": {"Fantasyland": {"name": "Pinocchio Village Haus", "mobileOrder": true, "ac": true, "tip": "Peça mesa no andar superior ou virada para a área interna do It's a Small World."}, "Liberty Square": {"name": "Columbia Harbour House", "mobileOrder": true, "ac": true, "tip": "Melhor refúgio climatizado do parque: suba para o 2º andar, quase sempre há mesas vazias."}, "Tomorrowland": {"name": "Cosmic Ray's Starlight Café", "mobileOrder": true, "ac": true, "tip": "Grande capacidade e ar-condicionado forte; faça Mobile Order antes de chegar."}, "Adventureland": {"name": "Aloha Isle / Skipper Canteen", "mobileOrder": true, "ac": false, "tip": "Mobile Order no Aloha Isle evita 15 min de fila pelo Dole Whip."}}, "coolDownSpots": {"Tomorrowland": "Carousel of Progress ou PeopleMover — 20 min sentado na sombra/ar-condicionado quase sem fila.", "Fantasyland": "Mickey's PhilharMagic — teatro 4D gelado com filas curtas mesmo no pico da tarde.", "Liberty Square": "Hall of Presidents ou 2º andar do Columbia Harbour House — silêncio e ar-condicionado."}, "rides": [{"id": "mk_7dmt", "name": "Seven Dwarfs Mine Train", "aliases": ["seven dwarfs", "mine train", "sete anoes"], "land": "Fantasyland", "durationMin": 5, "indoor": false, "weatherSensitive": true, "wet": false, "thrill": 2, "heightCm": 97, "singleRider": false, "childSwap": true, "lockers": "none", "priorityDefault": true, "waitCurve": {"9": 55, "10": 65, "11": 75, "12": 75, "13": 70, "14": 70, "15": 65, "16": 65, "17": 60, "18": 55, "19": 50, "20": 45, "21": 35}, "tips": ["Fila cai muito nos últimos 30 min antes do fechamento ou durante os fogos.", "Possui Rider Switch (Child Swap): avise o Cast Member logo na entrada da fila."], "ragTags": ["park:mk", "ride:7dmt", "weather:outdoor", "tip:child_swap"]}, {"id": "mk_tron", "name": "TRON Lightcycle / Run", "aliases": ["tron", "tron lightcycle"], "land": "Tomorrowland", "durationMin": 5, "indoor": true, "weatherSensitive": false, "wet": false, "thrill": 3, "heightCm": 122, "singleRider": false, "childSwap": true, "lockers": "free_mandatory", "priorityDefault": true, "waitCurve": {"9": 65, "10": 75, "11": 80, "12": 80, "13": 75, "14": 70, "15": 65, "16": 65, "17": 65, "18": 70, "19": 75, "20": 70, "21": 55}, "tips": ["Armários gratuitos obrigatórios dentro da fila (ativados com MagicBand ou ingresso físico) — leve só celular no compartimento da moto.", "À noite o visual sob a cobertura iluminada é muito melhor; teste o assento de demonstração na entrada antes de encarar a fila."], "ragTags": ["park:mk", "ride:tron", "tip:lockers", "tip:night"]}, {"id": "mk_peter", "name": "Peter Pan’s Flight", "aliases": ["peter pan", "peter pans flight"], "land": "Fantasyland", "durationMin": 5, "indoor": true, "weatherSensitive": false, "wet": false, "thrill": 1, "heightCm": 0, "singleRider": false, "childSwap": false, "lockers": "none", "priorityDefault": false, "waitCurve": {"9": 35, "10": 50, "11": 60, "12": 65, "13": 60, "14": 60, "15": 55, "16": 55, "17": 50, "18": 45, "19": 40, "20": 35, "21": 25}, "tips": ["Fila standby tem sala interativa climatizada no quarto das crianças, mas raramente compensa acima de 45 min.", "Excelente opção na chuva por ser 100% coberta."], "ragTags": ["park:mk", "ride:peter_pan", "indoor:yes"]}, {"id": "mk_space", "name": "Space Mountain", "aliases": ["space mountain"], "land": "Tomorrowland", "durationMin": 5, "indoor": true, "weatherSensitive": false, "wet": false, "thrill": 3, "heightCm": 112, "singleRider": false, "childSwap": true, "lockers": "none", "priorityDefault": false, "waitCurve": {"9": 25, "10": 40, "11": 50, "12": 55, "13": 55, "14": 50, "15": 50, "16": 45, "17": 40, "18": 35, "19": 30, "20": 25, "21": 20}, "tips": ["100% interna e no escuro — ótima fuga de chuva e calor.", "Chacoalha bastante: segure óculos/boné e guarde bolsas entre as pernas."], "ragTags": ["park:mk", "ride:space_mountain", "indoor:yes"]}, {"id": "mk_peoplemover", "name": "PeopleMover", "aliases": ["peoplemover", "tomorrowland transit"], "land": "Tomorrowland", "durationMin": 10, "indoor": false, "weatherSensitive": true, "wet": false, "thrill": 1, "heightCm": 0, "singleRider": false, "childSwap": false, "lockers": "none", "priorityDefault": false, "waitCurve": {"9": 5, "10": 10, "11": 15, "12": 15, "13": 15, "14": 15, "15": 15, "16": 15, "17": 10, "18": 10, "19": 10, "20": 10, "21": 5}, "tips": ["Melhor pausa estratégica do parque: 10 min sentado na brisa passando por dentro da Space Mountain.", "Fila anda continuamente — mesmo parecendo longa, raramente passa de 12 minutos."], "ragTags": ["park:mk", "ride:peoplemover", "rest:yes"]}, {"id": "mk_haunted", "name": "Haunted Mansion", "aliases": ["haunted mansion", "mansao mal assombrada"], "land": "Liberty Square", "durationMin": 8, "indoor": true, "weatherSensitive": false, "wet": false, "thrill": 1, "heightCm": 0, "singleRider": false, "childSwap": false, "lockers": "none", "priorityDefault": false, "waitCurve": {"9": 20, "10": 35, "11": 45, "12": 50, "13": 50, "14": 45, "15": 45, "16": 40, "17": 35, "18": 30, "19": 25, "20": 20, "21": 15}, "tips": ["Se o tempo marcado for '13 min', significa que está praticamente sem fila (brincadeira da Disney).", "Após a sala que estica, fique à direita para sair primeiro rumo ao embarque."], "ragTags": ["park:mk", "ride:haunted_mansion", "indoor:yes"]}, {"id": "mk_pirates", "name": "Pirates of the Caribbean", "aliases": ["pirates", "piratas do caribe"], "land": "Adventureland", "durationMin": 10, "indoor": true, "weatherSensitive": false, "wet": false, "thrill": 1, "heightCm": 0, "singleRider": false, "childSwap": false, "lockers": "none", "priorityDefault": false, "waitCurve": {"9": 15, "10": 25, "11": 35, "12": 40, "13": 45, "14": 40, "15": 40, "16": 35, "17": 30, "18": 25, "19": 20, "20": 15, "21": 10}, "tips": ["Fila interna gelada e capacidade altíssima — excelente para o pico de calor das 13h–15h.", "Tem uma quedinha pequena no escuro, mas quase não molha."], "ragTags": ["park:mk", "ride:pirates", "indoor:yes", "rest:ac"]}, {"id": "mk_jungle", "name": "Jungle Cruise", "aliases": ["jungle cruise"], "land": "Adventureland", "durationMin": 10, "indoor": false, "weatherSensitive": true, "wet": false, "thrill": 1, "heightCm": 0, "singleRider": false, "childSwap": false, "lockers": "none", "priorityDefault": false, "waitCurve": {"9": 30, "10": 45, "11": 55, "12": 60, "13": 55, "14": 55, "15": 50, "16": 50, "17": 45, "18": 40, "19": 35, "20": 30, "21": 20}, "tips": ["Fila fica quente e lenta no meio da tarde; faça logo cedo ou depois das 19h.", "O passeio à noite tem clima diferente e piadas próprias dos skippers."], "ragTags": ["park:mk", "ride:jungle_cruise", "weather:outdoor"]}, {"id": "mk_philhar", "name": "Mickey’s PhilharMagic", "aliases": ["philharmagic", "mickeys philharmagic"], "land": "Fantasyland", "durationMin": 15, "indoor": true, "weatherSensitive": false, "wet": false, "thrill": 1, "heightCm": 0, "singleRider": false, "childSwap": false, "lockers": "none", "priorityDefault": false, "waitCurve": {"9": 10, "10": 10, "11": 15, "12": 15, "13": 20, "14": 20, "15": 15, "16": 15, "17": 15, "18": 10, "19": 10, "20": 10, "21": 5}, "tips": ["Show 4D perfeito para descansar as pernas no ar-condicionado quando o grupo cansar ou chover.", "Sente no meio para trás para aproveitar melhor a tela panorâmica."], "ragTags": ["park:mk", "ride:philharmagic", "indoor:yes", "rest:ac"]}]}, {"id": "ioa", "name": "Islands of Adventure", "aliases": ["islands of adventure", "ioa", "islands"], "resort": "Universal Orlando", "theme": {"primary": "#244e3c", "accent": "#d97736"}, "defaultOpen": "09:00", "defaultClose": "21:00", "ropeDropStrategy": "Hagrid's sempre concentra a multidão na abertura. Se não tiver Early Park Admission, comece pela VelociCoaster ou Forbidden Journey enquanto o fluxo vai todo para Hogsmeade, e pegue Hagrid's no meio da tarde (queda pós-almoço) ou no último minuto antes de fechar.", "rainStrategy": "Spider-Man, Forbidden Journey e Cat in the Hat continuam operando normalmente quando raios fecham VelociCoaster, Hagrid's e Hulk.", "lands": ["Port of Entry", "Marvel", "Toon Lagoon", "Jurassic Park", "Hogsmeade", "Seuss Landing"], "walkMatrix": {"Port of Entry": {"Port of Entry": 2, "Marvel": 4, "Toon Lagoon": 7, "Jurassic Park": 10, "Hogsmeade": 9, "Seuss Landing": 4}, "Marvel": {"Port of Entry": 4, "Marvel": 2, "Toon Lagoon": 4, "Jurassic Park": 7, "Hogsmeade": 11, "Seuss Landing": 8}, "Toon Lagoon": {"Port of Entry": 7, "Marvel": 4, "Toon Lagoon": 2, "Jurassic Park": 4, "Hogsmeade": 8, "Seuss Landing": 11}, "Jurassic Park": {"Port of Entry": 10, "Marvel": 7, "Toon Lagoon": 4, "Jurassic Park": 3, "Hogsmeade": 4, "Seuss Landing": 8}, "Hogsmeade": {"Port of Entry": 9, "Marvel": 11, "Toon Lagoon": 8, "Jurassic Park": 4, "Hogsmeade": 3, "Seuss Landing": 5}, "Seuss Landing": {"Port of Entry": 4, "Marvel": 8, "Toon Lagoon": 11, "Jurassic Park": 8, "Hogsmeade": 5, "Seuss Landing": 2}}, "diningSpots": {"Hogsmeade": {"name": "Three Broomsticks", "mobileOrder": true, "ac": true, "tip": "Peça pela janela do Mobile Order antes das 11h45; o pátio dos fundos tem vista direta para a VelociCoaster."}, "Jurassic Park": {"name": "Thunder Falls Terrace", "mobileOrder": true, "ac": true, "tip": "Comida excelente (frango/costela), ar-condicionado e bem menos fila que Three Broomsticks."}, "Marvel": {"name": "Cafe 4", "mobileOrder": true, "ac": true, "tip": "Rápido para pizzas/massas e ótimo abrigo quando chove em Marvel."}}, "coolDownSpots": {"Jurassic Park": "Jurassic Park Discovery Center — andar térreo climatizado com ovos de dinossauro e banheiros tranquilos.", "Hogsmeade": "Three Broomsticks ou Hogwarts Express (com ingresso Park-to-Park).", "Marvel": "The Amazing Adventures of Spider-Man — fila toda coberta com ar-condicionado."}, "rides": [{"id": "ioa_hagrid", "name": "Hagrid’s Magical Creatures Motorbike Adventure", "aliases": ["hagrid", "hagrids", "motorbike"], "land": "Hogsmeade", "durationMin": 7, "indoor": false, "weatherSensitive": true, "wet": false, "thrill": 3, "heightCm": 122, "singleRider": true, "childSwap": true, "lockers": "free_mandatory", "priorityDefault": true, "waitCurve": {"9": 85, "10": 95, "11": 90, "12": 80, "13": 75, "14": 70, "15": 75, "16": 75, "17": 70, "18": 65, "19": 60, "20": 55, "21": 45}, "tips": ["Armários gratuitos obrigatórios na entrada (bolsas/mochilas não entram); bolsos com zíper para celular são permitidos.", "Single Rider costuma abrir/fechar intermitentemente e nem sempre compensa tanto porque os carrinhos têm 2 lugares — prefira quando a fila normal passar de 80 min.", "Moto tem visão melhor que o sidecar; vale entrar nos últimos 10 min antes do parque fechar."], "ragTags": ["park:ioa", "ride:hagrid", "tip:lockers", "weather:outdoor", "tip:single_rider"]}, {"id": "ioa_veloci", "name": "Jurassic World VelociCoaster", "aliases": ["velocicoaster", "veloci"], "land": "Jurassic Park", "durationMin": 5, "indoor": false, "weatherSensitive": true, "wet": false, "thrill": 3, "heightCm": 130, "singleRider": true, "childSwap": true, "lockers": "free_inside_queue", "priorityDefault": true, "waitCurve": {"9": 35, "10": 50, "11": 55, "12": 55, "13": 50, "14": 45, "15": 45, "16": 45, "17": 40, "18": 35, "19": 35, "20": 30, "21": 25}, "tips": ["Armários gratuitos de dupla face ficam DENTRO da fila — não precisa parar antes da entrada, mas há detector de metais (bolsos 100% vazios).", "Quando a fila cai para <=30 min é oportunidade rara para o nível da atração.", "Child Swap fica em uma sala climatizada logo antes do embarque."], "ragTags": ["park:ioa", "ride:velocicoaster", "tip:lockers", "tip:child_swap", "weather:outdoor"]}, {"id": "ioa_forbidden", "name": "Harry Potter and the Forbidden Journey", "aliases": ["forbidden journey", "castelo hogwarts"], "land": "Hogsmeade", "durationMin": 7, "indoor": true, "weatherSensitive": false, "wet": false, "thrill": 2, "heightCm": 122, "singleRider": true, "childSwap": true, "lockers": "free_mandatory", "priorityDefault": false, "waitCurve": {"9": 25, "10": 40, "11": 50, "12": 50, "13": 45, "14": 45, "15": 40, "16": 35, "17": 30, "18": 25, "19": 20, "20": 15, "21": 15}, "tips": ["100% dentro do castelo com ar-condicionado — perfeito para chuva ou calor.", "Se alguém do grupo tiver enjoo com movimento, a fila 'Castle Tour' permite conhecer o castelo sem ir no brinquedo."], "ragTags": ["park:ioa", "ride:forbidden_journey", "indoor:yes", "tip:lockers"]}, {"id": "ioa_hogwarts", "name": "Hogwarts Express", "aliases": ["hogwarts express", "trem de hogwarts"], "land": "Hogsmeade", "durationMin": 10, "indoor": true, "weatherSensitive": false, "wet": false, "thrill": 1, "heightCm": 0, "singleRider": false, "childSwap": false, "lockers": "none", "priorityDefault": false, "deadlineMin": 1050, "waitCurve": {"9": 15, "10": 20, "11": 30, "12": 35, "13": 40, "14": 40, "15": 35, "16": 35, "17": 30, "18": 25, "19": 20, "20": 15, "21": 10}, "tips": ["Exige ingresso Park-to-Park; o filme interno é diferente na ida e na volta.", "Fique atento ao horário de fechamento do parque vizinho antes de embarcar."], "ragTags": ["park:ioa", "ride:hogwarts_express", "indoor:yes"]}, {"id": "ioa_spiderman", "name": "The Amazing Adventures of Spider-Man", "aliases": ["spider-man", "spiderman", "homem aranha"], "land": "Marvel", "durationMin": 8, "indoor": true, "weatherSensitive": false, "wet": false, "thrill": 2, "heightCm": 102, "singleRider": true, "childSwap": true, "lockers": "none", "priorityDefault": false, "waitCurve": {"9": 15, "10": 25, "11": 35, "12": 40, "13": 40, "14": 35, "15": 35, "16": 30, "17": 25, "18": 20, "19": 15, "20": 15, "21": 10}, "tips": ["Single Rider aqui funciona muito bem (carrinhos de 4 lugares por fileira) e quase não há restrição de mochilas.", "Ótima escolha durante tempestades de verão."], "ragTags": ["park:ioa", "ride:spiderman", "indoor:yes", "tip:single_rider"]}, {"id": "ioa_hulk", "name": "The Incredible Hulk Coaster", "aliases": ["hulk", "incredible hulk"], "land": "Marvel", "durationMin": 5, "indoor": false, "weatherSensitive": true, "wet": false, "thrill": 3, "heightCm": 137, "singleRider": true, "childSwap": true, "lockers": "free_mandatory", "priorityDefault": false, "waitCurve": {"9": 20, "10": 35, "11": 45, "12": 45, "13": 45, "14": 40, "15": 40, "16": 35, "17": 30, "18": 25, "19": 25, "20": 20, "21": 15}, "tips": ["Detector de metais rígido na fila: esvazie TODOS os bolsos no armário gratuito antes de entrar.", "Fila cai drasticamente após as 17h."], "ragTags": ["park:ioa", "ride:hulk", "tip:lockers", "weather:outdoor"]}, {"id": "ioa_river", "name": "Jurassic Park River Adventure", "aliases": ["river adventure", "jurassic park river"], "land": "Jurassic Park", "durationMin": 8, "indoor": false, "weatherSensitive": true, "wet": true, "thrill": 2, "heightCm": 107, "singleRider": false, "childSwap": true, "lockers": "paid_optional", "priorityDefault": false, "waitCurve": {"9": 15, "10": 20, "11": 30, "12": 40, "13": 45, "14": 45, "15": 40, "16": 30, "17": 25, "18": 15, "19": 10, "20": 10, "21": 10}, "tips": ["Fileiras do meio/trás molham bem menos que a 1ª fileira.", "Excelente no calor das 13h–15h; evite ao anoitecer ou em dias frios."], "ragTags": ["park:ioa", "ride:river_adventure", "wet:yes"]}]}, {"id": "epic", "name": "Epic Universe", "aliases": ["epic universe", "epic", "universal epic"], "resort": "Universal Orlando", "theme": {"primary": "#3c2a75", "accent": "#d49b38"}, "defaultOpen": "09:00", "defaultClose": "22:00", "ropeDropStrategy": "Super Nintendo World e Ministry of Magic concentram os maiores picos matinais. Se tiver Early Entry, ataque Mine-Cart Madness ou Mario Kart; caso contrário, comece por Dark Universe (Monsters Unchained) e Celestial Park (Stardust Racers) e pegue Nintendo no fim da tarde.", "rainStrategy": "Ministry of Magic (Battle at the Ministry + Le Cirque Arcanus), Mario Kart e Monsters Unchained são totalmente internos — refúgios perfeitos para chuva.", "lands": ["Celestial Park", "Super Nintendo World", "Ministry of Magic", "Dark Universe", "Isle of Berk"], "walkMatrix": {"Celestial Park": {"Celestial Park": 4, "Super Nintendo World": 6, "Ministry of Magic": 6, "Dark Universe": 6, "Isle of Berk": 6}, "Super Nintendo World": {"Celestial Park": 6, "Super Nintendo World": 3, "Ministry of Magic": 9, "Dark Universe": 8, "Isle of Berk": 11}, "Ministry of Magic": {"Celestial Park": 6, "Super Nintendo World": 9, "Ministry of Magic": 3, "Dark Universe": 9, "Isle of Berk": 9}, "Dark Universe": {"Celestial Park": 6, "Super Nintendo World": 8, "Ministry of Magic": 9, "Dark Universe": 3, "Isle of Berk": 11}, "Isle of Berk": {"Celestial Park": 6, "Super Nintendo World": 11, "Ministry of Magic": 9, "Dark Universe": 11, "Isle of Berk": 4}}, "diningSpots": {"Celestial Park": {"name": "Pizza Moon / Oak & Star Tavern", "mobileOrder": true, "ac": true, "tip": "Central para todos os portais e com excelente climatização."}, "Isle of Berk": {"name": "Mead Hall", "mobileOrder": true, "ac": true, "tip": "Salão viking amplo com ar-condicionado — ótimo para fugir do sol aberto de Berk."}, "Super Nintendo World": {"name": "Toadstool Cafe", "mobileOrder": true, "ac": true, "tip": "Muito disputado: monitore disponibilidade cedo se fizer questão de comer lá."}}, "coolDownSpots": {"Ministry of Magic": "Le Cirque Arcanus — espetáculo climatizado sentado no meio do dia.", "Dark Universe": "Monsters Unchained — fila e experiência 100% internas e frescas."}, "rides": [{"id": "epic_minecart", "name": "Mine-Cart Madness", "aliases": ["mine-cart", "mine cart", "donkey kong"], "land": "Super Nintendo World", "durationMin": 5, "indoor": false, "weatherSensitive": true, "wet": false, "thrill": 2, "heightCm": 102, "singleRider": true, "childSwap": true, "lockers": "none", "priorityDefault": true, "waitCurve": {"9": 75, "10": 90, "11": 95, "12": 85, "13": 80, "14": 80, "15": 75, "16": 75, "17": 70, "18": 65, "19": 60, "20": 55, "21": 45}, "tips": ["Atração externa sujeita a parada por raios — evite deixar só para o horário de chuva da tarde.", "Baixa capacidade por carrinho: qualquer janela abaixo de 50 min é ótima oportunidade."], "ragTags": ["park:epic", "ride:minecart", "weather:outdoor"]}, {"id": "epic_mario", "name": "Mario Kart: Bowser’s Challenge", "aliases": ["mario kart", "bowsers challenge"], "land": "Super Nintendo World", "durationMin": 8, "indoor": true, "weatherSensitive": false, "wet": false, "thrill": 1, "heightCm": 102, "singleRider": true, "childSwap": true, "lockers": "none", "priorityDefault": false, "waitCurve": {"9": 45, "10": 60, "11": 70, "12": 65, "13": 60, "14": 60, "15": 55, "16": 50, "17": 45, "18": 40, "19": 35, "20": 30, "21": 25}, "tips": ["100% interna e climatizada — ideal para o pico de calor ou chuva.", "Single Rider costuma cortar a fila pela metade, mas pula parte das salas temáticas."], "ragTags": ["park:epic", "ride:mario_kart", "indoor:yes", "tip:single_rider"]}, {"id": "epic_yoshi", "name": "Yoshi’s Adventure", "aliases": ["yoshi", "yoshis adventure"], "land": "Super Nintendo World", "durationMin": 6, "indoor": false, "weatherSensitive": true, "wet": false, "thrill": 1, "heightCm": 86, "singleRider": false, "childSwap": false, "lockers": "none", "priorityDefault": false, "waitCurve": {"9": 20, "10": 30, "11": 35, "12": 35, "13": 30, "14": 30, "15": 30, "16": 25, "17": 25, "18": 20, "19": 20, "20": 15, "21": 15}, "tips": ["Vista panorâmica ótima para fotos da área Nintendo, mas parte da fila pega sol — prefira manhã cedo ou fim de tarde."], "ragTags": ["park:epic", "ride:yoshi", "kids:yes"]}, {"id": "epic_ministry", "name": "Battle at the Ministry", "aliases": ["battle at the ministry", "ministry", "ministerio da magia"], "land": "Ministry of Magic", "durationMin": 12, "indoor": true, "weatherSensitive": false, "wet": false, "thrill": 2, "heightCm": 102, "singleRider": true, "childSwap": true, "lockers": "none", "priorityDefault": true, "waitCurve": {"9": 80, "10": 95, "11": 90, "12": 85, "13": 80, "14": 75, "15": 75, "16": 70, "17": 65, "18": 60, "19": 55, "20": 50, "21": 40}, "tips": ["Uma das filas internas mais impressionantes de Orlando (o átrio do Ministério) — ótima para fugir da chuva ou sol forte.", "Confira se o Single Rider está aberto; na fila normal, espere janelas abaixo de 60 min no fim da tarde."], "ragTags": ["park:epic", "ride:ministry", "indoor:yes"]}, {"id": "epic_cirque", "name": "Le Cirque Arcanus", "aliases": ["cirque arcanus", "le cirque"], "land": "Ministry of Magic", "durationMin": 25, "indoor": true, "weatherSensitive": false, "wet": false, "thrill": 1, "heightCm": 0, "singleRider": false, "childSwap": false, "lockers": "none", "priorityDefault": false, "waitCurve": {"9": 15, "10": 15, "11": 20, "12": 20, "13": 25, "14": 25, "15": 20, "16": 20, "17": 15, "18": 15, "19": 15, "20": 10, "21": 10}, "tips": ["Excelente pausa climatizada de 25 min no meio da tarde; chegue 15 min antes da sessão."], "ragTags": ["park:epic", "ride:cirque", "indoor:yes", "rest:ac"]}, {"id": "epic_monsters", "name": "Monsters Unchained", "aliases": ["monsters unchained", "frankenstein"], "land": "Dark Universe", "durationMin": 10, "indoor": true, "weatherSensitive": false, "wet": false, "thrill": 2, "heightCm": 122, "singleRider": true, "childSwap": true, "lockers": "free_mandatory", "priorityDefault": false, "waitCurve": {"9": 25, "10": 35, "11": 40, "12": 40, "13": 35, "14": 35, "15": 35, "16": 30, "17": 30, "18": 25, "19": 20, "20": 20, "21": 15}, "tips": ["Altíssima capacidade operacional: a fila gira rápido e quase sempre é o melhor custo-benefício do parque.", "100% coberta — primeira escolha em caso de chuva."], "ragTags": ["park:epic", "ride:monsters", "indoor:yes"]}, {"id": "epic_stardust", "name": "Stardust Racers", "aliases": ["stardust", "stardust racers"], "land": "Celestial Park", "durationMin": 5, "indoor": false, "weatherSensitive": true, "wet": false, "thrill": 3, "heightCm": 122, "singleRider": true, "childSwap": true, "lockers": "free_mandatory", "priorityDefault": false, "waitCurve": {"9": 25, "10": 35, "11": 40, "12": 40, "13": 35, "14": 35, "15": 35, "16": 35, "17": 35, "18": 40, "19": 45, "20": 45, "21": 35}, "tips": ["Detector de metais obrigatório — use os armários gratuitos na entrada (bolsos vazios).", "À noite os trilhos iluminados fazem a experiência ser outra; vale repetir no escurecer."], "ragTags": ["park:epic", "ride:stardust", "tip:lockers", "weather:outdoor", "tip:night"]}, {"id": "epic_hiccup", "name": "Hiccup’s Wing Gliders", "aliases": ["hiccup", "wing gliders", "berk"], "land": "Isle of Berk", "durationMin": 5, "indoor": false, "weatherSensitive": true, "wet": false, "thrill": 2, "heightCm": 102, "singleRider": false, "childSwap": true, "lockers": "free_mandatory", "priorityDefault": false, "waitCurve": {"9": 30, "10": 45, "11": 50, "12": 50, "13": 45, "14": 45, "15": 40, "16": 40, "17": 35, "18": 35, "19": 30, "20": 25, "21": 20}, "tips": ["Montanha-russa familiar deliciosa para crianças >= 1,02m, mas fecha com raios — faça antes da chuva da tarde."], "ragTags": ["park:epic", "ride:hiccup", "weather:outdoor", "kids:yes"]}]}, {"id": "epc", "name": "EPCOT", "aliases": ["epcot"], "resort": "Walt Disney World", "theme": {"primary": "#324795", "accent": "#7c5cbf"}, "defaultOpen": "09:00", "defaultClose": "21:00", "ropeDropStrategy": "Entrando pela entrada principal, comece em World Discovery (Test Track / Guardians se disponível) ou World Nature (Soarin'). Se entrar pelo International Gateway (Skyliner), Remy's Ratatouille Adventure fica a 3 minutos.", "rainStrategy": "EPCOT tem distâncias longas a céu aberto, mas quase todas as atrações (exceto Test Track) são internas — concentre-se em The Land (Soarin' + Living with the Land + Sunshine Seasons) durante chuvas fortes.", "lands": ["World Celebration", "World Discovery", "World Nature", "World Showcase"], "walkMatrix": {"World Celebration": {"World Celebration": 3, "World Discovery": 5, "World Nature": 5, "World Showcase": 8}, "World Discovery": {"World Celebration": 5, "World Discovery": 3, "World Nature": 8, "World Showcase": 9}, "World Nature": {"World Celebration": 5, "World Discovery": 8, "World Nature": 3, "World Showcase": 9}, "World Showcase": {"World Celebration": 8, "World Discovery": 9, "World Nature": 9, "World Showcase": 7}}, "diningSpots": {"World Nature": {"name": "Sunshine Seasons", "mobileOrder": false, "ac": true, "tip": "No mesmo pavilhão de Soarin' e Living with the Land — refeição variada e gelada sem sair na chuva."}, "World Discovery": {"name": "Connections Eatery", "mobileOrder": true, "ac": true, "tip": "Hambúrgueres e pizzas muito bons, salão gigante e Mobile Order rápido."}, "World Showcase": {"name": "Regal Eagle Smokehouse (EUA)", "mobileOrder": true, "ac": true, "tip": "Ótimo churrasco americano no meio do World Showcase com Mobile Order."}}, "coolDownSpots": {"World Nature": "Pavilhão The Land (Living with the Land + Awesome Planet) — 40 min completos no ar-condicionado.", "World Celebration": "Spaceship Earth — 15 min sentado no escuro gelado."}, "rides": [{"id": "epc_guardians", "name": "Guardians of the Galaxy: Cosmic Rewind", "aliases": ["guardians", "cosmic rewind"], "land": "World Discovery", "durationMin": 6, "indoor": true, "weatherSensitive": false, "wet": false, "thrill": 3, "heightCm": 107, "singleRider": false, "childSwap": true, "lockers": "none", "priorityDefault": true, "waitCurve": {"9": 65, "10": 75, "11": 80, "12": 80, "13": 75, "14": 70, "15": 70, "16": 65, "17": 60, "18": 55, "19": 50, "20": 45, "21": 35}, "tips": ["100% interna e considerada uma das melhores atrações de Orlando.", "Quem tem sensibilidade a giro deve manter o olhar fixo para frente no trilho."], "ragTags": ["park:epc", "ride:guardians", "indoor:yes"]}, {"id": "epc_remy", "name": "Remy’s Ratatouille Adventure", "aliases": ["remy", "ratatouille"], "land": "World Showcase", "durationMin": 6, "indoor": true, "weatherSensitive": false, "wet": false, "thrill": 1, "heightCm": 0, "singleRider": true, "childSwap": false, "lockers": "none", "priorityDefault": false, "waitCurve": {"9": 50, "10": 65, "11": 70, "12": 70, "13": 65, "14": 60, "15": 55, "16": 55, "17": 50, "18": 45, "19": 40, "20": 35, "21": 25}, "tips": ["Fica nos fundos da França — combine com o almoço/crepe na área para não caminhar duas vezes.", "Quando o Single Rider abre, economiza facilmente 30 min."], "ragTags": ["park:epc", "ride:remy", "indoor:yes", "tip:single_rider"]}, {"id": "epc_frozen", "name": "Frozen Ever After", "aliases": ["frozen", "frozen ever after"], "land": "World Showcase", "durationMin": 6, "indoor": true, "weatherSensitive": false, "wet": false, "thrill": 1, "heightCm": 0, "singleRider": false, "childSwap": false, "lockers": "none", "priorityDefault": false, "waitCurve": {"9": 45, "10": 60, "11": 65, "12": 65, "13": 60, "14": 60, "15": 55, "16": 50, "17": 45, "18": 40, "19": 35, "20": 30, "21": 20}, "tips": ["Fica na Noruega (início do World Showcase); faça logo após a abertura ou nos 30 min finais antes dos fogos."], "ragTags": ["park:epc", "ride:frozen", "indoor:yes"]}, {"id": "epc_testtrack", "name": "Test Track", "aliases": ["test track"], "land": "World Discovery", "durationMin": 6, "indoor": false, "weatherSensitive": true, "wet": false, "thrill": 2, "heightCm": 102, "singleRider": true, "childSwap": true, "lockers": "none", "priorityDefault": false, "waitCurve": {"9": 35, "10": 50, "11": 60, "12": 60, "13": 55, "14": 55, "15": 50, "16": 45, "17": 45, "18": 40, "19": 35, "20": 30, "21": 25}, "tips": ["Trecho final é externo, então fecha com qualquer raio próximo — priorize enquanto o céu estiver limpo.", "Single Rider costuma ser um dos mais eficientes da Disney."], "ragTags": ["park:epc", "ride:test_track", "weather:outdoor", "tip:single_rider"]}, {"id": "epc_soarin", "name": "Soarin’ Around the World", "aliases": ["soarin"], "land": "World Nature", "durationMin": 8, "indoor": true, "weatherSensitive": false, "wet": false, "thrill": 1, "heightCm": 102, "singleRider": false, "childSwap": true, "lockers": "none", "priorityDefault": false, "waitCurve": {"9": 20, "10": 35, "11": 45, "12": 45, "13": 45, "14": 40, "15": 40, "16": 35, "17": 30, "18": 25, "19": 20, "20": 15, "21": 15}, "tips": ["Peça ao Cast Member a fileira B1 (centro, fila de cima) para evitar distorção na Torre Eiffel e sem pés balançando na frente."], "ragTags": ["park:epc", "ride:soarin", "indoor:yes", "rest:ac"]}, {"id": "epc_land", "name": "Living with the Land", "aliases": ["living with the land"], "land": "World Nature", "durationMin": 14, "indoor": true, "weatherSensitive": false, "wet": false, "thrill": 1, "heightCm": 0, "singleRider": false, "childSwap": false, "lockers": "none", "priorityDefault": false, "waitCurve": {"9": 10, "10": 10, "11": 15, "12": 20, "13": 20, "14": 20, "15": 15, "16": 15, "17": 10, "18": 10, "19": 10, "20": 5, "21": 5}, "tips": ["Passeio de barco calmo e climatizado pelas estufas da Disney — perfeito para descansar logo após Soarin'."], "ragTags": ["park:epc", "ride:living_land", "indoor:yes", "rest:ac"]}]}, {"id": "hs", "name": "Hollywood Studios", "aliases": ["hollywood studios", "hs"], "resort": "Walt Disney World", "theme": {"primary": "#843b42", "accent": "#c89448"}, "defaultOpen": "09:00", "defaultClose": "21:00", "ropeDropStrategy": "Slinky Dog Dash tem fila exposta ao sol e quase não cai ao longo do dia — faça primeiro ou já no fim da noite. Rise of the Resistance costuma ter boa queda após 18h30.", "rainStrategy": "Quase todo o parque (Rise, Tower of Terror, Runaway Railway, Toy Story Mania, Frozen Sing-Along) é coberto! Só Slinky Dog Dash para com raios.", "lands": ["Hollywood Blvd", "Sunset Boulevard", "Echo Lake", "Toy Story Land", "Galaxy’s Edge"], "walkMatrix": {"Hollywood Blvd": {"Hollywood Blvd": 2, "Sunset Boulevard": 5, "Echo Lake": 4, "Toy Story Land": 7, "Galaxy’s Edge": 9}, "Sunset Boulevard": {"Hollywood Blvd": 5, "Sunset Boulevard": 3, "Echo Lake": 7, "Toy Story Land": 9, "Galaxy’s Edge": 11}, "Echo Lake": {"Hollywood Blvd": 4, "Sunset Boulevard": 7, "Echo Lake": 3, "Toy Story Land": 8, "Galaxy’s Edge": 6}, "Toy Story Land": {"Hollywood Blvd": 7, "Sunset Boulevard": 9, "Echo Lake": 8, "Toy Story Land": 3, "Galaxy’s Edge": 4}, "Galaxy’s Edge": {"Hollywood Blvd": 9, "Sunset Boulevard": 11, "Echo Lake": 6, "Toy Story Land": 4, "Galaxy’s Edge": 3}}, "diningSpots": {"Galaxy’s Edge": {"name": "Docking Bay 7 Food and Cargo", "mobileOrder": true, "ac": true, "tip": "Melhor comida Quick-Service do parque e salão temático climatizado."}, "Echo Lake": {"name": "ABC Commissary", "mobileOrder": true, "ac": true, "tip": "Fácil de conseguir mesa no ar-condicionado com Mobile Order."}}, "coolDownSpots": {"Echo Lake": "For the First Time in Forever: Frozen Sing-Along — 30 min de ar-condicionado e risadas.", "Hollywood Blvd": "Walt Disney Presents — galeria museu gelada e tranquila."}, "rides": [{"id": "hs_rise", "name": "Star Wars: Rise of the Resistance", "aliases": ["rise of the resistance", "rise"], "land": "Galaxy’s Edge", "durationMin": 18, "indoor": true, "weatherSensitive": false, "wet": false, "thrill": 2, "heightCm": 102, "singleRider": true, "childSwap": true, "lockers": "none", "priorityDefault": true, "waitCurve": {"9": 70, "10": 85, "11": 90, "12": 85, "13": 80, "14": 75, "15": 75, "16": 70, "17": 65, "18": 55, "19": 45, "20": 35, "21": 30}, "tips": ["Experiência longa (~18 min contando pré-shows) e sujeita a paradas técnicas — se cair abaixo de 50 min, vá imediatamente.", "Se estiver na primeira visita, evite Single Rider (pula o pré-show da nave)."], "ragTags": ["park:hs", "ride:rise", "indoor:yes"]}, {"id": "hs_slinky", "name": "Slinky Dog Dash", "aliases": ["slinky", "slinky dog"], "land": "Toy Story Land", "durationMin": 5, "indoor": false, "weatherSensitive": true, "wet": false, "thrill": 2, "heightCm": 97, "singleRider": false, "childSwap": true, "lockers": "none", "priorityDefault": true, "waitCurve": {"9": 60, "10": 75, "11": 80, "12": 80, "13": 75, "14": 75, "15": 70, "16": 70, "17": 65, "18": 60, "19": 55, "20": 45, "21": 35}, "tips": ["Toy Story Land quase não tem sombra: leve água/boné ou deixe para o entardecer, quando fica linda iluminada.", "Fecha rapidamente com raios."], "ragTags": ["park:hs", "ride:slinky", "weather:outdoor", "heat:exposed"]}, {"id": "hs_tower", "name": "The Twilight Zone Tower of Terror", "aliases": ["tower of terror", "torre do terror"], "land": "Sunset Boulevard", "durationMin": 8, "indoor": true, "weatherSensitive": false, "wet": false, "thrill": 3, "heightCm": 102, "singleRider": false, "childSwap": true, "lockers": "none", "priorityDefault": false, "waitCurve": {"9": 35, "10": 50, "11": 60, "12": 65, "13": 60, "14": 55, "15": 55, "16": 50, "17": 45, "18": 40, "19": 35, "20": 30, "21": 25}, "tips": ["Se o tempo marcado for '13 min', está sem fila.", "Ótima alternativa coberta quando Slinky fecha por chuva."], "ragTags": ["park:hs", "ride:tower", "indoor:yes"]}, {"id": "hs_mmrr", "name": "Mickey & Minnie’s Runaway Railway", "aliases": ["runaway railway", "mickey minnie"], "land": "Hollywood Blvd", "durationMin": 8, "indoor": true, "weatherSensitive": false, "wet": false, "thrill": 1, "heightCm": 0, "singleRider": false, "childSwap": false, "lockers": "none", "priorityDefault": false, "waitCurve": {"9": 30, "10": 45, "11": 55, "12": 55, "13": 50, "14": 50, "15": 45, "16": 45, "17": 40, "18": 35, "19": 30, "20": 25, "21": 20}, "tips": ["Para todas as idades e 100% climatizada dentro do Teatro Chinês."], "ragTags": ["park:hs", "ride:mmrr", "indoor:yes", "kids:yes"]}, {"id": "hs_tsm", "name": "Toy Story Mania!", "aliases": ["toy story mania"], "land": "Toy Story Land", "durationMin": 8, "indoor": true, "weatherSensitive": false, "wet": false, "thrill": 1, "heightCm": 0, "singleRider": false, "childSwap": false, "lockers": "none", "priorityDefault": false, "waitCurve": {"9": 25, "10": 40, "11": 50, "12": 55, "13": 50, "14": 50, "15": 45, "16": 45, "17": 40, "18": 35, "19": 30, "20": 25, "21": 20}, "tips": ["Refúgio de ar-condicionado dentro da Toy Story Land quando o sol apertar."], "ragTags": ["park:hs", "ride:tsm", "indoor:yes"]}]}, {"id": "ak", "name": "Animal Kingdom", "aliases": ["animal kingdom", "ak"], "resort": "Walt Disney World", "theme": {"primary": "#2f5a46", "accent": "#c07a3a"}, "defaultOpen": "08:00", "defaultClose": "19:00", "ropeDropStrategy": "Parque abre cedo (08h) e fecha cedo! Faça Flight of Passage primeiro ou Kilimanjaro Safaris (animais muito mais ativos pela manhã antes do calor).", "rainStrategy": "Festival of the Lion King, Finding Nemo e Pandora (Flight of Passage / Na'vi River) são cobertos — e o Safari na chuva leve costuma ter leões e elefantes bem ativos!", "lands": ["Discovery Island", "Pandora", "Africa", "Asia"], "walkMatrix": {"Discovery Island": {"Discovery Island": 3, "Pandora": 5, "Africa": 6, "Asia": 6}, "Pandora": {"Discovery Island": 5, "Pandora": 3, "Africa": 7, "Asia": 10}, "Africa": {"Discovery Island": 6, "Pandora": 7, "Africa": 3, "Asia": 6}, "Asia": {"Discovery Island": 6, "Pandora": 10, "Africa": 6, "Asia": 3}}, "diningSpots": {"Pandora": {"name": "Satu’li Canteen", "mobileOrder": true, "ac": true, "tip": "Amplamente eleito o melhor Quick-Service da Disney — peça os bowls via Mobile Order."}, "Discovery Island": {"name": "Flame Tree Barbecue", "mobileOrder": true, "ac": false, "tip": "Área de mesas arborizada à beira da água com vista para o Everest."}}, "coolDownSpots": {"Africa": "Festival of the Lion King — 30 min de espetáculo Broadway no ar-condicionado.", "Pandora": "Satu'li Canteen — salão grande e muito fresco."}, "rides": [{"id": "ak_fop", "name": "Avatar Flight of Passage", "aliases": ["flight of passage", "avatar", "fop"], "land": "Pandora", "durationMin": 10, "indoor": true, "weatherSensitive": false, "wet": false, "thrill": 2, "heightCm": 112, "singleRider": false, "childSwap": true, "lockers": "none", "priorityDefault": true, "waitCurve": {"8": 60, "9": 80, "10": 95, "11": 95, "12": 90, "13": 85, "14": 80, "15": 75, "16": 70, "17": 60, "18": 45}, "tips": ["A fila costuma despencar na última hora de funcionamento; mochilas ficam guardadas num nicho atrás do assento.", "100% interna — ótima se começar a chover."], "ragTags": ["park:ak", "ride:fop", "indoor:yes"]}, {"id": "ak_navi", "name": "Na’vi River Journey", "aliases": ["navi river", "navi"], "land": "Pandora", "durationMin": 6, "indoor": true, "weatherSensitive": false, "wet": false, "thrill": 1, "heightCm": 0, "singleRider": false, "childSwap": false, "lockers": "none", "priorityDefault": false, "waitCurve": {"8": 25, "9": 40, "10": 55, "11": 60, "12": 60, "13": 55, "14": 50, "15": 50, "16": 45, "17": 35, "18": 25}, "tips": ["Barco visual belíssimo e sem altura mínima, mas raramente compensa acima de 40 min."], "ragTags": ["park:ak", "ride:navi", "indoor:yes", "kids:yes"]}, {"id": "ak_safari", "name": "Kilimanjaro Safaris", "aliases": ["kilimanjaro", "safaris", "safari"], "land": "Africa", "durationMin": 20, "indoor": false, "weatherSensitive": true, "wet": false, "thrill": 1, "heightCm": 0, "singleRider": false, "childSwap": false, "lockers": "none", "priorityDefault": true, "deadlineMin": 1050, "waitCurve": {"8": 15, "9": 25, "10": 40, "11": 45, "12": 40, "13": 35, "14": 35, "15": 35, "16": 30, "17": 25, "18": 20}, "tips": ["Animais ficam muito mais ativos pela manhã cedo ou após chuva passageira; fecha antes do pôr do sol!", "Sente do lado esquerdo do caminhão para melhores ângulos na savana."], "ragTags": ["park:ak", "ride:safari", "timing:morning"]}, {"id": "ak_everest", "name": "Expedition Everest", "aliases": ["everest", "expedition everest"], "land": "Asia", "durationMin": 5, "indoor": false, "weatherSensitive": true, "wet": false, "thrill": 3, "heightCm": 112, "singleRider": true, "childSwap": true, "lockers": "none", "priorityDefault": false, "waitCurve": {"8": 10, "9": 15, "10": 25, "11": 35, "12": 40, "13": 35, "14": 35, "15": 30, "16": 25, "17": 20, "18": 15}, "tips": ["Single Rider do Everest é lendário: muitas vezes entra em 5 a 10 min mesmo com fila normal de 45 min."], "ragTags": ["park:ak", "ride:everest", "tip:single_rider", "weather:outdoor"]}, {"id": "ak_lionking", "name": "Festival of the Lion King", "aliases": ["lion king", "rei leao"], "land": "Africa", "durationMin": 30, "indoor": true, "weatherSensitive": false, "wet": false, "thrill": 1, "heightCm": 0, "singleRider": false, "childSwap": false, "lockers": "none", "priorityDefault": false, "waitCurve": {"8": 10, "9": 15, "10": 15, "11": 20, "12": 20, "13": 20, "14": 20, "15": 20, "16": 15, "17": 15, "18": 10}, "tips": ["Melhor show ao vivo da Disney e 30 min de recuperação total no ar-condicionado."], "ragTags": ["park:ak", "ride:lionking", "indoor:yes", "rest:ac"]}]}, {"id": "usf", "name": "Universal Studios Florida", "aliases": ["universal studios florida", "universal studios", "usf"], "resort": "Universal Orlando", "theme": {"primary": "#244978", "accent": "#d09242"}, "defaultOpen": "09:00", "defaultClose": "21:00", "ropeDropStrategy": "Comece por Diagon Alley (Escape from Gringotts) ou Revenge of the Mummy antes das 10h30. O parque é excelente para dias chuvosos porque quase todas as grandes atrações são cobertas!", "rainStrategy": "Universal Studios é o MELHOR parque de Orlando para chuva: Gringotts, Mummy, Transformers, Men in Black, E.T. e Bourne Stuntacular são 100% internos.", "lands": ["Minion Land", "New York", "San Francisco", "Diagon Alley", "World Expo", "Hollywood"], "walkMatrix": {"Minion Land": {"Minion Land": 2, "New York": 4, "San Francisco": 7, "Diagon Alley": 9, "World Expo": 9, "Hollywood": 5}, "New York": {"Minion Land": 4, "New York": 2, "San Francisco": 4, "Diagon Alley": 6, "World Expo": 8, "Hollywood": 7}, "San Francisco": {"Minion Land": 7, "New York": 4, "San Francisco": 2, "Diagon Alley": 3, "World Expo": 6, "Hollywood": 8}, "Diagon Alley": {"Minion Land": 9, "New York": 6, "San Francisco": 3, "Diagon Alley": 3, "World Expo": 4, "Hollywood": 8}, "World Expo": {"Minion Land": 9, "New York": 8, "San Francisco": 6, "Diagon Alley": 4, "World Expo": 3, "Hollywood": 5}, "Hollywood": {"Minion Land": 5, "New York": 7, "San Francisco": 8, "Diagon Alley": 8, "World Expo": 5, "Hollywood": 3}}, "diningSpots": {"Diagon Alley": {"name": "The Leaky Cauldron", "mobileOrder": true, "ac": true, "tip": "Peça pelo Mobile Order quando já estiver em Diagon Alley; o ambiente interno é super imersivo e fresco."}, "Minion Land": {"name": "Minion Cafe", "mobileOrder": true, "ac": true, "tip": "Ótima comida rápida perto da entrada com ar-condicionado."}}, "coolDownSpots": {"Hollywood": "The Bourne Stuntacular — 25 min sentado em teatro gelado com efeitos incríveis.", "World Expo": "E.T. Adventure ou Animal Actors — sombra garantida."}, "rides": [{"id": "usf_gringotts", "name": "Harry Potter and the Escape from Gringotts", "aliases": ["gringotts", "escape from gringotts"], "land": "Diagon Alley", "durationMin": 8, "indoor": true, "weatherSensitive": false, "wet": false, "thrill": 2, "heightCm": 107, "singleRider": true, "childSwap": true, "lockers": "free_mandatory", "priorityDefault": true, "waitCurve": {"9": 35, "10": 50, "11": 60, "12": 65, "13": 60, "14": 55, "15": 55, "16": 50, "17": 45, "18": 35, "19": 30, "20": 25, "21": 20}, "tips": ["Armários gratuitos obrigatórios à direita da entrada do banco; bolsas pequenas de cintura passam.", "O dragão cospe fogo a cada ~10 min — dá para ouvir o rugido antes!"], "ragTags": ["park:usf", "ride:gringotts", "indoor:yes", "tip:lockers"]}, {"id": "usf_mummy", "name": "Revenge of the Mummy", "aliases": ["mummy", "revenge of the mummy", "mumia"], "land": "New York", "durationMin": 5, "indoor": true, "weatherSensitive": false, "wet": false, "thrill": 3, "heightCm": 122, "singleRider": true, "childSwap": true, "lockers": "free_mandatory", "priorityDefault": false, "waitCurve": {"9": 20, "10": 30, "11": 40, "12": 45, "13": 45, "14": 40, "15": 40, "16": 35, "17": 30, "18": 25, "19": 20, "20": 15, "21": 15}, "tips": ["Single Rider da Múmia costuma ser um foguete (fileiras de 4 lugares).", "100% interna — nunca fecha por chuva."], "ragTags": ["park:usf", "ride:mummy", "indoor:yes", "tip:single_rider", "tip:lockers"]}, {"id": "usf_transformers", "name": "TRANSFORMERS: The Ride-3D", "aliases": ["transformers"], "land": "New York", "durationMin": 6, "indoor": true, "weatherSensitive": false, "wet": false, "thrill": 2, "heightCm": 102, "singleRider": true, "childSwap": true, "lockers": "none", "priorityDefault": false, "waitCurve": {"9": 15, "10": 25, "11": 35, "12": 40, "13": 40, "14": 35, "15": 35, "16": 30, "17": 25, "18": 20, "19": 15, "20": 15, "21": 10}, "tips": ["Não exige armário e tem Single Rider muito rápido."], "ragTags": ["park:usf", "ride:transformers", "indoor:yes", "tip:single_rider"]}, {"id": "usf_mib", "name": "MEN IN BLACK Alien Attack", "aliases": ["men in black", "mib"], "land": "World Expo", "durationMin": 6, "indoor": true, "weatherSensitive": false, "wet": false, "thrill": 1, "heightCm": 107, "singleRider": true, "childSwap": true, "lockers": "free_mandatory", "priorityDefault": false, "waitCurve": {"9": 15, "10": 20, "11": 30, "12": 35, "13": 35, "14": 30, "15": 30, "16": 25, "17": 20, "18": 15, "19": 15, "20": 10, "21": 10}, "tips": ["Dica de pontuação: aperte o botão vermelho quando o agente mandar para ganhar 100.000 pontos!", "Single Rider quase sempre é embarque imediato."], "ragTags": ["park:usf", "ride:mib", "indoor:yes", "tip:single_rider"]}, {"id": "usf_bourne", "name": "The Bourne Stuntacular", "aliases": ["bourne", "bourne stuntacular"], "land": "Hollywood", "durationMin": 25, "indoor": true, "weatherSensitive": false, "wet": false, "thrill": 1, "heightCm": 0, "singleRider": false, "childSwap": false, "lockers": "none", "priorityDefault": false, "waitCurve": {"9": 15, "10": 15, "11": 15, "12": 20, "13": 20, "14": 20, "15": 20, "16": 15, "17": 15, "18": 15, "19": 10, "20": 10, "21": 10}, "tips": ["Espetáculo técnico impressionante e pausa de 25 min no ar-condicionado — chegue 15 min antes da sessão."], "ragTags": ["park:usf", "ride:bourne", "indoor:yes", "rest:ac"]}, {"id": "usf_et", "name": "E.T. Adventure", "aliases": ["e.t.", "et adventure"], "land": "World Expo", "durationMin": 6, "indoor": true, "weatherSensitive": false, "wet": false, "thrill": 1, "heightCm": 86, "singleRider": false, "childSwap": false, "lockers": "none", "priorityDefault": false, "waitCurve": {"9": 15, "10": 20, "11": 30, "12": 35, "13": 35, "14": 30, "15": 30, "16": 25, "17": 20, "18": 15, "19": 15, "20": 10, "21": 10}, "tips": ["Clássico climatizado com o famoso cheiro de floresta na fila; ótimo com crianças pequenas."], "ragTags": ["park:usf", "ride:et", "indoor:yes", "kids:yes"]}]}]};
+
+const $ = id => document.getElementById(id);
+const norm = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+const toMin = v => /^\d\d:\d\d$/.test(v) ? Number(v.slice(0,2)) * 60 + Number(v.slice(3)) : null;
+const fmtMin = m => String(Math.floor(Math.max(0, Math.min(1439, m)) / 60)).padStart(2, "0") + ":" + String(Math.round(Math.max(0, Math.min(1439, m))) % 60).padStart(2, "0");
+
+function typicalWait(ride, nowMin) {
+  const hr = Math.max(8, Math.min(21, Math.floor(nowMin / 60)));
+  if (ride.waitCurve && Number.isFinite(ride.waitCurve[String(hr)])) return ride.waitCurve[String(hr)];
+  const ks = Object.keys(ride.waitCurve || {}).map(Number).sort((a,b) => a - b);
+  if (!ks.length) return 30;
+  const near = ks.reduce((b, k) => Math.abs(k - hr) < Math.abs(b - hr) ? k : b, ks[0]);
+  return ride.waitCurve[String(near)];
+}
+
+function walkMin(park, a, b) {
+  if (!a || !b) return 6;
+  const m = park.walkMatrix?.[a]?.[b];
+  return Number.isFinite(m) ? m : (a === b ? 3 : 10);
+}
+
+const state = {
+  park: KB.parks[0],
+  rides: [],
+  completed: new Set(),
+  skipped: new Set(),
+  phase: "",
+  previousId: null,
+  pinnedId: null,
+  crisis: null,
+  anchorDone: false,
+  walkTotal: 0,
+  waitTotal: 0,
+  changes: 0,
+  lastKey: "",
+  events: [],
+  timer: null,
+  autoVoice: false,
+  lastPacket: null,
+  lastSpeech: "",
+};
+
+function logEvent(text) {
+  state.events.push({ time: $("now").value, text });
+  if (state.events.length > 150) state.events.shift();
+}
+
+function applyDynamicWaits(nowMin, jitter = false) {
+  state.rides.forEach(r => {
+    if (r.manualWait) return;
+    const base = typicalWait(r.kb, nowMin);
+    const delta = jitter ? Math.round((Math.random() - 0.5) * 14) : 0;
+    r.wait = Math.max(5, Math.round((base + delta) / 5) * 5);
+  });
+}
+
+function initPark(parkId) {
+  clearInterval(state.timer); state.timer = null;
+  $("clockBtn").textContent = "▶ Iniciar relógio";
+  state.park = KB.parks.find(p => p.id === parkId) || KB.parks[0];
+  $("now").value = "09:30";
+  $("anchor").value = "12:30";
+  $("weather").value = "clear";
+  $("fatigueRange").value = "2";
+  $("fatigueVal").textContent = "2";
+  state.completed.clear();
+  state.skipped.clear();
+  state.phase = "";
+  state.previousId = null;
+  state.pinnedId = null;
+  state.crisis = null;
+  state.anchorDone = false;
+  state.walkTotal = 0;
+  state.waitTotal = 0;
+  state.changes = 0;
+  state.lastKey = "";
+  state.events = [];
+
+  const lands = state.park.lands;
+  $("loc").replaceChildren(...lands.map(l => new Option(l, l)));
+  $("dest").replaceChildren(...lands.map(l => new Option(l, l)));
+  $("dest").value = lands[Math.min(2, lands.length - 1)];
+
+  const nowM = toMin($("now").value);
+  state.rides = state.park.rides.map(kb => ({
+    id: kb.id,
+    name: kb.name,
+    land: kb.land,
+    wait: typicalWait(kb, nowM),
+    manualWait: false,
+    status: "OPERATING",
+    priority: !!kb.priorityDefault,
+    kb,
+  }));
+  logEvent("Cenário iniciado: " + state.park.name);
+  renderRides();
+  recompute();
+}
+
+function evaluate() {
+  const nowMin = toMin($("now").value) ?? 570;
+  const anchorMin = state.anchorDone ? null : toMin($("anchor").value);
+  const currentLand = $("loc").value;
+  const anchorLand = $("dest").value;
+  const weather = $("weather").value;
+  const profile = {
+    kidsUnder120: $("profKids").checked,
+    avoidThrill: $("profNoThrill").checked,
+    avoidWet: $("profNoWet").checked,
+    singleRiderOk: $("profSingle").checked,
+    fatigue: Number($("fatigueRange").value || 0),
+    maxWait: Math.max(15, Number($("maxWaitIn").value || 75)),
+  };
+  const effectiveCrisis =
+    weather === "alert" ? "safety_alert" :
+    state.crisis || (weather === "rain" ? "rain_storm" : weather === "heat" ? "high_heat" : null);
+
+  if (weather === "alert") {
+    return {
+      status: "SAFETY_STOP", urgency: "URGENT", crisis: "safety_alert",
+      primary: null, backup: null, excluded: [],
+      reasons: ["Alerta oficial de segurança ativo. Siga a orientação dos funcionários."],
+      ragTags: ["park:" + state.park.id, "crisis:safety"],
+    };
+  }
+
+  if (Number.isFinite(anchorMin)) {
+    const wA = walkMin(state.park, currentLand, anchorLand);
+    const left = anchorMin - nowMin;
+    if (left <= wA + 15) {
+      return {
+        status: "ANCHOR_SOON", urgency: "URGENT", crisis: "anchor_soon",
+        primary: { id: "anchor", name: "Compromisso agendado (" + fmtMin(anchorMin) + ")", land: anchorLand, walkMin: wA, waitMin: 0, durationMin: 45, arrivalTime: fmtMin(nowMin + wA), marginToAnchorMin: Math.max(0, left - wA) },
+        backup: null, excluded: [],
+        reasons: [`Faltam ${Math.max(0, left)} min para o compromisso em ${anchorLand}.`, `Caminhada estimada: ${wA} min.`],
+        ragTags: ["park:" + state.park.id, "anchor:protect"],
+      };
+    }
+  }
+
+  if (effectiveCrisis === "hungry_now") {
+    const spot = state.park.diningSpots?.[currentLand] || Object.values(state.park.diningSpots || {})[0];
+    if (spot) {
+      return {
+        status: "DINING_PIVOT", urgency: "NORMAL", crisis: "hungry_now",
+        primary: { id: "dining", name: spot.name, land: currentLand, walkMin: 4, waitMin: spot.mobileOrder ? 10 : 20, durationMin: 35, indoor: spot.ac, diningTip: spot.tip, mobileOrder: spot.mobileOrder },
+        backup: null, excluded: [],
+        reasons: [spot.mobileOrder ? "Mobile Order disponível para evitar fila de caixa." : "Opção rápida na área atual.", spot.tip],
+        ragTags: ["park:" + state.park.id, "crisis:hungry", "dining:mobile_order"],
+      };
+    }
+  }
+
+  const excluded = [];
+  const scored = [];
+  for (const r of state.rides) {
+    if (state.completed.has(r.id) || state.skipped.has(r.id)) continue;
+    const kb = r.kb;
+    if (r.status !== "OPERATING") { excluded.push({ name: r.name, why: "Status: " + r.status }); continue; }
+    if ((weather === "rain" || effectiveCrisis === "rain_storm") && kb.weatherSensitive) { excluded.push({ name: r.name, why: "Externa — fecha com chuva/raios" }); continue; }
+    if (profile.avoidWet && kb.wet) { excluded.push({ name: r.name, why: "Grupo evita molhar" }); continue; }
+    if (profile.avoidThrill && kb.thrill >= 3) { excluded.push({ name: r.name, why: "Grupo evita radicais" }); continue; }
+    if (r.wait > profile.maxWait && r.id !== state.pinnedId) { excluded.push({ name: r.name, why: `Fila (${r.wait}m) > limite (${profile.maxWait}m)` }); continue; }
+
+    const w = walkMin(state.park, currentLand, r.land);
+    const wAnchor = Number.isFinite(anchorMin) ? walkMin(state.park, r.land, anchorLand) : 0;
+    const total = w + r.wait + kb.durationMin;
+    const deadline = kb.deadlineMin || 1439;
+    if (nowMin + w + r.wait > deadline) { excluded.push({ name: r.name, why: "Passa do último embarque (" + fmtMin(deadline) + ")" }); continue; }
+    if (Number.isFinite(anchorMin) && nowMin + total + wAnchor + 15 > anchorMin) { excluded.push({ name: r.name, why: "Sem margem para compromisso das " + fmtMin(anchorMin) }); continue; }
+
+    const typ = typicalWait(kb, nowMin);
+    const deltaPct = typ > 0 ? Math.round(((r.wait - typ) / typ) * 100) : 0;
+    let score = w * 1.4 + r.wait + kb.durationMin * 0.5;
+    const reasons = [];
+
+    if (r.priority) { score -= 22; reasons.push("prioridade do grupo"); }
+    if (typ - r.wait >= 15 && deltaPct <= -25) {
+      score -= Math.min(28, (typ - r.wait) * 0.7);
+      reasons.push(`fila ${Math.abs(deltaPct)}% abaixo da média das ${Math.floor(nowMin/60)}h (${typ} min)`);
+    }
+    if (r.land === currentLand) { score -= 8; reasons.push("na sua área atual (" + r.land + ")"); }
+    if ((effectiveCrisis === "high_heat" || effectiveCrisis === "tired_group" || profile.fatigue >= 6) && kb.indoor) {
+      score -= 18; reasons.push("ambiente interno climatizado");
+    }
+    if ((effectiveCrisis === "tired_group" || profile.fatigue >= 6) && kb.durationMin >= 14 && kb.thrill === 1) {
+      score -= 12; reasons.push("experiência sentada para descanso");
+    }
+    if (profile.kidsUnder120 && kb.heightCm > 120) {
+      if (kb.childSwap) { score += 6; reasons.push("usar Child Swap (altura mín. " + kb.heightCm + " cm)"); }
+      else { score += 35; }
+    }
+    if (!reasons.length) reasons.push(`bom equilíbrio: ${w} min a pé + ${r.wait} min de fila`);
+
+    scored.push({
+      score: Math.round(score * 10) / 10,
+      reasons,
+      item: {
+        id: r.id, name: r.name, land: r.land, walkMin: w, waitMin: r.wait,
+        typicalWaitMin: typ, waitDeltaPct: deltaPct, durationMin: kb.durationMin,
+        indoor: kb.indoor, heightCm: kb.heightCm, singleRider: kb.singleRider,
+        childSwap: kb.childSwap, lockers: kb.lockers,
+        arrivalTime: fmtMin(nowMin + w), finishTime: fmtMin(nowMin + total),
+        marginToAnchorMin: Number.isFinite(anchorMin) ? anchorMin - (nowMin + total + wAnchor) : null,
+        kb,
+      },
+    });
+  }
+
+  scored.sort((a, b) => a.score - b.score || a.item.waitMin - b.item.waitMin);
+
+  let picked = scored[0] || null;
+  let hysteresisHeld = false;
+  if (state.pinnedId) {
+    const p = scored.find(s => s.item.id === state.pinnedId);
+    if (p) picked = p;
+  } else if (state.previousId && picked && picked.item.id !== state.previousId) {
+    const prev = scored.find(s => s.item.id === state.previousId);
+    if (prev && (prev.score - picked.score) < 12) {
+      picked = prev;
+      hysteresisHeld = true;
+    }
+  }
+
+  if (!picked) {
+    return {
+      status: "NO_OPTION", urgency: "NORMAL", crisis: effectiveCrisis,
+      primary: null, backup: null, excluded,
+      reasons: ["Nenhuma atração disponível cabe na janela atual com esses filtros."],
+      ragTags: ["park:" + state.park.id, ...(effectiveCrisis ? ["crisis:" + effectiveCrisis] : [])],
+    };
+  }
+
+  const backup = scored.find(s => s.item.id !== picked.item.id)?.item || null;
+  const isOpp = picked.item.waitDeltaPct <= -25;
+  return {
+    status: "RECOMMEND",
+    urgency: effectiveCrisis === "rain_storm" ? "URGENT" : isOpp ? "OPPORTUNITY" : "NORMAL",
+    crisis: effectiveCrisis,
+    hysteresisHeld,
+    score: picked.score,
+    primary: picked.item,
+    backup,
+    reasons: picked.reasons,
+    ragTags: [...new Set(["park:" + state.park.id, ...(picked.item.kb.ragTags || []), ...(effectiveCrisis ? ["crisis:" + effectiveCrisis] : [])])],
+    excluded,
+  };
+}
+
+function buildRagAndSpeech(pkt) {
+  const pb = pkt.crisis ? KB.crisisPlaybooks[pkt.crisis] : null;
+  const p = pkt.primary;
+  const tips = [];
+  if (p?.kb) {
+    if (p.kb.lockers === "free_inside_queue") tips.push("Armários gratuitos ficam DENTRO da fila — não precisa parar antes.");
+    if (p.kb.lockers === "free_mandatory") tips.push("Armário gratuito obrigatório na entrada antes da fila.");
+    if ($("profKids").checked && p.kb.heightCm > 120 && p.kb.childSwap) tips.push(`Altura mínima ${p.kb.heightCm} cm: peça Child Swap na entrada.`);
+    if ($("profSingle").checked && p.kb.singleRider) tips.push("Tem Single Rider se o grupo topar dividir o carrinho.");
+    (p.kb.tips || []).forEach(t => { if (!tips.includes(t)) tips.push(t); });
+  }
+  const tip = tips[0] || pb?.tactics?.[0] || state.park.ropeDropStrategy;
+
+  let speech = "";
+  if (pkt.status === "SAFETY_STOP") speech = pb.voiceLead;
+  else if (pkt.status === "ANCHOR_SOON") speech = `Vamos proteger seu compromisso em ${p.land}: são ${p.walkMin} minutos de caminhada. Saia agora para chegar com tranquilidade.`;
+  else if (pkt.status === "DINING_PIVOT") speech = `Hora de comer sem fila: recomendo ${p.name} em ${p.land}. ${p.diningTip}`;
+  else if (pkt.status === "NO_OPTION") speech = "Nenhuma atração cabe com folga nessa janela. Recomendo fazer uma pausa ou aumentar o limite de fila.";
+  else {
+    const head = pkt.crisis === "rain_storm" ? `Com a chuva, vamos na ${p.name}, que é coberta. `
+      : pkt.crisis === "ride_down" ? `Sem perder tempo: vamos pivotar para ${p.name}. `
+      : `Próxima parada: ${p.name}. `;
+    const qPart = p.waitDeltaPct <= -25
+      ? `A fila caiu para ${p.waitMin} minutos (${Math.abs(p.waitDeltaPct)}% abaixo do normal agora) e fica a ${p.walkMin} min a pé.`
+      : `Está com ${p.waitMin} minutos de fila e ${p.walkMin} minutos de caminhada.`;
+    speech = head + qPart + (tip ? " Dica: " + tip : "");
+  }
+  return { tip, tips: tips.slice(0, 3), playbook: pb, speech };
+}
+
+function speak(text) {
+  if (!("speechSynthesis" in window) || !text) return;
+  window.speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = "pt-BR"; u.rate = 1.04;
+  const vs = window.speechSynthesis.getVoices();
+  const v = vs.find(x => /pt[-_]BR/i.test(x.lang) && /google|luciana|francisca|natural/i.test(x.name)) || vs.find(x => /pt[-_]BR/i.test(x.lang));
+  if (v) u.voice = v;
+  window.speechSynthesis.speak(u);
+}
+
+function recompute() {
+  const pkt = evaluate();
+  const rag = buildRagAndSpeech(pkt);
+  state.lastPacket = pkt;
+  state.lastSpeech = rag.speech;
+
+  if (pkt.primary && pkt.status === "RECOMMEND") {
+    state.previousId = pkt.primary.id;
+  } else {
+    state.previousId = null;
+    state.pinnedId = null;
+    state.phase = "";
+  }
+
+  const key = pkt.status + ":" + (pkt.primary?.id || "") + ":" + (pkt.crisis || "");
+  if (key !== state.lastKey) {
+    if (state.lastKey) state.changes++;
+    state.lastKey = key;
+    logEvent((pkt.primary ? pkt.primary.name : pkt.status) + " — " + pkt.reasons[0]);
+    if (state.autoVoice) speak(rag.speech);
+  }
+
+  // Paint Guide Card
+  const card = $("guideCard");
+  card.className = "guide-card" + (pkt.urgency === "OPPORTUNITY" ? " opportunity" : pkt.urgency === "URGENT" ? " urgent" : "");
+  $("guideBadge").textContent =
+    pkt.status === "SAFETY_STOP" ? "ALERTA OFICIAL" :
+    pkt.status === "ANCHOR_SOON" ? "PROTEÇÃO DE COMPROMISSO" :
+    pkt.status === "DINING_PIVOT" ? "PIVÔ GASTRONÔMICO (RAG)" :
+    pkt.urgency === "OPPORTUNITY" ? "⚡ OPORTUNIDADE DETECTADA" :
+    pkt.crisis ? "PIVÔ DE CRISE: " + (rag.playbook?.title || pkt.crisis) : "GUIA LIVE · PRÓXIMA PARADA";
+
+  $("guideSpeech").textContent = "“" + rag.speech + "”";
+  $("guideTarget").textContent = pkt.primary ? pkt.primary.name : "Aguardando próxima janela";
+  $("guideSub").textContent = pkt.primary
+    ? `${pkt.primary.land} · Chegada estimada ${pkt.primary.arrivalTime || "agora"}${pkt.primary.finishTime ? " → saída " + pkt.primary.finishTime : ""}`
+    : state.park.name;
+
+  if (pkt.primary) {
+    const p = pkt.primary;
+    const deltaLabel = Number.isFinite(p.waitDeltaPct)
+      ? (p.waitDeltaPct <= 0 ? `${p.waitDeltaPct}% vs média` : `+${p.waitDeltaPct}% vs média`)
+      : "—";
+    $("guideMetrics").innerHTML = `
+      <div class="metric"><small>Fila agora</small><b>${p.waitMin} min</b></div>
+      <div class="metric"><small>Caminhada</small><b>${p.walkMin} min</b></div>
+      <div class="metric"><small>Vs. típico</small><b>${deltaLabel}</b></div>
+      <div class="metric"><small>Folga âncora</small><b>${Number.isFinite(p.marginToAnchorMin) ? p.marginToAnchorMin + " min" : "Livre"}</b></div>`;
+  } else {
+    $("guideMetrics").innerHTML = "";
+  }
+
+  if (rag.tip) {
+    $("guideRagTip").style.display = "block";
+    $("guideRagTip").innerHTML = `<b>Dica tática do RAG:</b> ${rag.tip}`;
+  } else {
+    $("guideRagTip").style.display = "none";
+  }
+
+  $("guideReasons").innerHTML = pkt.reasons.map(r => `<li>${r}</li>`).join("");
+  $("guideTags").innerHTML = pkt.ragTags.map(t => `<span>#${t}</span>`).join("");
+
+  $("phaseLabel").textContent = state.phase ? state.phase.toUpperCase() : "ORIENTAÇÃO ATIVA";
+  const actionable = pkt.status === "RECOMMEND" && !!pkt.primary;
+  $("goBtn").disabled = !actionable;
+  $("doneBtn").disabled = !actionable;
+  $("skipBtn").disabled = !actionable;
+  $("backupBtn").disabled = !pkt.backup;
+
+  // Sidebar metrics
+  const prioDone = state.rides.filter(r => r.priority && state.completed.has(r.id)).length;
+  const prioTot = state.rides.filter(r => r.priority).length;
+  $("kpiBox").innerHTML = `
+    <div class="kpi"><b>${state.completed.size}/${state.rides.length}</b><small>Concluídas</small></div>
+    <div class="kpi"><b>${prioDone}/${prioTot}</b><small>Prioridades</small></div>
+    <div class="kpi"><b>${state.walkTotal}m</b><small>Caminhada</small></div>
+    <div class="kpi"><b>${state.waitTotal}m</b><small>Espera</small></div>
+    <div class="kpi"><b>${state.changes}</b><small>Trocas guia</small></div>
+    <div class="kpi"><b>0</b><small>Tokens IA</small></div>`;
+  $("hysteresisInfo").textContent = pkt.hysteresisHeld
+    ? "Estabilidade ativa: histerese (12 pts) manteve a recomendação anterior evitando vai-e-vem."
+    : "Histerese de 12 pts pronta para estabilizar a rota.";
+
+  $("backupBox").innerHTML = pkt.backup
+    ? `<b>Plano B imediato:</b> ${pkt.backup.name} (${pkt.backup.land}) · fila ${pkt.backup.waitMin} min · ${pkt.backup.walkMin} min a pé.`
+    : "Sem plano B adicional disponível nesta janela.";
+  $("excludedBox").innerHTML = pkt.excluded.length
+    ? "<b>Filtradas agora:</b><br>" + pkt.excluded.map(e => `• ${e.name} — ${e.why}`).join("<br>")
+    : "Nenhuma atração excluída pelos filtros atuais.";
+
+  const cleanPacket = JSON.parse(JSON.stringify(pkt, (k, v) => k === "kb" ? undefined : v));
+  $("packetJson").textContent = JSON.stringify({ decision: cleanPacket, ragLocalTip: rag.tip, voiceMaxSentences: 2 }, null, 2);
+
+  $("logList").innerHTML = state.events.slice(-18).reverse().map(e => `<li><b>${e.time}</b> · ${e.text}</li>`).join("");
+}
+
+function renderRides() {
+  const nowM = toMin($("now").value) ?? 570;
+  const box = $("ridesBox");
+  box.innerHTML = "";
+  state.rides.forEach(r => {
+    const done = state.completed.has(r.id);
+    const typ = typicalWait(r.kb, nowM);
+    const row = document.createElement("div");
+    row.className = "ride-row";
+    row.style.opacity = done ? ".48" : "1";
+    row.innerHTML = `
+      <div>
+        <strong>${done ? "✓ " : ""}${r.name} <span class="${r.kb.indoor ? "badge-in" : "badge-out"}">${r.kb.indoor ? "Coberta" : "Externa"}</span></strong>
+        <small>${r.land} · típico agora: ${typ}m · ${r.kb.durationMin}m exp.${r.kb.heightCm ? " · " + r.kb.heightCm + "cm" : ""}</small>
+      </div>
+      <label style="font-size:11.5px;color:var(--muted)">Fila
+        <input type="number" min="0" max="240" value="${r.wait}" data-f="wait">
+      </label>
+      <select data-f="status" style="padding:6px;border-radius:8px;border:1px solid var(--line);background:var(--soft);font-size:12px">
+        <option value="OPERATING" ${r.status==="OPERATING"?"selected":""}>Aberta</option>
+        <option value="DOWN" ${r.status==="DOWN"?"selected":""}>Parada</option>
+        <option value="CLOSED" ${r.status==="CLOSED"?"selected":""}>Fechada</option>
+      </select>
+      <label style="font-size:12px"><input type="checkbox" data-f="priority" ${r.priority?"checked":""}> Prio</label>
+      <button class="btn" style="padding:5px 8px;font-size:11.5px" data-f="drop" title="Simular queda">-50%</button>
+    `;
+    row.querySelector('[data-f="wait"]').onchange = e => {
+      r.wait = Math.max(0, Math.min(240, Number(e.target.value) || 0));
+      r.manualWait = true;
+      recompute();
+    };
+    row.querySelector('[data-f="status"]').onchange = e => {
+      r.status = e.target.value;
+      if (r.status === "DOWN" && state.previousId === r.id) state.crisis = "ride_down";
+      recompute();
+    };
+    row.querySelector('[data-f="priority"]').onchange = e => { r.priority = e.target.checked; recompute(); };
+    row.querySelector('[data-f="drop"]').onclick = () => {
+      r.wait = Math.max(5, Math.round(r.wait * 0.5 / 5) * 5);
+      r.manualWait = true;
+      logEvent("Queda de fila simulada: " + r.name + " → " + r.wait + " min");
+      renderRides(); recompute();
+    };
+    box.appendChild(row);
+  });
+}
+
+function tick(mins) {
+  const cur = toMin($("now").value) ?? 570;
+  const next = Math.min(1439, cur + mins);
+  $("now").value = fmtMin(next);
+  applyDynamicWaits(next, true);
+  renderRides();
+  recompute();
+}
+
+// Populate parks
+$("park").replaceChildren(...KB.parks.map(p => new Option(`${p.name} (${p.resort})`, p.id)));
+$("park").onchange = () => initPark($("park").value);
+["now", "loc", "anchor", "dest", "weather", "profKids", "profNoThrill", "profNoWet", "profSingle", "maxWaitIn"].forEach(id => {
+  $(id).onchange = () => {
+    if (id === "now") { applyDynamicWaits(toMin($("now").value) ?? 570, false); renderRides(); }
+    recompute();
+  };
+});
+$("fatigueRange").oninput = e => { $("fatigueVal").textContent = e.target.value; recompute(); };
+
+$("advBtn").onclick = () => tick(30);
+$("mealBtn").onclick = () => { state.anchorDone = true; state.crisis = null; logEvent("Compromisso fixo confirmado ✓"); recompute(); };
+$("resetBtn").onclick = () => initPark($("park").value);
+
+$("clockBtn").onclick = () => {
+  if (state.timer) {
+    clearInterval(state.timer); state.timer = null;
+    $("clockBtn").textContent = "▶ Iniciar relógio";
+  } else {
+    let carry = 0, last = Date.now();
+    state.timer = setInterval(() => {
+      const now = Date.now();
+      carry += (now - last) / 60000 * Number($("speed").value);
+      last = now;
+      if (carry >= 5) { const n = Math.floor(carry); carry -= n; tick(n); }
+    }, 1000);
+    $("clockBtn").textContent = "⏸ Pausar relógio";
+  }
+};
+
+$("goBtn").onclick = () => {
+  const p = state.lastPacket?.primary; if (!p) return;
+  state.pinnedId = p.id; state.phase = "Em deslocamento para " + p.name;
+  logEvent("Aceitou rota: " + p.name);
+  recompute();
+};
+$("doneBtn").onclick = () => {
+  const p = state.lastPacket?.primary; if (!p) return;
+  state.completed.add(p.id);
+  state.walkTotal += p.walkMin;
+  state.waitTotal += p.waitMin;
+  $("loc").value = p.land;
+  state.pinnedId = null; state.previousId = null; state.phase = ""; state.crisis = null;
+  const f = Math.min(10, Number($("fatigueRange").value) + (p.kb?.indoor ? 0 : 1));
+  $("fatigueRange").value = String(f); $("fatigueVal").textContent = String(f);
+  logEvent(`Concluído: ${p.name} (${p.walkMin}m a pé + ${p.waitMin}m fila)`);
+  tick(p.walkMin + p.waitMin + p.durationMin);
+};
+$("skipBtn").onclick = () => {
+  const p = state.lastPacket?.primary; if (!p) return;
+  state.skipped.add(p.id); state.pinnedId = null; state.previousId = null; state.phase = "";
+  logEvent("Pulou: " + p.name);
+  renderRides(); recompute();
+};
+$("backupBtn").onclick = () => {
+  const b = state.lastPacket?.backup; if (!b) return;
+  state.pinnedId = b.id;
+  logEvent("Trocou para Plano B: " + b.name);
+  recompute();
+};
+
+// Crisis triggers
+$("evtDropBtn").onclick = () => {
+  const cand = state.rides.filter(r => !state.completed.has(r.id) && r.status === "OPERATING" && r.wait >= 30);
+  const pick = cand.sort((a,b) => b.wait - a.wait)[0];
+  if (!pick) return;
+  pick.wait = Math.max(10, Math.round(pick.wait * 0.45 / 5) * 5);
+  pick.manualWait = true;
+  state.pinnedId = null;
+  logEvent(`⚡ Queda súbita: ${pick.name} caiu para ${pick.wait} min!`);
+  renderRides(); recompute();
+};
+$("evtDownBtn").onclick = () => {
+  const p = state.lastPacket?.primary; if (!p) return;
+  const r = state.rides.find(x => x.id === p.id); if (!r) return;
+  r.status = "DOWN"; state.pinnedId = null; state.crisis = "ride_down";
+  logEvent(`🔧 Atração parada (DOWN): ${r.name}`);
+  renderRides(); recompute();
+};
+$("crisisRainBtn").onclick = () => { $("weather").value = "rain"; state.crisis = "rain_storm"; state.pinnedId = null; logEvent("⛈ Tempestade com raios ativada"); recompute(); };
+$("crisisTiredBtn").onclick = () => { $("fatigueRange").value = "8"; $("fatigueVal").textContent = "8"; state.crisis = "tired_group"; state.pinnedId = null; logEvent("😮‍💨 Modo recuperação de energia ativado"); recompute(); };
+$("crisisHungryBtn").onclick = () => { state.crisis = "hungry_now"; logEvent("🍔 Pivô de almoço/Mobile Order acionado"); recompute(); };
+$("crisisClearBtn").onclick = () => { $("weather").value = "clear"; state.crisis = null; state.rides.forEach(r => { if (r.status === "DOWN") r.status = "OPERATING"; r.manualWait = false; }); applyDynamicWaits(toMin($("now").value) ?? 570, false); logEvent("✓ Condições normalizadas"); renderRides(); recompute(); };
+
+// Theme, Voice & Export
+$("themeBtn").onclick = () => {
+  const cur = document.documentElement.dataset.theme === "sun" ? "dark" : "sun";
+  document.documentElement.dataset.theme = cur;
+  $("themeBtn").textContent = cur === "sun" ? "🌙 Modo Noite" : "☀ Modo Sol";
+};
+$("autoVoiceBtn").onclick = () => {
+  state.autoVoice = !state.autoVoice;
+  $("autoVoiceBtn").textContent = "🔊 Voz automática: " + (state.autoVoice ? "ON" : "OFF");
+};
+$("speakBtn").onclick = () => speak(state.lastSpeech);
+$("stopSpeakBtn").onclick = () => window.speechSynthesis?.cancel();
+$("exportBtn").onclick = () => {
+  const payload = {
+    simulator: "Voya Park Simulator v2",
+    park: state.park.name,
+    time: $("now").value,
+    completed: [...state.completed],
+    skipped: [...state.skipped],
+    walkTotalMin: state.walkTotal,
+    waitTotalMin: state.waitTotal,
+    orientationChanges: state.changes,
+    lastDecisionPacket: state.lastPacket,
+    events: state.events,
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `voya-sim-v2-${state.park.id}.json`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+};
+
+initPark("ioa");
+</script>
+</body>
+</html>

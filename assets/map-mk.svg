@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#5d8c52"/><stop offset="100%" stop-color="#3e6b3f"/></linearGradient>
+    <radialGradient id="w" cx="50%" cy="50%" r="55%"><stop offset="0%" stop-color="#65c7db"/><stop offset="100%" stop-color="#2c84a8"/></radialGradient>
+  </defs>
+  <rect width="800" height="600" fill="url(#g)"/>
+  <ellipse cx="400" cy="300" rx="165" ry="110" fill="url(#w)" opacity=".85"/>
+  <path d="M120 110 C220 150, 220 350, 160 470" stroke="#4db5cf" stroke-width="58" fill="none" stroke-linecap="round" opacity=".8"/>
+  <path d="M400 540 L400 325 M400 325 C280 320, 210 380, 160 400 M400 325 C520 320, 610 290, 680 280 M400 325 C340 240, 320 180, 440 140 M440 140 C560 150, 650 190, 680 280" stroke="#e7d6b5" stroke-width="28" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="400" cy="325" r="46" fill="#e7d6b5" stroke="#c8b08a" stroke-width="4"/>
+  <circle cx="400" cy="325" r="18" fill="#5ec2d8"/>
+  <!-- Castle -->
+  <g transform="translate(360,205)">
+    <rect x="10" y="38" width="60" height="46" rx="4" fill="#d8dde8" stroke="#7d8ba3" stroke-width="2"/>
+    <polygon points="40,0 28,42 52,42" fill="#3b6bc4"/>
+    <polygon points="18,16 10,46 26,46" fill="#4f82db"/>
+    <polygon points="62,16 54,46 70,46" fill="#4f82db"/>
+    <rect x="33" y="58" width="14" height="26" rx="7" fill="#2c3e66"/>
+  </g>
+  <!-- Tomorrowland dome & coaster -->
+  <ellipse cx="725" cy="290" rx="46" ry="30" fill="#eef4fa" stroke="#9db2c9" stroke-width="2"/>
+  <path d="M610 215 C640 140, 720 145, 745 215" stroke="#7dd3fc" stroke-width="8" fill="none"/>
+  <path d="M625 225 C655 160, 710 165, 730 225" stroke="#e0f2fe" stroke-width="4" fill="none"/>
+  <!-- Frontier mountains -->
+  <polygon points="190,150 245,75 300,150" fill="#b97a56" stroke="#855135" stroke-width="2"/>
+  <polygon points="240,165 290,95 340,165" fill="#c98b63" stroke="#855135" stroke-width="2"/>
+  <!-- Main Street buildings -->
+  <rect x="348" y="405" width="32" height="92" rx="5" fill="#d99a6c"/>
+  <rect x="420" y="405" width="32" height="92" rx="5" fill="#c77d6b"/>
+</svg>
