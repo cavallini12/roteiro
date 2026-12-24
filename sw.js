@@ -1,12 +1,12 @@
-/* Roteiro / Voya v19.0.0 — service worker: offline-first + no-store + safe MIME fallback */
-const V = "roteiro-v19.0.0";
+/* Roteiro / Voya v20.0.0 — service worker: offline-first + no-store + safe MIME fallback */
+const V = "roteiro-v20.0.0";
 const API = "roteiro-api";
 const CORE = [
   "./",
   "./index.html",
   "./styles/tokens.css",
   "./app.css",
-  "./styles/voya-v19.css",
+  "./styles/voya-v20.css",
   "./app.js",
   "./money.js",
   "./js/park-engine.js",
@@ -14,6 +14,7 @@ const CORE = [
   "./js/group-presence.js",
   "./js/live-sim.js",
   "./js/park-session.js",
+  "./js/transit-card.js",
   "./js/park-live.js",
   "./js/mapa-v18.js",
   "./data/park-rag-kb.json",

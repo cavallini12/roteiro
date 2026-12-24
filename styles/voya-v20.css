@@ -126,7 +126,8 @@ svg.ic {
 body.voya-immersive #tripView .hero { display: none !important; }
 body.voya-immersive #tripView .wrap { padding: 0 0 96px !important; max-width: 540px !important; }
 body.voya-walking-mode #tripView .tabbar,
-body.voya-walking-mode #tripView #cgFab { display: none !important; }
+body.voya-walking-mode #tripView #cgFab,
+body.voya-walking-mode #tripView #mapFab { display: none !important; }
 body.voya-walking-mode #tripView .wrap { padding: 0 !important; max-width: 540px !important; }
 
 /* ---------- DOCK INFERIOR (5 abas na zona facil do polegar) ---------- */
@@ -138,7 +139,8 @@ body.voya-walking-mode #tripView .wrap { padding: 0 !important; max-width: 540px
   width: 100% !important;
   max-width: 540px !important;
   display: grid !important;
-  grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+  grid-auto-flow: column !important;
+  grid-auto-columns: minmax(0, 1fr) !important;
   gap: 2px !important;
   padding: 5px 8px calc(8px + env(safe-area-inset-bottom, 0px)) !important;
   border-radius: 22px 22px 0 0 !important;
@@ -1147,3 +1149,382 @@ body.voya-walking-mode #tripView .wrap { padding: 0 !important; max-width: 540px
 .v19-insight-banner.show { background: rgba(139, 92, 246, .18); border: 1px solid rgba(167, 139, 250, .42); color: #ede9fe; }
 .v19-insight-banner.pacing { background: rgba(28, 227, 181, .14); border: 1px solid rgba(28, 227, 181, .38); color: #ccfbf1; }
 .v19-insight-banner button { flex: 0 0 auto; border: 1px solid currentColor; background: rgba(255, 255, 255, .1); color: inherit; border-radius: 9px; padding: 5px 10px; font-size: 11.5px; font-weight: 800; cursor: pointer; }
+
+
+/* =========================================================
+   VOYA v20.0.0 — DOCK CONDICIONAL + MINI-FAB MAPA + TRANSIT CARD
+   ========================================================= */
+/* Garante que a tabbar nunca fique com colunas fantasmas (3 ou 4 abas) */
+#tripView .tabbar.park282 {
+  grid-template-columns: none !important;
+  grid-auto-flow: column !important;
+  grid-auto-columns: minmax(0, 1fr) !important;
+}
+#tripView .tabbar .tab[data-view="Mapa"] {
+  display: none !important;
+}
+#tripView .tabbar .tab[data-view="Parques"] .ti {
+  position: relative;
+}
+#tripView .tabbar .tab[data-view="Parques"] .v20-pro-dot {
+  position: absolute;
+  top: -1px;
+  right: -2px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #1ce3b5;
+  box-shadow: 0 0 8px rgba(28, 227, 181, .8);
+}
+
+/* Mini-FAB de Mapa flutuando logo acima do Concierge (#cgFab) */
+#tripView #mapFab {
+  position: fixed !important;
+  right: max(20px, calc(50% - 250px)) !important;
+  bottom: calc(var(--voya-fab-bottom, 92px) + 66px) !important;
+  width: 44px !important;
+  height: 44px !important;
+  border-radius: 50% !important;
+  z-index: 44 !important;
+  display: grid !important;
+  place-items: center !important;
+  padding: 0 !important;
+  cursor: pointer !important;
+  background: rgba(255, 255, 255, .92) !important;
+  color: #0f172a !important;
+  border: 1.5px solid var(--line) !important;
+  backdrop-filter: blur(14px) saturate(150%) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(150%) !important;
+  box-shadow: 0 8px 20px -6px rgba(15, 23, 42, .32) !important;
+  transition: bottom var(--voya-motion, 320ms cubic-bezier(.2,.75,.25,1)), transform 140ms ease, opacity 200ms ease, background 180ms ease !important;
+}
+[data-theme="dark"] #tripView #mapFab {
+  background: rgba(20, 34, 62, .88) !important;
+  color: #e2e8f0 !important;
+  border-color: rgba(165, 243, 252, .34) !important;
+  box-shadow: 0 10px 24px -6px rgba(0, 0, 0, .65) !important;
+}
+#tripView #mapFab.on {
+  background: var(--v-cta-grad) !important;
+  color: var(--v-cta-ink) !important;
+  border-color: var(--v-cta-border) !important;
+  box-shadow: 0 0 20px -4px rgba(125, 211, 252, .7) !important;
+}
+#tripView #mapFab:active { transform: scale(.93); }
+#tripView #mapFab.off {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+#tripView #mapFab svg.ic {
+  width: 20px !important;
+  height: 20px !important;
+  vertical-align: 0 !important;
+}
+
+/* Cartão de Transporte Público sob demanda dentro do Cartão do Dia */
+.v20-transit {
+  margin-top: 10px;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--cp, var(--blue)) 24%, var(--line));
+  background: color-mix(in srgb, var(--cp, var(--blue)) 7%, var(--soft));
+  overflow: hidden;
+  transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+[data-theme="dark"] .v20-transit {
+  background: rgba(17, 29, 54, .76);
+  border-color: rgba(148, 178, 224, .22);
+}
+.v20-transit.open {
+  border-color: color-mix(in srgb, var(--cp, var(--blue)) 45%, var(--line));
+  box-shadow: 0 8px 20px -14px rgba(15, 23, 42, .25);
+}
+.v20-tr-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+}
+.v20-tr-toggle {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  padding: 2px 0;
+  text-align: left;
+  cursor: pointer;
+}
+.v20-tr-ic {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  font-size: 16px;
+  flex: 0 0 auto;
+  background: var(--card);
+  border: 1px solid var(--line);
+}
+.v20-tr-title {
+  min-width: 0;
+  display: grid;
+  line-height: 1.2;
+}
+.v20-tr-title b {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--ink);
+}
+.v20-tr-title small {
+  font-size: 11.5px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.v20-tr-quick {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex: 0 0 auto;
+}
+.v20-tr-qbtn, .v20-tr-maps {
+  min-height: 32px;
+  padding: 0 9px;
+  border-radius: 9px;
+  font-size: 11.5px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.v20-tr-qbtn {
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+}
+.v20-tr-maps {
+  border: 1px solid var(--v-cta-border);
+  background: var(--v-cta-grad);
+  color: var(--v-cta-ink);
+}
+
+.v20-tr-body {
+  padding: 10px;
+  border-top: 1px solid var(--line);
+  background: var(--card);
+  display: grid;
+  gap: 9px;
+}
+[data-theme="dark"] .v20-tr-body {
+  background: rgba(11, 19, 36, .75);
+}
+.v20-tr-pick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.v20-tr-pick label {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--muted);
+  flex: 0 0 auto;
+}
+.v20-tr-pick select {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--soft);
+  color: var(--ink);
+  padding: 6px 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.v20-tr-modes {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+}
+.v20-tr-modes button {
+  min-height: 34px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: var(--soft);
+  color: var(--text2);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.v20-tr-modes button.on {
+  background: #0f172a;
+  color: #ffffff;
+  border-color: #0f172a;
+}
+[data-theme="dark"] .v20-tr-modes button.on {
+  background: var(--v-cta-grad);
+  color: #091326;
+  border-color: var(--v-cta-border);
+}
+.v20-tr-orig {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.v20-tr-orig span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.v20-tr-orig button {
+  border: 0;
+  background: none;
+  color: var(--blue);
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  flex: 0 0 auto;
+  padding: 2px 4px;
+}
+.v20-tr-skel {
+  display: grid;
+  gap: 7px;
+  padding: 4px 0;
+}
+.v20-tr-skel i {
+  display: block;
+  height: 16px;
+  border-radius: 8px;
+}
+.v20-tr-summary {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.v20-tr-summary b {
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--ink);
+}
+.v20-tr-summary span {
+  font-size: 12px;
+  color: var(--muted);
+}
+.v20-tr-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 7px;
+}
+.v20-tr-step {
+  font-size: 12.5px;
+  line-height: 1.38;
+  color: var(--text2);
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: var(--soft);
+}
+.v20-tr-step.transit {
+  border-left: 3px solid var(--blue);
+}
+.v20-tr-line-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.v20-tr-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+}
+.v20-tr-cd {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #059669;
+}
+[data-theme="dark"] .v20-tr-cd {
+  color: #34d399;
+}
+.v20-tr-hw {
+  font-size: 11px;
+  color: var(--muted);
+}
+.v20-tr-detail {
+  display: grid;
+  gap: 2px;
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--text2);
+}
+.v20-tr-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 9px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.v20-tr-foot small {
+  font-size: 10.5px;
+  color: var(--muted);
+}
+.v20-tr-open {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 7px 11px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 800;
+  text-decoration: none;
+  background: var(--v-cta-grad);
+  color: var(--v-cta-ink);
+  border: 1px solid var(--v-cta-border);
+}
+.v20-tr-msg p {
+  margin: 0 0 8px;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+.v20-tr-msg-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.v20-tr-msg-acts button, .v20-tr-go {
+  min-height: 36px;
+  padding: 0 11px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--soft);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.v20-tr-go {
+  width: 100%;
+  background: var(--v-cta-grad);
+  color: var(--v-cta-ink);
+  border-color: var(--v-cta-border);
+}

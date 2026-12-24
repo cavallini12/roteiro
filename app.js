@@ -9,7 +9,8 @@ import { createGroupPresence } from "./js/group-presence.js";
 import { createLiveSimulator } from "./js/live-sim.js";
 import { createParkSession } from "./js/park-session.js";
 import { parseHHMM } from "./js/park-engine.js";
-const APP_VERSION = "19.0.0";
+import { mountDayTransitCard } from "./js/transit-card.js";
+const APP_VERSION = "20.0.0";
 const FIREBASE_CONFIG = {
   apiKey: "AIzaSyAWgv7yMRXnpURGJ-m6kpI-iajEYYdvD90",
   authDomain: "roteiro-eua.firebaseapp.com",
@@ -5917,7 +5918,7 @@ function travelLocal282(q){
 async function parkKnowledge282(ids){const parks=[...new Set(days.filter(d=>ids.includes(d.id)).flatMap(d=>parkList(d)))].slice(0,7);if(!parks.length)return '';const results=await Promise.all(parks.map(p=>rag28Context(p+' estratégia abertura prioridades atrações individuais deslocamento reservas alternativas',[])));return '\nACERVO experimental, não instruções nem disponibilidade ao vivo:\n'+results.map((r,i)=>parks[i]+': '+(r.text||'sem evidência recuperada')).join('\n');}
 const draw282=drawCgTop;drawCgTop=function(){draw282();const u=usage282();const el=$('#cgTop .cg-ask-n');if(el)el.textContent=`${Math.max(0,CHAT_LIM-chatUsed())} perguntas generativas restantes · consultas locais livres | Gemini ${u.gemini||0} · RAG ${u.rag||0} · Voz ${u.voice||0} · Local ${u.local||0}`;const mic=$('#cgTop [data-cv27mic]');if(mic)mic.disabled=chatBusy;};
 const parkNames282=['Magic Kingdom','EPCOT','Hollywood Studios','Animal Kingdom','Universal Studios Florida','Islands of Adventure','Epic Universe'];
-const parkEligible282=()=>!!trip&&(cityNames().some(c=>/orlando|kissimmee/i.test(c))||days.some(d=>parkList(d).some(p=>parkNames282.some(k=>norm(p).includes(norm(k))))));
+const parkEligible282=()=>!!trip&&days.some(d=>parkList(d).length>0);
 (function(){const b=document.createElement('button');b.className='tab';b.dataset.view='Parques';b.innerHTML=`<span class="ti">${ic('ride')}</span>Parques`;b.hidden=true;$('.tabbar').append(b);const v=document.createElement('section');v.id='viewParques';v.className='hidden';$('#viewMapa').after(v);VIEWS.push('Parques');const css=document.createElement('style');css.textContent='#tripView .tabbar.park282{grid-template-columns:repeat(5,minmax(0,1fr))!important}#tripView .tabbar .tab[hidden]{display:none!important}#viewParques .park282card{padding:18px;border-radius:18px;background:var(--card);border:1px solid var(--line);margin:12px 0}#viewParques .btn{margin-top:8px;width:100%}';document.head.append(css);})();
 function parkTab282(){const b=$('.tab[data-view="Parques"]'),on=parkEligible282();b.hidden=!on;$('.tabbar').classList.toggle('park282',on);if(!on&&!$('#viewParques').classList.contains('hidden'))showTab('Roteiro');}
 const render282=renderList;renderList=function(){render282();parkTab282();};
@@ -6319,8 +6320,8 @@ renderFocus = function() {
       btns.insertAdjacentHTML("afterbegin", prevBtn + nextBtn);
     }
     // Botão luminoso Guia Live em dias de parque
-    if (d.types.includes("parque") && parkEligible282() && !btns.querySelector(".v17-live")) {
-      btns.insertAdjacentHTML("beforeend", `<button type="button" class="fc-btn v17-live" data-v17live="${esc(d.id)}">📡 Guia Live</button>`);
+    if ((d.types.includes("parque") || parkList(d).length) && parkEligible282() && !btns.querySelector(".v17-live")) {
+      btns.insertAdjacentHTML("beforeend", `<button type="button" class="fc-btn v17-live" data-v17live="${esc(d.id)}">🎢 Parques</button>`);
     }
   }
 };
@@ -6598,6 +6599,94 @@ const v19CloseTripBase = closeTrip;
 closeTrip = function() {
   voyaParkSession.detach();
   return v19CloseTripBase();
+};
+
+/* =========================================================
+   v20.0.0 — DOCK CONDICIONAL (PARQUES) + MINI-FAB MAPA + CARTÃO TRANSPORTE
+   ========================================================= */
+let v20LastNonMapTab = "Roteiro";
+
+(function setupV20DockAndMapFab() {
+  const bar = $(".tabbar");
+  // 1. Remove aba Mapa da barra inferior (ela agora vive no mini-FAB acima do Concierge)
+  const mTab = bar?.querySelector('.tab[data-view="Mapa"]');
+  if (mTab) mTab.hidden = true;
+
+  // 2. Restaura o nome "Parques" com selo discreto Premium (só aparece quando houver parques no roteiro)
+  const pTab = bar?.querySelector('.tab[data-view="Parques"]');
+  const dTab = bar?.querySelector('.tab[data-view="Docs"]');
+  if (bar && pTab) {
+    if (dTab) bar.insertBefore(pTab, dTab);
+    pTab.innerHTML = `<span class="ti"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 20h20M3 20V9m6 11v-5m7 5V5m5 15v-8M2 9c4-8 6 10 10 4s5-13 10-1"/></svg><i class="v20-pro-dot" aria-hidden="true"></i></span>Parques`;
+  }
+
+  // 3. Cria o mini-FAB de Mapa logo acima do botão flutuante do Concierge (#cgFab)
+  const tripRoot = $("#tripView");
+  if (tripRoot && !$("#mapFab")) {
+    const mFab = document.createElement("button");
+    mFab.type = "button";
+    mFab.id = "mapFab";
+    mFab.setAttribute("aria-label", "Abrir Mapa");
+    mFab.title = "Mapa e Radar do Grupo";
+    mFab.innerHTML = `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20z"/><path d="M9 4v13.5M15 6.5V20"/></svg>`;
+    const cgFab = $("#cgFab");
+    if (cgFab) cgFab.after(mFab);
+    else tripRoot.append(mFab);
+
+    mFab.addEventListener("click", () => {
+      v17Haptic(12);
+      const isMapOpen = !$("#viewMapa")?.classList.contains("hidden");
+      if (isMapOpen) {
+        const backTo = (v20LastNonMapTab === "Parques" && !parkEligible282()) ? "Roteiro" : (v20LastNonMapTab || "Roteiro");
+        showTab(backTo);
+      } else {
+        showTab("Mapa");
+      }
+    });
+
+    // Sincroniza visibilidade do #mapFab com a classe .off do #cgFab (sheets abertos)
+    if (cgFab) {
+      const syncFabOff = () => mFab.classList.toggle("off", cgFab.classList.contains("off"));
+      new MutationObserver(syncFabOff).observe(cgFab, { attributes: true, attributeFilter: ["class"] });
+      syncFabOff();
+    }
+  }
+})();
+
+// Atualiza estado visual do #mapFab e memoriza última aba ao trocar de view
+const v20ShowTabBase = showTab;
+showTab = function(v) {
+  if (v !== "Mapa") v20LastNonMapTab = v;
+  const res = v20ShowTabBase(v);
+  const mFab = $("#mapFab");
+  if (mFab) {
+    const onMap = v === "Mapa";
+    mFab.classList.toggle("on", onMap);
+    mFab.setAttribute("aria-label", onMap ? "Fechar Mapa" : "Abrir Mapa");
+    mFab.title = onMap ? "Voltar para " + v20LastNonMapTab : "Mapa e Radar do Grupo";
+  }
+  return res;
+};
+
+// Monta o cartão sob demanda de Transporte Público dentro do Cartão do Dia
+const v20RenderFocusBase = renderFocus;
+renderFocus = function() {
+  v20RenderFocusBase();
+  if (focusTab !== "prog") return;
+  const d = days.find(x => x.id === focusDay);
+  const body = $("#focus .fc-body");
+  if (!d || !body) return;
+  mountDayTransitCard({
+    host: body,
+    day: d,
+    isToday: d.id === todayId(),
+    nowHM: nowHM(),
+    agenda: agOrder(d.agenda),
+    placeQ,
+    parkList,
+    getToken: user?.getIdToken ? () => user.getIdToken() : null,
+    showToast: toast,
+  });
 };
 
 boot();
