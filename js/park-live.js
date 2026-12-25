@@ -12,6 +12,10 @@ import {
 } from "./park-engine.js";
 import { loadParkKB, queryHybridRag, buildHumanGuideSpeech } from "./park-rag.js";
 import { PARK_GPS_ANCHORS, haversineMeters, freshnessLabel } from "./group-presence.js";
+import {
+  detectOrlandoParkId, loadParkProfileLocal, loadParkProfileCloud,
+  subscribeParkProfileCloud, findResortCarryover, openParkQuizModal, closeParkQuizModal,
+} from "./park-quiz.js";
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
@@ -107,6 +111,11 @@ export function mountParkLive(ctx) {
   let realClosingMin = null, llPanelOpen = false;
   let lastPacket = null, lastText = "", previousId = null;
   let realWalkMeters = null, walkWatchId = null;
+  const orlandoParkId = detectOrlandoParkId(parkName);
+  const canAnswerQuiz = !tripOwner || !myUid || myUid === tripOwner;
+  let parkProfile = orlandoParkId ? loadParkProfileLocal(tripId, orlandoParkId) : null;
+  let quizAutoPrompted = false;
+  let unsubProfile = null;
   const avoid = new Set();
   const epoch = Symbol("vg19");
   root._vgEpoch = epoch;
@@ -303,7 +312,7 @@ export function mountParkLive(ctx) {
 
   async function render() {
     if (!alive()) {
-      unsubSim?.(); unsubPres?.(); unsubSess?.(); stopWalkGps();
+      unsubSim?.(); unsubPres?.(); unsubSess?.(); unsubProfile?.(); stopWalkGps(); closeParkQuizModal();
       return;
     }
 
@@ -375,8 +384,9 @@ export function mountParkLive(ctx) {
       profile: {
         kidsUnder120: s.kids,
         singleRiderOk: s.singleRider,
-        maxWait,
+        maxWait: parkProfile?.completed ? Math.min(maxWait, parkProfile.strategy?.engineHints?.maxWait || maxWait) : maxWait,
         fatigue: s.crisis === "tired_group" ? 8 : Math.min(8, s.done.length),
+        voyaProfile: parkProfile?.completed ? parkProfile : null,
       },
       previousId,
       pinnedId: s.pin,
@@ -427,6 +437,13 @@ export function mountParkLive(ctx) {
         liveFresh: isFresh(), currentLand, crisis: s.crisis, walkMode: s.walkMode, step: s.step,
         leaderOnly: s.leaderOnly, lightningLanes: isDisney ? s.lightningLanes : [],
         next: p?.name || null, accepted: s.pin || null, ragLocalTip: rag.cardTip || null,
+        visitorProfile: parkProfile?.completed ? {
+          tags: parkProfile.strategy?.tags || [],
+          openingMove: parkProfile.strategy?.openingMove || "",
+          pacingRule: parkProfile.strategy?.pacingRule || "",
+          diningRule: parkProfile.strategy?.diningRule || "",
+          nightRule: parkProfile.strategy?.nightRule || "",
+        } : null,
         rows: items.map(r => ({
           id: r.id, name: r.name, done: r.done, skip: r.skip,
           timed: false, closed: r.status !== "OPERATING", wait: r.wait,
@@ -709,6 +726,20 @@ export function mountParkLive(ctx) {
               ${meta.canEdit ? `<button type="button" data-crisis="${esc(packet.pacingHint.crisisAction)}">Ativar</button>` : ""}
             </div>` : ""}
 
+          ${orlandoParkId ? `
+            <section class="v23-prof-strip ${parkProfile?.completed ? "ready" : "pending"}">
+              <div class="v23-ps-tx">
+                ${parkProfile?.completed
+                  ? `<b>✨ ${canAnswerQuiz ? "Experiência do Grupo" : "Estratégia do Grupo"} · ${esc((parkProfile.strategy?.tags || []).slice(0, 3).join(" · "))}</b><small>${esc(parkProfile.strategy?.openingMove || "")}</small>`
+                  : canAnswerQuiz
+                    ? `<b>✨ Personalize o dia do grupo em ${esc(kbPark?.name || parkName)}</b><small>5–6 toques rápidos (35s) — só você responde e o grupo inteiro acompanha</small>`
+                    : `<b>✨ Estratégia de ${esc(kbPark?.name || parkName)}</b><small>Aguardando o organizador responder (em grupo, apenas quem comprou responde)</small>`}
+              </div>
+              ${canAnswerQuiz
+                ? `<button type="button" id="vgProfileBtn">${parkProfile?.completed ? "Ver / Editar" : "Personalizar"}</button>`
+                : (parkProfile?.completed ? `<button type="button" id="vgProfileBtn">Ver estratégia</button>` : "")}
+            </section>` : ""}
+
           <div class="vg-pills" aria-label="Atalhos de passes, crise e perfil">
             ${isDisney ? `<button type="button" class="vg-pill ll-pill ${activeLLCount || llPanelOpen ? "on" : ""}" id="vgLLBtn">⚡ Lightning Lane${activeLLCount ? " (" + activeLLCount + ")" : ""}</button>` : ""}
             <button type="button" class="vg-pill ${s.showOnlyGroup ? "on" : ""}" id="vgGrpPill">👥 Só o grupo${others.length ? " (" + others.length + ")" : ""}</button>
@@ -767,6 +798,23 @@ export function mountParkLive(ctx) {
     bindSimDrawer(root, p);
     root.querySelector("#vgDay").onchange = e => onSelectDay(e.target.value);
     root.querySelector("#vgWalkMode").onclick = () => { haptic(); session.setLocalPref({ walkMode: true }); };
+    root.querySelector("#vgProfileBtn")?.addEventListener("click", () => {
+      haptic();
+      if (!orlandoParkId) return;
+      if (!canAnswerQuiz && !parkProfile?.completed) return;
+      openParkQuizModal({
+        parkId: orlandoParkId,
+        existingProfile: parkProfile,
+        carryover: canAnswerQuiz ? findResortCarryover(tripId, orlandoParkId) : null,
+        tripId, uid: myUid, meName, readOnly: !canAnswerQuiz, db, fs,
+        onComplete: prof => {
+          parkProfile = prof;
+          showToast("✨ Estratégia aplicada para todo o grupo!");
+          render();
+        },
+        onSkip: prof => { parkProfile = prof; render(); },
+      });
+    });
     root.querySelector("#vgStartSim")?.addEventListener("click", () => { haptic(); sim.setActive(true, kb, parkName, tripPeople(), myUid); });
     root.querySelector("#vgSimBtn2").onclick = () => { haptic(); sim.setActive(!isSim, kb, parkName, tripPeople(), myUid); };
     root.querySelector("#vgOnlyGrp").onclick = () => { haptic(); session.setLocalPref({ showOnlyGroup: !s.showOnlyGroup }); };
@@ -913,6 +961,43 @@ export function mountParkLive(ctx) {
 
   render();
   if (isToday() && !sim?.isActive?.()) refreshLive();
+
+  if (orlandoParkId && !quizAutoPrompted) {
+    quizAutoPrompted = true;
+    unsubProfile = subscribeParkProfileCloud({
+      db, fs, tripId, parkId: orlandoParkId,
+      onUpdate: prof => {
+        if (!alive()) return;
+        parkProfile = prof;
+        render();
+      },
+    });
+    loadParkProfileCloud({ db, fs, tripId, parkId: orlandoParkId }).then(cloudProf => {
+      if (!alive()) return;
+      if (cloudProf) {
+        parkProfile = cloudProf;
+        render();
+      }
+      // Em grupo, SOMENTE o organizador/comprador recebe o questionário para responder
+      if (canAnswerQuiz && (!parkProfile || (!parkProfile.completed && !parkProfile.skipped))) {
+        openParkQuizModal({
+          parkId: orlandoParkId,
+          existingProfile: parkProfile,
+          carryover: findResortCarryover(tripId, orlandoParkId),
+          tripId, uid: myUid, meName, readOnly: false, db, fs,
+          onComplete: prof => {
+            parkProfile = prof;
+            showToast("✨ Estratégia aplicada para todo o grupo!");
+            render();
+          },
+          onSkip: prof => {
+            parkProfile = prof;
+            render();
+          },
+        });
+      }
+    });
+  }
   else if (!sim?.isActive?.() && getClosingMin) {
     getClosingMin(parkName, currentDay.id).then(m => { if (alive() && Number.isFinite(m)) { realClosingMin = m; render(); } }).catch(() => {});
   }

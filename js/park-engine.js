@@ -257,12 +257,16 @@ export function evaluateParkDecision({
       excluded.push({ name: raw.name, why: "Externa — sujeita a parada por chuva/raios" });
       continue;
     }
-    if (profile.avoidWet && wet && !activeLL) {
-      excluded.push({ name: raw.name, why: "Grupo evita atrações que molham" });
+    const vpHints = profile.voyaProfile?.strategy?.engineHints || null;
+    const effAvoidWet = !!(profile.avoidWet || vpHints?.avoidWet);
+    const effAvoidThrill = !!(profile.avoidThrill || vpHints?.avoidThrill);
+
+    if (effAvoidWet && wet && !activeLL && raw.id !== pinnedId) {
+      excluded.push({ name: raw.name, why: "Perfil Voya: prefere ficar seco" });
       continue;
     }
-    if (profile.avoidThrill && thrill >= 3 && !activeLL) {
-      excluded.push({ name: raw.name, why: "Grupo evita radicais" });
+    if (effAvoidThrill && thrill >= 3 && !activeLL && raw.id !== pinnedId) {
+      excluded.push({ name: raw.name, why: "Perfil Voya: prefere emoção sem radicais extremas" });
       continue;
     }
 
@@ -312,6 +316,21 @@ export function evaluateParkDecision({
       reasons.push(`⚡ Lightning Lane (${llTag}) ${fmtMinutes(activeLL.startMin)}–${fmtMinutes(activeLL.endMin)} · fila rápida (~${effectiveWait} min, vence em ${minsToExpire} min)`);
     }
     if (raw.priority && !activeLL) { score -= 22; reasons.push("prioridade do grupo"); }
+    if (vpHints && !activeLL) {
+      const rn = String(raw.name || "").toLowerCase();
+      if ((vpHints.boostKeywords || []).some(kw => rn.includes(kw))) {
+        score -= 18;
+        reasons.push("combina com seu perfil Voya");
+      } else if ((vpHints.deprioritizeKeywords || []).some(kw => rn.includes(kw))) {
+        score += 18;
+      }
+      if (vpHints.preferIndoorShows && indoor && durationMin >= 12) {
+        score -= 8;
+      }
+      if (vpHints.paceMode === "relaxed" && walkMin >= 10) {
+        score += 6;
+      }
+    }
     if (!activeLL && saveVsTypical >= 15 && waitDelta !== null && waitDelta <= -25) {
       score -= Math.min(28, saveVsTypical * 0.7);
       reasons.push(`fila ${Math.abs(waitDelta)}% abaixo da média deste horário (${typical} min)`);

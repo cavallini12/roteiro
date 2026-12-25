@@ -14,7 +14,8 @@ import { renderExploreHubHtml } from "./js/explore-hub.js";
 import { renderCityLive } from "./js/city-live.js";
 import { getGoogleMapsKey, saveGoogleMapsKeyLocal, ensureGoogleMap, renderGoogleMapData, panGoogleMapTo, setGoogleMapDark, destroyGoogleMap, isGoogleMapsActive } from "./js/gmaps-view.js";
 import { renderTrendsPanel } from "./js/trends-feed.js";
-const APP_VERSION = "22.0.0";
+import { initInstagramClipboardWatcher, extractInstagramUrl, getClipboardPermState } from "./js/ig-clipboard.js";
+const APP_VERSION = "24.0.0";
 const FIREBASE_CONFIG = {
   apiKey: "AIzaSyAWgv7yMRXnpURGJ-m6kpI-iajEYYdvD90",
   authDomain: "roteiro-eua.firebaseapp.com",
@@ -1666,7 +1667,7 @@ function nearAiHtml(c){
   const lines = c.text.split("\n").map(s => s.trim()).filter(Boolean);
   const li = lines.filter(s => /^[-•*]\s/.test(s)).map(s => s.replace(/^[-•*]\s+/, ""));
   const body = (li.length ? `<ul>${li.map(s => `<li>${esc(s).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>")}</li>`).join("")}</ul>` : `<div>${esc(c.text).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\n/g,"<br>")}</div>`);
-  return `<div class="near-box"><h4>Movimento e dicas</h4>${body}
+  return `<div class="near-box"><div class="v21-hub-rhead"><h4>🔭 Raio-X do Dia</h4><button type="button" class="v21-hub-rbtn" data-near-ai>↻ Atualizar</button></div>${body}
     ${c.sources?.length ? `<div class="near-src">${c.sources.slice(0,6).map(s => `<a href="${esc(s.uri)}" target="_blank" rel="noopener">${esc(s.title || "fonte")}</a>`).join("")}</div>` : ""}
     ${c.entry ? `<div class="near-gs" data-gs></div>` : ""}
     <div class="near-meta">Gerado ${ago(c.t)} pela IA • confira horários e eventos antes de ir</div></div>`;
@@ -3269,6 +3270,24 @@ Se não houver nenhuma dica de lugar, devolva "dicas": [].`;
       fonte:String(x.fonte||""), trecho:String(x.trecho||"").slice(0,200) }));
     await fs.updateDoc(ref, { status:"pronto", erro:"", resumo:String(j.resumo||"").slice(0,120), cidade:fixCity(j.cidade || places[0]?.cidade || ""), places, analisado:Date.now(), tries:0, retryAt:0 });
     if(!openSheets.has("tipMurSheet") && tid===tripId) toast(`Dica pronta: ${places.length} lugar(es) — veja em Dicas salvas`);
+    if(t.url && isIgUrl(t.url) && user?.getIdToken){
+      const cityVal = fixCity(j.cidade || places[0]?.cidade || "");
+      const destSlug = /orlando|kissimmee/i.test(cityVal) ? "orlando" : /nova york|new york/i.test(cityVal) ? "nova-york" : /paris/i.test(cityVal) ? "paris" : "";
+      if(destSlug){
+        user.getIdToken().then(tok => fetch("https://voya-travel-rag-dev.cuiatec.workers.dev/trends/reel-signal", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "Authorization": "Bearer " + tok },
+          body: JSON.stringify({
+            url: cleanIg(t.url),
+            destination: destSlug,
+            city: cityVal,
+            title: String(j.resumo || places[0]?.nome || "").slice(0, 110),
+            summary: String(places[0]?.dica || j.resumo || "").slice(0, 200),
+            place: places[0]?.nome ? `${places[0].nome}, ${cityVal}` : cityVal,
+          }),
+        })).catch(() => {});
+      }
+    }
   }catch(err){ console.error("analyzeTip", err); fs.updateDoc(ref, { status:"erro", erro:String(err.code||err.message).slice(0,200) }).catch(()=>{}); }
 }
 
@@ -5787,8 +5806,8 @@ function cg26Draw(){
  else if(cg26Tab==='explore'){$('#cg26Panel').innerHTML=`<h3>Explorar ${esc(d?.city||'a viagem')}</h3><p>Descubra oportunidades, dicas salvas e lugares próximos ao roteiro.</p><button class="btn primary" data-cg26explore>Explorar no cartão do dia</button><button class="btn ghost" data-cg26reels>Ver dicas de Reels</button>`;}
 }
 (function(){
- const css=document.createElement('style');css.textContent=`#cgFab{width:60px;height:60px;touch-action:none}#cgFab svg{width:34px;height:34px}#focus .fc-tabs [data-ftab="perto"] svg{width:22px;height:22px}#duoBtns{grid-template-columns:1fr}#planBtn{display:none!important}#cg26Tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:8px 12px;background:var(--card)}#cg26Tabs button{border:0;border-radius:10px;padding:10px 2px;background:var(--soft);color:var(--ink);font-size:12px;font-weight:600}#cg26Tabs button.on{background:#1e3a8a;color:white}#cg26Panel{padding:12px 2px;color:var(--ink)}#cg26Panel .btn{width:100%;margin-top:10px}#cg26Panel select{width:100%;padding:10px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px}.cg26entry{padding:10px;border:1px solid var(--line);border-radius:12px;margin:7px 0;background:var(--card)}.cg26entry b,.cg26entry small{display:block}.cg26entry p{font-size:13px;margin:4px 0}.cg26entry small{color:var(--muted);font-size:11px}#cg26Bubble{position:fixed;right:16px;bottom:calc(162px + env(safe-area-inset-bottom));width:min(300px,calc(100vw - 32px));z-index:40;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:18px;padding:12px;box-shadow:0 12px 30px #0003}#cg26Bubble b{display:block;font-size:14px}#cg26Bubble p{font-size:13px;margin:5px 0 9px}#cg26Bubble button{margin-right:6px}#cg26Tabs [hidden],#cg26Panel[hidden],#cg26Bubble[hidden],#cgTop[hidden],#cgFlt[hidden],#cgItems[hidden]{display:none!important}#tripView.nav123-hide .cg-fab:not(.off){translate:none;opacity:1;visibility:visible;pointer-events:auto;bottom:calc(16px + env(safe-area-inset-bottom))}`;document.head.appendChild(css);
- $('#cgFlt').before(Object.assign(document.createElement('nav'),{id:'cg26Tabs',innerHTML:[['chat','Chat'],['explore','Explorar'],['plan','Planejar'],['history','Histórico']].map(([k,l])=>`<button type="button" data-cg26="${k}">${l}</button>`).join('')}));
+ const css=document.createElement('style');css.textContent=`#cgFab{width:60px;height:60px;touch-action:none}#cgFab svg{width:34px;height:34px}#focus .fc-tabs [data-ftab="perto"] svg{width:22px;height:22px}#duoBtns{grid-template-columns:1fr}#planBtn{display:none!important}#cg26Tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:8px 12px;background:var(--card)}#cg26Tabs button{border:0;border-radius:10px;padding:10px 2px;background:var(--soft);color:var(--ink);font-size:12px;font-weight:600}#cg26Tabs button.on{background:#1e3a8a;color:white}#cg26Panel{padding:12px 2px;color:var(--ink)}#cg26Panel .btn{width:100%;margin-top:10px}#cg26Panel select{width:100%;padding:10px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px}.cg26entry{padding:10px;border:1px solid var(--line);border-radius:12px;margin:7px 0;background:var(--card)}.cg26entry b,.cg26entry small{display:block}.cg26entry p{font-size:13px;margin:4px 0}.cg26entry small{color:var(--muted);font-size:11px}#cg26Bubble{position:fixed;right:16px;bottom:calc(162px + env(safe-area-inset-bottom));width:min(300px,calc(100vw - 32px));z-index:40;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:18px;padding:12px;box-shadow:0 12px 30px #0003}#cg26Bubble b{display:block;font-size:14px}#cg26Bubble p{font-size:13px;margin:5px 0 9px}#cg26Bubble button{margin-right:6px}#cg26Tabs [hidden],#cg26Panel[hidden],#cg26Bubble[hidden],#cgTop[hidden],#cgFlt[hidden],#cgItems[hidden]{display:none!important}#tripView.nav123-hide .cg-fab:not(.off){translate:none;opacity:1;visibility:visible;pointer-events:auto;bottom:calc(16px + env(safe-area-inset-bottom))}`;document.head.appendChild(css);
+ $('#cgFlt').before(Object.assign(document.createElement('nav'),{id:'cg26Tabs',innerHTML:[['chat','Chat'],['plan','Planejar'],['history','Histórico']].map(([k,l])=>`<button type="button" data-cg26="${k}">${l}</button>`).join('')}));
  $('#cgItems').before(Object.assign(document.createElement('div'),{id:'cg26Panel',hidden:true}));
  const bubble=document.createElement('aside');bubble.id='cg26Bubble';bubble.hidden=true;bubble.setAttribute('aria-live','polite');document.body.append(bubble);
  const prefs=document.createElement('div');prefs.innerHTML='<div class="label">Proatividade do Concierge (neste aparelho)</div><select id="cg26Pref"><option value="quiet">Discreto</option><option value="balanced">Equilibrado</option><option value="active">Proativo</option></select>';$('#stLeave').before(prefs);$('#settingsBtn').addEventListener('click',()=>$('#cg26Pref').value=cg26Mode());$('#cg26Pref').onchange=e=>{try{localStorage.setItem('cg26mode-'+user?.uid,e.target.value);}catch{}};
@@ -5798,7 +5817,7 @@ function cg26Draw(){
  $('#cg26Panel').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.hasAttribute('data-cg26detail')){cgOpen(b.dataset.cg26detail);return;}if(b.hasAttribute('data-cg26day')){const id=$('#cg26Day').value;cgClose();openEditor(id);openAI();}else if(b.hasAttribute('data-cg26multi')){cgClose();openPlanner();}else if(b.hasAttribute('data-cg26explore')){cgClose();showTab('Roteiro');focusTab='perto';renderFocus();$('#focus').scrollIntoView({block:'start'});}else if(b.hasAttribute('data-cg26reels')){cgClose();openTipMural();}};
  const fab=$('#cgFab');fab.title='Toque para conversar; para cima: histórico; para a esquerda: voz';fab.addEventListener('pointerdown',e=>{if(!e.isPrimary)return;cg26Gesture={id:e.pointerId,x:e.clientX,y:e.clientY};fab.setPointerCapture?.(e.pointerId);});fab.addEventListener('pointermove',e=>{if(cg26Gesture?.id!==e.pointerId)return;const dy=e.clientY-cg26Gesture.y,dx=e.clientX-cg26Gesture.x;fab.style.transform=Math.abs(dx)>Math.abs(dy)?`translateX(${Math.max(-innerWidth/2,Math.min(0,dx))}px)`:`translateY(${Math.max(-100,Math.min(0,dy))}px)`;});fab.addEventListener('pointerup',e=>{const g=cg26Gesture;cg26Gesture=null;fab.style.transform='';if(g&&g.id===e.pointerId&&g.y-e.clientY>45&&Math.abs(e.clientX-g.x)<g.y-e.clientY){cg26Suppress=Date.now()+600;cgOpen(null,'history');}else if(g&&g.id===e.pointerId&&g.x-e.clientX>60&&Math.abs(e.clientY-g.y)<g.x-e.clientX){cg26Suppress=Date.now()+900;cv27Open(true);}});fab.addEventListener('pointercancel',()=>{cg26Gesture=null;fab.style.transform='';});fab.addEventListener('click',e=>{if(Date.now()<cg26Suppress){e.stopImmediatePropagation();e.preventDefault();}},true);
 })();
-const cg26OpenBase=cgOpen;cgOpen=function(id,tab){if(!trip)return;cg26Hide();cg26Tab=tab||(id?'history':'chat');cg26OpenBase(id);cg26Draw();};
+const cg26OpenBase=cgOpen;cgOpen=function(id,tab){if(!trip)return;cg26Hide();cg26Tab=(tab&&tab!=='explore')?tab:(id?'history':'chat');cg26OpenBase(id);cg26Draw();};
 const cg26DrawBase=cgDraw;cgDraw=function(hi){cg26DrawBase(hi);if(cgIsOpen)cg26Draw();};
 const cg26CloseBase=closeTrip;closeTrip=function(){cg26Hide();cg26Last=0;cg26CloseBase();};
 const cg26OldPop=cgCheckPop;cgCheckPop=function(){
@@ -7068,6 +7087,104 @@ $("#focus")?.addEventListener("click", e => {
     openTipMural("trends");
   }
 });
+
+/* =========================================================
+   v24.0.0 — CONCIERGE AUTO-DETECT REELS (ESTILO PIX) + SHARE TARGET
+   ========================================================= */
+async function v24QuickSaveInstagramReel(rawUrl) {
+  const url = extractInstagramUrl(rawUrl) || cleanIg(rawUrl);
+  if (!url || !isIgUrl(url)) {
+    toast("Link do Instagram inválido.");
+    return false;
+  }
+  if (!trip || !tripId) {
+    toast("Abra uma viagem primeiro para salvar este Reel.");
+    return false;
+  }
+  if (tips.some(t => t.url === url || t.shareUrl === url)) {
+    toast("Esse Reel já está salvo na viagem ✓");
+    return true;
+  }
+  if (!meId()) {
+    openClaim();
+    toast("Escolha quem é você na viagem e toque novamente em Salvar.");
+    return false;
+  }
+  if (!aiCfg.siteKey) {
+    toast("Configure a IA na tela inicial para extrair dicas de Reels.");
+    return false;
+  }
+  try {
+    const id = uid("r"), share = isIgShare(url);
+    const t = {
+      id, url, ...(share ? { shareUrl: url } : {}), nota: "",
+      by: meId(), byUid: user.uid, at: Date.now(), places: [],
+      status: share ? "resolvendo" : "transcrevendo",
+    };
+    await fs.setDoc(TC("dicas", id), t);
+    processTip(tripId, t, null, true);
+    toast("🎬 Reel salvo! O Concierge está extraindo os lugares em segundo plano.");
+    return true;
+  } catch (err) {
+    console.error("v24QuickSaveInstagramReel", err);
+    toast("Não foi possível salvar agora: " + (err.code || err.message));
+    return false;
+  }
+}
+
+const v24IgWatcher = initInstagramClipboardWatcher({
+  isReady: () => !!trip && !!tripId && !!user && !$("#tripView").classList.contains("hidden") && !openSheets.has("tipMurSheet"),
+  isAlreadySaved: url => tips.some(t => t.url === url || t.shareUrl === url),
+  onQuickSave: url => v24QuickSaveInstagramReel(url),
+  onOpenInMural: url => {
+    openTipMural("mine");
+    if ($("#tmUrl")) $("#tmUrl").value = url;
+  },
+});
+
+// Banner discreto no mural de Reels para liberar permissão de auto-detecção em 1 toque (Android Chrome)
+async function v24UpdateClipboardOptIn() {
+  const host = $("#tmDetect");
+  if (!host) return;
+  const perm = await getClipboardPermState();
+  if (perm === "prompt" && !host.querySelector(".tip-detect")) {
+    host.innerHTML = `<div class="v24-cb-optin">
+      <span>⚡ Quer que o Concierge avise automaticamente ao copiar um Reel?</span>
+      <button type="button" id="v24EnableCb">Ativar</button>
+    </div>`;
+    host.querySelector("#v24EnableCb").onclick = async () => {
+      v17Haptic(12);
+      try {
+        const txt = await navigator.clipboard.readText();
+        const found = extractInstagramUrl(txt);
+        host.innerHTML = "";
+        if (found) {
+          $("#tmUrl").value = found;
+          toast("✓ Auto-detecção ativada e link colado!");
+        } else {
+          toast("✓ Auto-detecção ativada! Copie qualquer Reel e volte ao Voya.");
+        }
+      } catch {
+        toast("Permissão negada neste navegador — use o botão Colar normalmente.");
+      }
+    };
+  }
+}
+
+const v24OpenMuralBase = openTipMural;
+openTipMural = function(initialTab = "mine") {
+  v24IgWatcher.dismiss();
+  v24OpenMuralBase(initialTab);
+  if (initialTab !== "trends") setTimeout(v24UpdateClipboardOptIn, 120);
+};
+
+// Checa se veio um Reel via Share Target ou clipboard assim que uma viagem abrir
+const v24OpenTripBase = openTrip;
+openTrip = function(id) {
+  const res = v24OpenTripBase(id);
+  setTimeout(() => v24IgWatcher.checkNow({ force: true }), 900);
+  return res;
+};
 
 boot();
 setTimeout(checkUpdate, 4000);

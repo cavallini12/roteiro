@@ -34,9 +34,9 @@ export function renderExploreHubHtml({
         <span>💬</span>
         <b>Perguntar à Clara</b>
       </button>
-      <button type="button" class="v21-hact" data-near-ai>
-        <span>✨</span>
-        <b>${cachedAi ? "Atualizar IA" : "Ideias para hoje"}</b>
+      <button type="button" class="v21-hact" data-near-ai title="Eventos, horários de pico e 3 sugestões perto de você">
+        <span>🔭</span>
+        <b>Raio-X do Dia</b>
       </button>
       <button type="button" class="v21-hact reels" data-hub="reels">
         <span>🎬</span>

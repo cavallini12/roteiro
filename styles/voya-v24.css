@@ -1934,3 +1934,484 @@ body.voya-walking-mode #tripView .wrap { padding: 0 !important; max-width: 540px
   border: 1px solid var(--line); background: var(--soft); color: var(--muted);
   font-size: 12px; font-weight: 700; cursor: pointer;
 }
+
+
+/* =========================================================
+   VOYA v23.0.0 — "SUA EXPERIÊNCIA VOYA" (QUESTIONÁRIO 7 PARQUES)
+   Cartões coloridos, leves, rápidos (30–45s) + Strip de Perfil
+   ========================================================= */
+body.v23-quiz-open {
+  overflow: hidden !important;
+}
+.v23-quiz-bd {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  display: grid;
+  place-items: center;
+  padding: calc(14px + env(safe-area-inset-top)) 14px calc(16px + env(safe-area-inset-bottom));
+  background: rgba(8, 13, 28, .76);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  overflow-y: auto;
+  animation: v23FadeIn .22s ease;
+}
+@keyframes v23FadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.v23-quiz-card {
+  width: min(460px, 100%);
+  border-radius: 26px;
+  padding: 18px 16px 16px;
+  background: var(--card, #ffffff);
+  color: var(--ink, #0f172a);
+  border: 1px solid color-mix(in srgb, var(--qa, #6366f1) 28%, var(--line, rgba(148,163,184,.28)));
+  box-shadow: 0 24px 64px -16px rgba(2, 6, 23, .55);
+  display: grid;
+  gap: 12px;
+  animation: v23SlideUp .26s cubic-bezier(.2,.8,.2,1);
+}
+@keyframes v23SlideUp {
+  from { transform: translateY(18px) scale(.98); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+.v23-q-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.v23-q-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--qa, #6366f1) 14%, var(--soft, #f1f5f9));
+  color: var(--ink, #0f172a);
+  font-size: 12px;
+  font-weight: 800;
+}
+.v23-q-back,
+.v23-q-skip {
+  border: 0;
+  background: transparent;
+  color: var(--muted, #64748b);
+  font-size: 12.5px;
+  font-weight: 700;
+  padding: 6px 8px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+.v23-q-back:hover,
+.v23-q-skip:hover {
+  background: var(--soft, #f1f5f9);
+  color: var(--ink, #0f172a);
+}
+.v23-q-cnt {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--muted, #64748b);
+  margin-left: auto;
+}
+.v23-q-bar {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--soft2, #e2e8f0);
+  overflow: hidden;
+}
+.v23-q-bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--qa, #6366f1), #1ce3b5);
+  transition: width .28s ease;
+}
+.v23-q-greet {
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--text2, #475569);
+  background: color-mix(in srgb, var(--qa, #6366f1) 8%, var(--soft, #f1f5f9));
+  border-radius: 12px;
+  padding: 9px 11px;
+}
+.v23-q-carry {
+  font-size: 12px;
+  line-height: 1.38;
+  color: #6d28d9;
+  background: rgba(139, 92, 246, .12);
+  border: 1px solid rgba(139, 92, 246, .28);
+  border-radius: 12px;
+  padding: 8px 10px;
+  font-weight: 600;
+}
+[data-theme="dark"] .v23-q-carry {
+  color: #ddd6fe;
+}
+.v23-q-prompt {
+  margin: 2px 0 0;
+  font-size: 19px;
+  line-height: 1.25;
+  font-weight: 800;
+  letter-spacing: -.02em;
+  color: var(--ink, #0f172a);
+}
+.v23-q-opts {
+  display: grid;
+  gap: 10px;
+}
+.v23-opt {
+  position: relative;
+  width: 100%;
+  border: 0;
+  border-radius: 20px;
+  padding: 16px 14px;
+  background: var(--opt-bg);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: 0 12px 24px -12px rgba(15, 23, 42, .45), inset 0 1px 1px rgba(255, 255, 255, .28);
+  transition: transform .16s ease, opacity .18s ease, box-shadow .18s ease;
+}
+.v23-opt:active {
+  transform: scale(.97);
+}
+.v23-opt.sel {
+  transform: scale(1.015);
+  box-shadow: 0 0 0 3px #ffffff, 0 0 0 6px var(--qa, #6366f1), 0 16px 32px -12px rgba(15, 23, 42, .5);
+}
+.v23-opt.dim {
+  opacity: .42;
+  transform: scale(.97);
+}
+.v23-opt-em {
+  width: 48px;
+  height: 48px;
+  border-radius: 15px;
+  background: rgba(255, 255, 255, .2);
+  backdrop-filter: blur(6px);
+  display: grid;
+  place-items: center;
+  font-size: 25px;
+  flex: 0 0 auto;
+}
+.v23-opt-tx {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+.v23-opt-tx b {
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.2;
+  color: #ffffff;
+}
+.v23-opt-tx small {
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: rgba(255, 255, 255, .90);
+}
+.v23-opt-ck {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, .22);
+  color: #ffffff;
+  font-size: 16px;
+  font-weight: 900;
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+}
+.v23-opt.sel .v23-opt-ck {
+  background: #ffffff;
+  color: #0f172a;
+}
+.v23-q-foot {
+  text-align: center;
+  font-size: 11.5px;
+  color: var(--muted, #64748b);
+}
+
+/* Resultado final ("Minha Experiência Voya") */
+.v23-res-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.v23-res-ico {
+  width: 50px;
+  height: 50px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, var(--qa, #6366f1), #1ce3b5);
+  display: grid;
+  place-items: center;
+  font-size: 26px;
+  flex: 0 0 auto;
+}
+.v23-res-head h3 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 800;
+}
+.v23-res-head small {
+  display: block;
+  font-size: 12px;
+  color: var(--muted, #64748b);
+  margin-top: 2px;
+}
+.v23-res-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.v23-res-tags span {
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  background: color-mix(in srgb, var(--qa, #6366f1) 14%, var(--soft, #f1f5f9));
+  color: var(--ink, #0f172a);
+}
+.v23-res-grid {
+  display: grid;
+  gap: 8px;
+}
+.v23-res-item {
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--soft, #f1f5f9);
+  border: 1px solid var(--line, rgba(148,163,184,.25));
+}
+.v23-res-item b {
+  display: block;
+  font-size: 11.5px;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  color: var(--muted, #64748b);
+  margin-bottom: 3px;
+}
+.v23-res-item p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--ink, #0f172a);
+  font-weight: 600;
+}
+.v23-res-acts {
+  display: grid;
+  gap: 8px;
+  margin-top: 2px;
+}
+.v23-btn-pri {
+  width: 100%;
+  min-height: 46px;
+  border-radius: 14px;
+  border: 1px solid var(--v-cta-border, transparent);
+  background: var(--v-cta-grad, linear-gradient(135deg, #b794f6, #1ce3b5));
+  color: var(--v-cta-ink, #091740);
+  font-size: 14.5px;
+  font-weight: 900;
+  cursor: pointer;
+}
+.v23-btn-sec {
+  width: 100%;
+  min-height: 38px;
+  border-radius: 12px;
+  border: 1px solid var(--line, rgba(148,163,184,.3));
+  background: transparent;
+  color: var(--muted, #64748b);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* Strip compacta dentro da aba Parques */
+.v23-prof-strip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, rgba(183, 148, 246, .18), rgba(28, 227, 181, .12));
+  border: 1px solid rgba(183, 148, 246, .38);
+  color: var(--vg-ink, #f8fafc);
+}
+.v23-prof-strip.pending {
+  background: linear-gradient(135deg, rgba(99, 102, 241, .24), rgba(236, 72, 153, .16));
+  border-color: rgba(165, 180, 252, .45);
+}
+.v23-ps-tx {
+  flex: 1;
+  min-width: 0;
+}
+.v23-ps-tx b {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 800;
+  line-height: 1.25;
+}
+.v23-ps-tx small {
+  display: block;
+  font-size: 11.5px;
+  opacity: .84;
+  margin-top: 2px;
+  line-height: 1.3;
+}
+.v23-prof-strip button {
+  flex: 0 0 auto;
+  min-height: 34px;
+  padding: 0 11px;
+  border-radius: 10px;
+  border: 1px solid var(--v-cta-border, rgba(255,255,255,.35));
+  background: var(--v-cta-grad, linear-gradient(135deg, #b794f6, #1ce3b5));
+  color: var(--v-cta-ink, #091740);
+  font-size: 11.5px;
+  font-weight: 900;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+
+/* =========================================================
+   VOYA v24.0.0 — POPUP CONCIERGE DE REEL COPIADO (ESTILO PIX)
+   ========================================================= */
+.v24-ig-pop {
+  position: fixed;
+  left: 50%;
+  bottom: calc(92px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  width: min(420px, calc(100vw - 24px));
+  z-index: 88;
+  border-radius: 22px;
+  padding: 13px 14px;
+  background: var(--card, #ffffff);
+  color: var(--ink, #0f172a);
+  border: 1.5px solid color-mix(in srgb, #e1306c 42%, var(--line, rgba(148,163,184,.3)));
+  box-shadow: 0 20px 48px -12px rgba(15, 23, 42, .45);
+  display: grid;
+  gap: 9px;
+  animation: v24PopIn .25s cubic-bezier(.2,.85,.25,1);
+}
+@keyframes v24PopIn {
+  from { transform: translate(-50%, 24px) scale(.96); opacity: 0; }
+  to { transform: translate(-50%, 0) scale(1); opacity: 1; }
+}
+.v24-ig-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.v24-ig-ico {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #f58529, #dd2a7b, #8134af);
+  color: #ffffff;
+  font-size: 15px;
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  box-shadow: 0 6px 14px -4px rgba(221, 42, 123, .55);
+}
+.v24-ig-htx {
+  flex: 1;
+  min-width: 0;
+}
+.v24-ig-htx small {
+  display: block;
+  font-size: 11px;
+  font-weight: 800;
+  color: #db2777;
+  letter-spacing: .02em;
+}
+[data-theme="dark"] .v24-ig-htx small {
+  color: #f472b6;
+}
+.v24-ig-htx b {
+  display: block;
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.25;
+  margin-top: 1px;
+}
+.v24-ig-x {
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  border: 0;
+  background: var(--soft, #f1f5f9);
+  color: var(--muted, #64748b);
+  font-size: 18px;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex: 0 0 auto;
+}
+.v24-ig-url {
+  font-size: 11.5px;
+  color: var(--muted, #64748b);
+  background: var(--soft, #f1f5f9);
+  border-radius: 10px;
+  padding: 6px 9px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.v24-ig-acts {
+  display: flex;
+  gap: 8px;
+}
+.v24-ig-pri {
+  flex: 1;
+  min-height: 40px;
+  border-radius: 12px;
+  border: 1px solid var(--v-cta-border, transparent);
+  background: var(--v-cta-grad, linear-gradient(135deg, #b794f6, #1ce3b5));
+  color: var(--v-cta-ink, #091740);
+  font-size: 13px;
+  font-weight: 900;
+  cursor: pointer;
+}
+.v24-ig-sec {
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line, rgba(148,163,184,.3));
+  background: var(--soft, #f1f5f9);
+  color: var(--ink, #0f172a);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.v24-cb-optin {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  padding: 9px 11px;
+  border-radius: 12px;
+  background: color-mix(in srgb, #e1306c 10%, var(--soft, #f1f5f9));
+  border: 1px solid color-mix(in srgb, #e1306c 28%, var(--line, rgba(148,163,184,.3)));
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--ink, #0f172a);
+}
+.v24-cb-optin button {
+  flex: 0 0 auto;
+  min-height: 32px;
+  padding: 0 11px;
+  border-radius: 9px;
+  border: 0;
+  background: linear-gradient(135deg, #dd2a7b, #8134af);
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
