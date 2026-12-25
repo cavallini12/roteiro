@@ -2415,3 +2415,245 @@ body.v23-quiz-open {
   font-weight: 800;
   cursor: pointer;
 }
+
+
+/* =========================================================
+   VOYA v25.0.0 — CARTÃO DO DIA ENXUTO (PROGRAMAÇÃO + EXPLORAR)
+   ========================================================= */
+
+/* 1. Barra inferior da Programação: sem setas, Editar sempre deslocado à direita */
+#focus .fc-btns {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-end !important;
+  gap: 8px !important;
+  margin-top: 10px !important;
+}
+#focus .fc-btns .fc-btn.v17-live {
+  margin-left: 0 !important;
+  margin-right: auto !important;
+}
+#focus .fc-btns .fc-btn.v25-edit-btn {
+  margin-left: auto !important;
+}
+#focus .fc-btns .fc-btn.v17-live ~ .fc-btn.v25-edit-btn {
+  margin-left: auto !important;
+}
+#focus .fc-btns [data-dclip] {
+  margin-right: 0;
+}
+
+/* Agenda mais limpa e interativa (toque para escolher na Próxima atração) */
+#focus .fc-ag .v25-ag-row {
+  border-radius: 10px;
+  padding: 7px 8px;
+  margin: 0 -8px;
+  cursor: pointer;
+  transition: background .15s ease;
+}
+#focus .fc-ag .v25-ag-row.active-stop {
+  background: color-mix(in srgb, var(--cp, #6366f1) 11%, transparent);
+}
+[data-theme="dark"] #focus .fc-ag .v25-ag-row.active-stop {
+  background: color-mix(in srgb, var(--cp, #8b82f6) 18%, rgba(255, 255, 255, .04));
+}
+
+/* 2. Janelinha "Próxima atração" (englobando Como chegar + botão Rota ↗) */
+.v25-next-box {
+  margin-top: 10px !important;
+  border-radius: 16px !important;
+  border: 1px solid color-mix(in srgb, var(--cp, #6366f1) 30%, var(--line)) !important;
+  background: color-mix(in srgb, var(--cp, #6366f1) 7%, var(--card)) !important;
+  box-shadow: 0 6px 18px -12px rgba(15, 23, 42, .22);
+  overflow: hidden;
+}
+[data-theme="dark"] .v25-next-box {
+  background: color-mix(in srgb, var(--cp, #8b82f6) 12%, rgba(15, 23, 42, .72)) !important;
+  border-color: color-mix(in srgb, var(--cp, #8b82f6) 36%, rgba(148, 178, 224, .2)) !important;
+}
+.v25-nx-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 11px 4px;
+  border-bottom: 1px solid color-mix(in srgb, var(--cp, #6366f1) 14%, var(--line));
+}
+.v25-nx-kicker {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--cp, #4f46e5) 82%, var(--ink));
+}
+[data-theme="dark"] .v25-nx-kicker {
+  color: #c7d2fe;
+}
+.v25-nx-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.v25-nx-step span {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--muted);
+  min-width: 24px;
+  text-align: center;
+}
+.v25-nx-step button {
+  width: 24px;
+  height: 24px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.v25-nx-step button:disabled {
+  opacity: .32;
+  cursor: default;
+}
+.v25-next-box .v20-tr-head {
+  padding: 9px 11px 10px !important;
+  gap: 8px !important;
+}
+.v25-next-box .v20-tr-title b {
+  font-size: 13.5px !important;
+  line-height: 1.25 !important;
+}
+.v25-next-box .v20-tr-title small {
+  font-size: 11.5px !important;
+}
+.v25-rota-btn {
+  min-height: 36px !important;
+  padding: 0 12px !important;
+  border-radius: 11px !important;
+  background: var(--v-cta-grad, linear-gradient(135deg, #4f46e5, #0ea5e9)) !important;
+  color: var(--v-cta-ink, #091740) !important;
+  border: 1px solid var(--v-cta-border, transparent) !important;
+  font-size: 12.5px !important;
+  font-weight: 900 !important;
+  box-shadow: 0 6px 14px -8px rgba(79, 70, 229, .55);
+}
+
+/* 3. Aba Explorar — Botões Abre/Fecha com estado "Marcado" */
+.v21-hact {
+  transition: background .16s ease, border-color .16s ease, box-shadow .16s ease, transform .12s ease;
+}
+.v21-hact:active {
+  transform: scale(.98);
+}
+.v25-ha-ic {
+  font-size: 15px;
+  flex: 0 0 auto;
+}
+.v25-ha-lbl {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.v25-ha-st {
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 900;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  background: rgba(148, 163, 184, .18);
+  color: var(--muted);
+  flex: 0 0 auto;
+}
+.v21-hact.toggle.on {
+  border-color: var(--cp, #6366f1) !important;
+  background: color-mix(in srgb, var(--cp, #6366f1) 16%, var(--card)) !important;
+  color: var(--ink) !important;
+  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--cp, #6366f1) 42%, transparent);
+}
+.v21-hact.toggle.reels.on {
+  border-color: #dd2a7b !important;
+  background: color-mix(in srgb, #dd2a7b 15%, var(--card)) !important;
+  box-shadow: 0 0 0 1.5px rgba(221, 42, 123, .36);
+}
+.v21-hact.toggle.on .v25-ha-st {
+  background: var(--cp, #6366f1);
+  color: #ffffff;
+}
+.v21-hact.toggle.reels.on .v25-ha-st {
+  background: linear-gradient(135deg, #f58529, #dd2a7b, #8134af);
+  color: #ffffff;
+}
+.v25-exp-pane[hidden] {
+  display: none !important;
+}
+.v25-exp-pane {
+  animation: v25PaneIn .18s ease;
+}
+@keyframes v25PaneIn {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: none; }
+}
+.v25-hub-rbtns {
+  display: flex;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+/* 4. Correção definitiva do ícone Instagram em "Dicas dos Reels por perto" */
+.v21-hub-reels .cg-nrow.v25-reel-row {
+  display: flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+  padding: 8px 0 !important;
+}
+.v21-hub-reels .cg-nrow .v21-r-dot {
+  flex: 0 0 26px !important;
+  width: 26px !important;
+  height: 26px !important;
+  min-width: 26px !important;
+  max-width: 26px !important;
+  border-radius: 8px !important;
+  font-style: normal !important;
+  font-size: 11px !important;
+  background: linear-gradient(135deg, #f58529, #dd2a7b, #8134af) !important;
+  color: #ffffff !important;
+  display: grid !important;
+  place-items: center !important;
+  box-shadow: 0 4px 10px -4px rgba(221, 42, 123, .55);
+}
+.v21-hub-reels .cg-nrow .v21-r-body {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  display: grid;
+  gap: 2px;
+}
+.v21-hub-reels .cg-nrow .v21-r-body b {
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.v21-hub-reels .cg-nrow .v21-r-body small {
+  font-size: 12px;
+  line-height: 1.3;
+  color: var(--muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.v21-hub-reels .cg-nrow.v25-reel-row svg.ic {
+  flex: 0 0 15px !important;
+}

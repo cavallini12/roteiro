@@ -9,13 +9,13 @@ import { createGroupPresence } from "./js/group-presence.js";
 import { createLiveSimulator } from "./js/live-sim.js";
 import { createParkSession } from "./js/park-session.js";
 import { parseHHMM } from "./js/park-engine.js";
-import { mountDayTransitCard } from "./js/transit-card.js";
+import { mountDayTransitCard, selectDayTransitStop } from "./js/transit-card.js";
 import { renderExploreHubHtml } from "./js/explore-hub.js";
 import { renderCityLive } from "./js/city-live.js";
 import { getGoogleMapsKey, saveGoogleMapsKeyLocal, ensureGoogleMap, renderGoogleMapData, panGoogleMapTo, setGoogleMapDark, destroyGoogleMap, isGoogleMapsActive } from "./js/gmaps-view.js";
 import { renderTrendsPanel } from "./js/trends-feed.js";
 import { initInstagramClipboardWatcher, extractInstagramUrl, getClipboardPermState } from "./js/ig-clipboard.js";
-const APP_VERSION = "24.0.0";
+const APP_VERSION = "25.0.0";
 const FIREBASE_CONFIG = {
   apiKey: "AIzaSyAWgv7yMRXnpURGJ-m6kpI-iajEYYdvD90",
   authDomain: "roteiro-eua.firebaseapp.com",
@@ -659,13 +659,10 @@ function renderFocus(){
 }
 function focusProgHtml(d, isToday, i){
   const ag = agOrder(d.agenda), now = nowHM();
-  const next = isToday ? ag.find(x => !x.done && x.t && x.t >= now) : null;
-  const tm = days[i+1], tmFirst = tm ? agOrder(tm.agenda)[0] : null, ru = dayRouteUrl(d);
-  return `${next ? `<div class="fc-next"><small>Próximo</small><div class="big"><b>${esc(next.t)}</b><span>${esc(next.txt)}</span>${minsTo(next.t)}</div>${dayProg(ag)}</div>` : ""}
-    ${ag.length ? `<div class="fc-ag">${ag.map(x => `<div class="${isToday && x.t && x.t < now ? "past" : ""}"><span class="t">${x.t?esc(x.t):"•"}</span><span style="flex:1">${x.done?"✓ ":""}${esc(x.txt)}</span>${fnoLink(x.txt)}${pin(placeQ(x,d.city))}</div>`).join("")}</div>`
+  return `${ag.length ? `<div class="fc-ag">${ag.map(x => `<div class="v25-ag-row ${isToday && x.t && x.t < now ? "past" : ""}" data-agstop="${esc(x.txt)}"><span class="t">${x.t?esc(x.t):"•"}</span><span style="flex:1">${x.done?"✓ ":""}${esc(x.txt)}</span>${fnoLink(x.txt)}${pin(placeQ(x,d.city))}</div>`).join("")}</div>`
       : `<div class="fc-empty">${d.detail ? esc(d.detail) : "Sem programação ainda."}</div>`}
     ${notesHtml(d.id,false)}
-    <div class="fc-btns"><button class="fc-btn" data-open="${d.id}">${ic("pencil")}Editar</button>${docsOf(d.id).length ? `<button class="fc-btn sec" data-dclip="${d.id}" aria-label="Documentos do dia">${ic("clip")}${docsOf(d.id).length}</button>` : ""}${d.types.includes("parque") ? `<button class="fc-btn sec" data-queue="${d.id}">${ic("clock")}Filas</button>` : ""}${ru ? `<a class="fc-btn sec" href="${ru}" target="_blank" rel="noopener">${ic("map")}Rota</a>` : ""}</div>`;
+    <div class="fc-btns">${docsOf(d.id).length ? `<button class="fc-btn sec" data-dclip="${d.id}" aria-label="Documentos do dia">${ic("clip")}${docsOf(d.id).length}</button>` : ""}<button class="fc-btn v25-edit-btn" data-open="${d.id}">${ic("pencil")}Editar</button></div>`;
 }
 // documentos com as pessoas — só no cartão do dia
 function focusDocsBlock(d){
@@ -687,7 +684,7 @@ $("#focus").addEventListener("click", e => {
   const dc = e.target.closest("[data-doc]"); if(dc){ openDoc(dc.dataset.doc); return; }
   const q = e.target.closest("[data-queue]"); if(q){ openQueue(q.dataset.queue); return; }
   const o = e.target.closest("[data-open]"); if(o){ openEditor(o.dataset.open); return; }
-  if(e.target.closest("[data-near-ai]")){ nearAI(days.find(x => x.id===focusDay), true); return; }
+  if(e.target.closest("[data-near-ai]")){ const dd = days.find(x => x.id===focusDay); if(dd){ v25ExpState(dd.id).ai = true; nearAI(dd, true); } return; }
   if(e.target.closest("[data-near-geo]")){ nearGeo(); return; }
 });
 $("#list").addEventListener("click", e => {
@@ -1728,7 +1725,7 @@ Formato: uma linha por item começando com "- ", título em **negrito**, " — "
         sources:(meta.groundingChunks||[]).map(x => x.web).filter(Boolean).map(w => ({ uri:w.uri, title:w.title })),
         entry: meta.searchEntryPoint?.renderedContent || "" };
       cacheSet(nearKey(d,a), c);
-      if(focusDay===d.id && focusTab==="perto"){ const b = $("#nearAi"); if(b){ b.innerHTML = nearAiHtml(c); mountSearchEntry(c); } }
+      if(focusDay===d.id && focusTab==="perto" && v25ExpState(d.id).ai){ const b = $("#nearAi"); if(b){ b.hidden = false; b.innerHTML = nearAiHtml(c); mountSearchEntry(c); } }
       return;
     }catch(err){ console.warn("Perto/IA", model, err); lastErr = err; const s = errText(err); if(isAppCheckErr(s) || isNetErr(s)) break; }
   }
@@ -6342,15 +6339,9 @@ renderFocus = function() {
   const i = days.indexOf(d);
   const btns = $("#focus .fc-btns");
   if (btns) {
-    // Duplica setas < > na zona do polegar (base do card)
-    if (!btns.querySelector(".v17-nav")) {
-      const prevBtn = `<button type="button" class="fc-btn v17-nav" data-fnav="-1" ${i ? "" : "disabled"} aria-label="Dia anterior">‹</button>`;
-      const nextBtn = `<button type="button" class="fc-btn v17-nav" data-fnav="1" ${i < days.length - 1 ? "" : "disabled"} aria-label="Próximo dia">›</button>`;
-      btns.insertAdjacentHTML("afterbegin", prevBtn + nextBtn);
-    }
-    // Botão luminoso Guia Live em dias de parque
+    // Botão luminoso Guia Live em dias de parque (à esquerda; Editar fica sempre deslocado à direita)
     if ((d.types.includes("parque") || parkList(d).length) && parkEligible282() && !btns.querySelector(".v17-live")) {
-      btns.insertAdjacentHTML("beforeend", `<button type="button" class="fc-btn v17-live" data-v17live="${esc(d.id)}">🎢 Parques</button>`);
+      btns.insertAdjacentHTML("afterbegin", `<button type="button" class="fc-btn v17-live" data-v17live="${esc(d.id)}">🎢 Parques</button>`);
     }
   }
 };
@@ -6713,8 +6704,12 @@ renderFocus = function() {
     agenda: agOrder(d.agenda),
     placeQ,
     parkList,
-    getToken: user?.getIdToken ? () => user.getIdToken() : null,
-    showToast: toast,
+    onSelectStop: stop => {
+      const targetNorm = String(stop?.label || "").trim().toLowerCase();
+      body.querySelectorAll(".v25-ag-row").forEach(row => {
+        row.classList.toggle("active-stop", String(row.dataset.agstop || "").trim().toLowerCase() === targetNorm);
+      });
+    },
   });
 };
 
@@ -6817,7 +6812,13 @@ function v21DrawLiveView() {
   });
 }
 
-// 2. Hub do Concierge na aba "Explorar" do Cartão do Dia + referência explícita a Instagram/Reels
+// 2. Hub do Concierge na aba "Explorar" do Cartão do Dia — Toggle abre/fecha por dia
+const v25ExploreOpen = new Map(); // dayId -> { ai: bool, reels: bool, near: bool }
+function v25ExpState(dayId) {
+  if (!v25ExploreOpen.has(dayId)) v25ExploreOpen.set(dayId, { ai: false, reels: false, near: false });
+  return v25ExploreOpen.get(dayId);
+}
+
 nearHtml = function(d) {
   const a = nearAnchor(d), cached = cacheGet(nearKey(d, a), 60 * 60 * 1000);
   const ops = (typeof cg !== "undefined" ? cg : []).filter(cgActive)
@@ -6831,6 +6832,8 @@ nearHtml = function(d) {
     anchor: a,
     cachedAi: cached,
     nearAiHtml,
+    openPanels: v25ExpState(d.id),
+    conciergeOpen: typeof cgIsOpen !== "undefined" && !!cgIsOpen,
     opportunities: ops,
     reelsTips: dic,
     parkName: parks[0] || "",
@@ -6845,15 +6848,48 @@ nearHtml = function(d) {
 };
 
 $("#focus")?.addEventListener("click", e => {
+  // Clicar em um item da agenda seleciona ele direto na janelinha "Próxima atração"
+  const agRow = e.target.closest(".v25-ag-row");
+  if (agRow && !e.target.closest("a, button")) {
+    const d = days.find(x => x.id === focusDay);
+    if (d) {
+      v17Haptic(8);
+      selectDayTransitStop("focus", d.id, agRow.dataset.agstop);
+    }
+    return;
+  }
+
+  // Botões abre/fecha do Explorar (Raio-X do Dia, Reels por perto, Perto daqui)
+  const tog = e.target.closest("[data-hub-toggle]");
+  if (tog) {
+    v17Haptic(12);
+    const key = tog.dataset.hubToggle;
+    const d = days.find(x => x.id === focusDay) || days[0];
+    if (!d) return;
+    const st = v25ExpState(d.id);
+    st[key] = !st[key];
+    renderFocus();
+    if (key === "ai" && st.ai) {
+      const a = nearAnchor(d);
+      const cached = cacheGet(nearKey(d, a), 60 * 60 * 1000);
+      if (!cached) nearAI(d);
+    }
+    return;
+  }
+
   const hubBtn = e.target.closest("[data-hub]");
   if (!hubBtn) return;
   v17Haptic(12);
   const act = hubBtn.dataset.hub;
   const d = days.find(x => x.id === focusDay) || days[0];
   if (act === "ask") {
-    cgOpen(null, "chat");
-    const inp = $("#cgAskIn");
-    if (inp && d) inp.value = `Sobre ${d.city} (${shortDate(d.id)}): `;
+    if (typeof cgIsOpen !== "undefined" && cgIsOpen) {
+      cgClose();
+    } else {
+      cgOpen(null, "chat");
+      const inp = $("#cgAskIn");
+      if (inp && d) inp.value = `Sobre ${d.city} (${shortDate(d.id)}): `;
+    }
   } else if (act === "reels") {
     openTipMural();
   } else if (act === "map") {
