@@ -20,6 +20,7 @@ import {
   detectOrlandoParkId, loadParkProfileLocal, loadParkProfileCloud,
   subscribeParkProfileCloud, findResortCarryover, openParkQuizModal, closeParkQuizModal,
 } from "./park-quiz.js";
+import { openPremiumParkMap, closePremiumParkMap } from "./park-map.js";
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
@@ -131,7 +132,7 @@ export function mountParkLive(ctx) {
   const {
     root, days, allDays, currentDay, parkName, parkNames = [], selectedParkIndex = 0,
     savedPlan = [], classicPlan = [], storageKey, prefs,
-    liveOf, getWeatherOfDay, getClosingMin, openMapOverlay, openConcierge, openLab,
+    liveOf, loadParkMapData, loadMapLibre, mapStyles, getWeatherOfDay, getClosingMin, openMapOverlay, openConcierge, openLab,
     onSelectDay, onSelectPark, onOpenRoteiro,
     getToken, onUsage, setParkContext, showToast, shortDate, parkList,
     presence, sim, session, tripPeople, myUid, db, fs, tripId, tripOwner, user, meName,
@@ -144,7 +145,7 @@ export function mountParkLive(ctx) {
 
   let kb = null, kbPark = null, live = [], fetched = 0, busy = false;
   let realClosingMin = null;
-  let llPanelOpen = false, planBOpen = false, changePlansOpen = false, settingsOpen = false, mapSheetOpen = false;
+  let llPanelOpen = false, planBOpen = false, changePlansOpen = false, settingsOpen = false;
   let lastPacket = null, lastText = "", previousId = null;
   let realWalkMeters = null, walkWatchId = null;
 
@@ -472,63 +473,9 @@ export function mountParkLive(ctx) {
     `;
   }
 
-  function renderMapModalHtml(mapPreset, p, items, currentLand, meCoords, routeD, shownPins, groupPins, showOnlyGroup, isRain, canEdit) {
-    if (!mapSheetOpen) return "";
-    return `
-      <div class="v27-sheet-bd" id="v27MapBd" role="dialog" aria-modal="true" aria-label="Mapa do parque">
-        <div class="v27-sheet v27-map-sheet">
-          <div class="v27-sheet-head">
-            <div>
-              <h3>Mapa · ${esc(kbPark?.name || parkName)}</h3>
-              <small>${p ? `Destino atual: ${esc(p.name)}` : "Visão do parque e grupo"}</small>
-            </div>
-            <button type="button" class="v27-x" data-close-map aria-label="Fechar">✕</button>
-          </div>
-
-          ${mapPreset ? `
-            <section class="vg-map-stage v27-modal-stage">
-              <img class="vg-map-img" src="${mapPreset.jpg}" alt="Mapa ilustrado de ${esc(kbPark?.name || parkName)}" onerror="this.onerror=null;this.src='${mapPreset.svg}'">
-              ${routeD ? `<svg class="vg-route-svg" viewBox="0 0 400 300" preserveAspectRatio="none">
-                <path class="vg-route-glow" d="${routeD}"/>
-                <path class="vg-route-line" d="${routeD}"/>
-              </svg>` : ""}
-              ${!showOnlyGroup ? `<div class="vg-me-dot" style="left:${meCoords.x}%;top:${meCoords.y}%" title="${esc(currentLand)}"></div>` : ""}
-
-              ${shownPins.map(pin => {
-                const shortName = pin.name.split(":")[0].replace(/^(Jurassic World|Harry Potter and the|Star Wars:|The Amazing Adventures of)\s*/i, "").slice(0, 20);
-                const cls = "vg-pin" + (pin.isTarget ? " active" : "") + (pin.paused ? " paused" : pin.covered ? " covered" : "");
-                const waitTxt = pin.paused ? "Pausada" : (Number.isFinite(pin.waitMin) ? pin.waitMin + " min" : "Sem dados");
-                return `<button type="button" class="${cls}" style="left:${pin.x}%;top:${pin.y}%" data-pin="${esc(pin.id)}" ${canEdit ? "" : "disabled"}>
-                  <b>${esc(shortName)} · ${esc(waitTxt)}</b>
-                </button>`;
-              }).join("")}
-
-              ${groupPins.map(m => `
-                <div class="v18-person-pin" style="left:${m.x}%;top:${m.y}%;--pc:${esc(m.color)}">
-                  <span class="v18-av">${esc((m.name || "?")[0].toUpperCase())}</span>
-                  <span class="v18-plbl"><b>${esc(m.name)}</b><small>${esc(m.freshness)}</small></span>
-                </div>
-              `).join("")}
-            </section>
-          ` : `
-            <div class="v27-no-art-map">
-              <p>Este parque usa o mapa geográfico real com GPS e pinos do grupo.</p>
-              ${groupPins.length ? `<div class="v27-grp-list">${groupPins.map(m => `<span><b>${esc(m.name)}</b> · ${esc(m.land || "No parque")} (${esc(m.freshness)})</span>`).join("")}</div>` : ""}
-            </div>
-          `}
-
-          <div class="v27-map-acts">
-            <button type="button" class="v27-btn-pri sm" id="v27OpenRealGps">Abrir mapa GPS real</button>
-            ${mapPreset ? `<button type="button" class="v27-btn-sec" id="v27MapOnlyGrp">${showOnlyGroup ? "Ver atrações" : `Só o grupo (${groupPins.length})`}</button>` : ""}
-          </div>
-        </div>
-      </div>
-    `;
-  }
-
   async function render() {
     if (!alive()) {
-      unsubSim?.(); unsubPres?.(); unsubSess?.(); unsubProfile?.(); stopWalkGps(); closeParkQuizModal();
+      unsubSim?.(); unsubPres?.(); unsubSess?.(); unsubProfile?.(); stopWalkGps(); closeParkQuizModal(); closePremiumParkMap();
       return;
     }
 
@@ -664,6 +611,52 @@ export function mountParkLive(ctx) {
 
     const others = isSim ? (sim.getOthers() || []) : (presence?.getOthers({ parkId: kbPark?.id }) || []);
 
+    const launchGuidedMap = (initialFilter = "all") => {
+      openPremiumParkMap({
+        parkName,
+        kbPark,
+        primary: p,
+        backup: b,
+        items,
+        others,
+        lightningLanes: isDisney ? (s.lightningLanes || []) : [],
+        currentLand,
+        nowMin,
+        isSim,
+        canEdit: meta.canEdit,
+        initialFilter,
+        loadParkMapData,
+        loadMapLibre,
+        mapStyles,
+        showToast,
+        onGoToRide: (rideId, poiObj) => {
+          if (!meta.canEdit) return;
+          const targetItem = items.find(i => i.id === rideId);
+          const targetName = targetItem?.name || poiObj?.name || "destino";
+          const targetLand = targetItem?.land || poiObj?.land || currentLand;
+          session.setLocalPref({ walkMode: true });
+          realWalkMeters = null;
+          session.patchShared(
+            { active: true, pin: rideId, prevPin: (p && p.id !== rideId) ? p.id : s.prevPin, step: "going" },
+            `indo para ${targetName}`,
+            { isSim }
+          );
+          if (isSim) {
+            sim.startWalk(kbPark, currentLand, targetItem || { name: targetName, land: targetLand });
+          } else {
+            const lat = Number.isFinite(poiObj?.lat) ? poiObj.lat : matchLive(targetName)?.lat;
+            const lng = Number.isFinite(poiObj?.lng) ? poiObj.lng : matchLive(targetName)?.lng;
+            const fb = PARK_GPS_ANCHORS[kbPark?.id]?.lands?.[targetLand];
+            startRealWalkGps(lat ?? fb?.[0], lng ?? fb?.[1], targetName, false);
+          }
+        },
+        onSelectRideOnly: rideId => {
+          if (!meta.canEdit) return;
+          session.patchShared({ active: true, pin: rideId, prevPin: p?.id || null, step: "idle" }, "escolheu no mapa", { isSim });
+        },
+      });
+    };
+
     setParkContext({
       key: `${currentDay.id}|${parkName}`, park: kbPark?.name || parkName,
       valid: () => alive() && !root.classList.contains("hidden"),
@@ -771,9 +764,10 @@ export function mountParkLive(ctx) {
             <button type="button" class="v27-wmain ${primaryStepBtn.cls}" id="${primaryStepBtn.id}" ${meta.canEdit ? "" : "disabled"}>
               ${esc(primaryStepBtn.label)}
             </button>
-            <div class="v27-wsub-acts">
-              <button type="button" class="v27-wsub" id="vwChat">Perguntar à Clara</button>
-              <button type="button" class="v27-wsub" id="vwCancel">${queuedOn ? "Sair da fila" : "Cancelar rota"}</button>
+            <div class="v27-wsub-acts three">
+              <button type="button" class="v27-wsub" id="vwMap">🗺 Mapa</button>
+              <button type="button" class="v27-wsub" id="vwChat">💬 Clara</button>
+              <button type="button" class="v27-wsub" id="vwCancel">${queuedOn ? "Sair da fila" : "Cancelar"}</button>
             </div>
           </footer>
         </div>
@@ -782,6 +776,7 @@ export function mountParkLive(ctx) {
       bindSimDrawer(root, p);
       root.querySelector("#vwExit").onclick = () => { haptic(); session.setLocalPref({ walkMode: false }); };
       root.querySelector("#vwTheme").onclick = () => { haptic(); session.setLocalPref({ walkDark: !s.walkDark }); };
+      root.querySelector("#vwMap")?.addEventListener("click", () => { haptic(); launchGuidedMap("all"); });
       root.querySelector("#vwChat").onclick = () => { haptic(); openConcierge(kbPark?.name || parkName); };
       root.querySelector("#vwCancel").onclick = () => {
         haptic(10); stopWalkGps(); sim?.clearWalk?.(); realWalkMeters = null;
@@ -1185,7 +1180,6 @@ export function mountParkLive(ctx) {
 
       ${renderChangePlansModalHtml(s, isDisney, meta.canEdit, p)}
       ${renderSettingsModalHtml(s, meta, isSim)}
-      ${renderMapModalHtml(mapPreset, p, items, currentLand || "Parque", meCoords, routeD, shownPins, groupPins, s.showOnlyGroup, isRain, meta.canEdit)}
       <section id="pxMapOverlay" hidden><div class="pxMapTop"><b>Mapa GPS · ${esc(kbPark?.name || parkName)}</b><button id="pxMapClose">Fechar ✕</button></div><div id="pxMap"></div></section>
     `;
 
@@ -1276,12 +1270,7 @@ export function mountParkLive(ctx) {
     // Utilities: Map, Change Plans, Clara, Pacing, Profile
     root.querySelector("#v27OpenMap").onclick = () => {
       haptic();
-      if (mapPreset) {
-        mapSheetOpen = true;
-        render();
-      } else {
-        openMapOverlay(root, currentDay, p?.name || "");
-      }
+      launchGuidedMap("all");
     };
     root.querySelector("#v27OpenPlans").onclick = () => { haptic(); changePlansOpen = true; render(); };
     root.querySelector("#v27AskClara").onclick = () => { haptic(); openConcierge(kbPark?.name || parkName); };
@@ -1348,7 +1337,7 @@ export function mountParkLive(ctx) {
     root.querySelectorAll("[data-pin]").forEach(btn => {
       btn.onclick = () => {
         haptic();
-        planBOpen = false; mapSheetOpen = false;
+        planBOpen = false;
         session.patchShared({ active: true, pin: btn.dataset.pin, prevPin: p?.id || null, step: "idle" }, "escolheu destino", { isSim });
       };
     });
@@ -1415,13 +1404,8 @@ export function mountParkLive(ctx) {
     root.querySelector("#v27PlanGroup")?.addEventListener("click", () => {
       haptic();
       changePlansOpen = false;
-      if (mapPreset) {
-        session.setLocalPref({ showOnlyGroup: true });
-        mapSheetOpen = true;
-        render();
-      } else {
-        openMapOverlay(root, currentDay, p?.name || "");
-      }
+      render();
+      launchGuidedMap(others.length ? "group" : "all");
     });
     root.querySelector("#v27ClearCrisis")?.addEventListener("click", () => {
       haptic();
@@ -1452,20 +1436,7 @@ export function mountParkLive(ctx) {
       haptic(); settingsOpen = false; openLab();
     });
 
-    // Modal: Mapa sob demanda
-    root.querySelector("#v27MapBd")?.addEventListener("click", e => {
-      if (e.target.id === "v27MapBd" || e.target.closest("[data-close-map]")) {
-        mapSheetOpen = false; render();
-      }
-    });
-    root.querySelector("#v27OpenRealGps")?.addEventListener("click", () => {
-      haptic(); mapSheetOpen = false; render();
-      openMapOverlay(root, currentDay, p?.name || "");
-    });
-    root.querySelector("#v27MapOnlyGrp")?.addEventListener("click", () => {
-      haptic();
-      session.setLocalPref({ showOnlyGroup: !s.showOnlyGroup });
-    });
+
   }
 
   async function refreshLive() {

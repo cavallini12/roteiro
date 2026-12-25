@@ -15,7 +15,7 @@ import { renderCityLive } from "./js/city-live.js";
 import { getGoogleMapsKey, saveGoogleMapsKeyLocal, ensureGoogleMap, renderGoogleMapData, panGoogleMapTo, setGoogleMapDark, destroyGoogleMap, isGoogleMapsActive } from "./js/gmaps-view.js";
 import { renderTrendsPanel } from "./js/trends-feed.js";
 import { initInstagramClipboardWatcher, extractInstagramUrl, getClipboardPermState } from "./js/ig-clipboard.js";
-const APP_VERSION = "27.0.0";
+const APP_VERSION = "27.1.0";
 const FIREBASE_CONFIG = {
   apiKey: "AIzaSyAWgv7yMRXnpURGJ-m6kpI-iajEYYdvD90",
   authDomain: "roteiro-eua.firebaseapp.com",
@@ -1384,6 +1384,66 @@ async function liveOf(parkName){
     if(!o.cats.length) o.cats = ["outros"];
     return o;
   });
+}
+async function parkMapCatalogOf(parkName){
+  await loadTpwParks();
+  const p = findPark(parkName); if(!p) throw new Error("Parque não encontrado no catálogo");
+  const ck = "tpw-children-v2-" + p.id;
+  let children = cacheGet(ck, 7*864e5);
+  const [chRes, liveRes] = await Promise.all([
+    children ? Promise.resolve({ children }) : getJSON(`${TPW}/entity/${p.id}/children`).catch(() => ({ children: [] })),
+    getJSON(`${TPW}/entity/${p.id}/live`).catch(() => ({ liveData: [] })),
+  ]);
+  if(!children && Array.isArray(chRes?.children) && chRes.children.length){
+    children = chRes.children.map(x => ({
+      id: x.id,
+      name: x.name,
+      entityType: x.entityType || "ATTRACTION",
+      lat: Number.isFinite(x.location?.latitude) ? x.location.latitude : null,
+      lng: Number.isFinite(x.location?.longitude) ? x.location.longitude : null,
+    }));
+    cacheSet(ck, children);
+  }
+  const childList = children || [];
+  const liveMap = new Map();
+  const now = Date.now();
+  let hasLive = false;
+  for(const x of (liveRes?.liveData || [])){
+    const wait = x.status === "OPERATING" ? (x.queue?.STANDBY?.waitTime ?? null) : null;
+    if(Number.isFinite(wait)) hasLive = true;
+    const nextShow = (x.showtimes || []).map(s => Date.parse(s.startTime)).filter(t => t > now).sort((a,b) => a-b)[0];
+    liveMap.set(x.id, {
+      id: x.id,
+      name: x.name,
+      entityType: x.entityType || "ATTRACTION",
+      status: x.status || "OPERATING",
+      wait,
+      single: x.queue?.SINGLE_RIDER?.waitTime ?? null,
+      vq: !!(x.queue?.BOARDING_GROUP || x.queue?.RETURN_TIME),
+      nextAt: nextShow || 0,
+      next: nextShow ? new Date(nextShow).toLocaleTimeString("pt-BR", { hour:"2-digit", minute:"2-digit" }) : "",
+    });
+  }
+  const pois = [];
+  const seen = new Set();
+  for(const ch of childList){
+    if(!Number.isFinite(ch.lat) || !Number.isFinite(ch.lng)) continue;
+    const lv = liveMap.get(ch.id);
+    seen.add(ch.id);
+    pois.push({
+      id: ch.id,
+      name: lv?.name || ch.name,
+      entityType: lv?.entityType || ch.entityType,
+      status: lv?.status || "OPERATING",
+      wait: lv?.wait ?? null,
+      single: lv?.single ?? null,
+      vq: !!lv?.vq,
+      next: lv?.next || "",
+      lat: ch.lat,
+      lng: ch.lng,
+    });
+  }
+  return { parkId: p.id, parkName: p.name, hasLive, fetchedAt: Date.now(), pois };
 }
 async function openQueue(dayId){
   const d = days.find(x=>x.id===dayId);
@@ -3186,8 +3246,15 @@ async function imgToPart(file){
 async function callWorker(w, body, token){
   const ctrl = new AbortController(), to = setTimeout(() => ctrl.abort(), w.timeout);
   try{
-    const r = await fetch(w.url, { method:"POST", signal:ctrl.signal,
+    let r = await fetch(w.url, { method:"POST", signal:ctrl.signal,
       headers:{ "Content-Type":"application/json", "Authorization":"Bearer " + token }, body: JSON.stringify(body) });
+    if(r.status === 401 && user?.getIdToken){
+      const freshTok = await user.getIdToken(true).catch(() => null);
+      if(freshTok && freshTok !== token){
+        r = await fetch(w.url, { method:"POST", signal:ctrl.signal,
+          headers:{ "Content-Type":"application/json", "Authorization":"Bearer " + freshTok }, body: JSON.stringify(body) });
+      }
+    }
     const j = await r.json().catch(() => ({}));
     if(!r.ok) throw new Error(j.erro || `Serviço respondeu ${r.status}`);
     return j;
@@ -6335,6 +6402,9 @@ parkDraw283 = function() {
     storageKey: p30key() + "-v15-state",
     prefs: p30read().prefs || {},
     liveOf,
+    loadParkMapData: parkMapCatalogOf,
+    loadMapLibre: mpLoadLib,
+    mapStyles: MAP_CFG,
     getWeatherOfDay: dayObj => weather[norm(dayObj?.city)]?.[dayObj?.id] || null,
     openMapOverlay: async (hostRoot, dayObj, destName) => {
       const o = hostRoot.querySelector("#pxMapOverlay"), m = hostRoot.querySelector("#pxMap");
