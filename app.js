@@ -15,7 +15,7 @@ import { renderCityLive } from "./js/city-live.js";
 import { getGoogleMapsKey, saveGoogleMapsKeyLocal, ensureGoogleMap, renderGoogleMapData, panGoogleMapTo, setGoogleMapDark, destroyGoogleMap, isGoogleMapsActive } from "./js/gmaps-view.js";
 import { renderTrendsPanel } from "./js/trends-feed.js";
 import { initInstagramClipboardWatcher, extractInstagramUrl, getClipboardPermState } from "./js/ig-clipboard.js";
-const APP_VERSION = "25.0.0";
+const APP_VERSION = "25.1.0";
 const FIREBASE_CONFIG = {
   apiKey: "AIzaSyAWgv7yMRXnpURGJ-m6kpI-iajEYYdvD90",
   authDomain: "roteiro-eua.firebaseapp.com",
@@ -263,7 +263,7 @@ function renderTrips(){
       <div class="s">${esc(cs.map(c=>c.name).join(" · "))}${t.start ? ` • ${shortDate(t.start)} – ${shortDate(t.end)}` : ""}</div>
       <div class="who">${(t.people||[]).slice(0,8).map(p => `<i style="background:${p.color}">${esc(p.name[0])}</i>`).join("")}</div></div>
     </article>`;
-  }).join("") : `<div class="empty-box">Nenhuma viagem ainda.<br>Toque em <b>+ Nova viagem</b> para começar.</div>`;
+  }).join("") : `<div class="empty-box">Você ainda não tem viagens por aqui.<br>Crie sua primeira viagem ou cole um link de convite acima.</div>`;
   const migrated = [...trips, ...tripsTrash].some(t => t.migratedFrom);
   $("#importBox").innerHTML = migrated ? "" : `<div class="import"><b>📦 Trazer a viagem EUA 2027 da versão anterior</b>
     <div class="hint" style="margin:6px 0">Só o organizador faz isso, uma vez. Os outros entram pelo link de convite. Escolha quem é você:</div>
@@ -988,6 +988,7 @@ const idb = (() => {
   return {
     get: (st,k) => run(st,"readonly", s => s.get(k)).catch(() => undefined),
     put: (st,k,v) => run(st,"readwrite", s => s.put(v,k)).catch(() => undefined),
+    putStrict: (st,k,v) => run(st,"readwrite", s => s.put(v,k)),
     del: (st,k) => run(st,"readwrite", s => s.delete(k)).catch(() => undefined),
   };
 })();
@@ -1005,12 +1006,19 @@ async function prepFile(f){
     return b && b.size < f.size ? new File([b], f.name.replace(/\.\w+$/,"")+".jpg", {type:"image/jpeg"}) : f;
   }catch{ return f; }
 }
-async function getDocBlob(a, prog){
-  const cached = await idb.get("files", a.id); if(cached) return cached;
+async function getDocBlob(a, prog, opts = {}){
+  const cached = await idb.get("files", a.id);
+  if(cached && cached.size > 0) return cached;
   const chunks = [];
   for(let i=0;i<a.parts;i++){ prog?.(i+1, a.parts); chunks.push(b64ToBytes(await api.getPart(a.id, i))); }
   const blob = new Blob(chunks, {type: a.mime || "application/octet-stream"});
-  await idb.put("files", a.id, blob);
+  if(opts.requirePersist){
+    await idb.putStrict("files", a.id, blob);
+    const verified = await idb.get("files", a.id);
+    if(!verified || !verified.size) throw new Error("Armazenamento local não confirmou a gravação");
+  } else {
+    await idb.put("files", a.id, blob);
+  }
   return blob;
 }
 async function openDoc(id){
@@ -1078,7 +1086,7 @@ function resetDocForm(show){
   $("#dFileLbl").textContent = "📄 Escolher PDF ou foto (opcional)"; $("#dPick").classList.remove("has");
   if(editing && draft){ const d = { ...editing, types: draft.types, city: draft.city, from: draft.from, to: draft.to }; dKind = docNeeds(d)[0]?.[0] || "outro"; }
   setWhoDefault(); drawDocForm();
-  $("#sDocForm").classList.toggle("hidden", !show); $("#sDocNew").classList.toggle("hidden", !!show);
+  $("#sDocForm").classList.toggle("hidden", !show); $("#sDocNew")?.classList.add("hidden");
 }
 function openDocForm(kind, who){
   resetDocForm(true);
@@ -1140,7 +1148,14 @@ function renderDocsTab(){
   $("#docFilter").innerHTML = [["Todos","Todos"],["meus","Meus"],["comp","Compartilhados"]].map(([k,l]) => `<button class="opt ${docFilt===k?"on":""}" data-df="${k}">${l}</button>`).join("");
   const vis = docsVisible();
   $("#docCount").textContent = vis.length;
-  $("#docOffline").textContent = "⬇️ Salvar " + (docFilt==="comp" ? "os compartilhados" : docFilt==="meus" ? "os meus documentos" : "todos") + " neste aparelho (usar sem internet)";
+  const fileCount = vis.filter(a => a.parts).length;
+  const offBtn = $("#docOffline");
+  if(offBtn){
+    offBtn.hidden = fileCount === 0;
+    offBtn.parentElement?.classList.toggle("hidden", fileCount === 0);
+    offBtn.textContent = `⬇️ Baixar ${fileCount} arquivo${fileCount > 1 ? "s" : ""} para usar offline`;
+  }
+  if(fileCount === 0 && $("#docOffStatus")) $("#docOffStatus").textContent = "";
   const byDay = {}; vis.forEach(a => (byDay[a.day] ||= []).push(a));
   const ids = Object.keys(byDay).sort();
   $("#docList").innerHTML = ids.length ? ids.map(id => {
@@ -1154,10 +1169,30 @@ $("#docList").addEventListener("click", e => { const c = e.target.closest("[data
 $("#docFilter").addEventListener("click", e => { const b = e.target.closest("[data-df]"); if(b){ docFilt = b.dataset.df; renderDocsTab(); } });
 $("#docOffline").onclick = async () => {
   const files = docsVisible().filter(a=>a.parts);
-  if(!files.length) return toast("Nenhum arquivo para salvar");
+  if(!files.length) return toast("Nenhum arquivo para baixar");
+  const btn = $("#docOffline"), st = $("#docOffStatus");
+  btn.disabled = true;
   let ok = 0;
-  for(const a of files){ $("#docOffStatus").textContent = `Salvando ${ok+1}/${files.length}: ${a.title}…`; try{ await getDocBlob(a); ok++; }catch(err){ console.error(err); } }
-  $("#docOffStatus").textContent = `✓ ${ok} de ${files.length} arquivos guardados neste aparelho. Eles abrem mesmo sem internet.`;
+  const failed = [];
+  for(let idxF = 0; idxF < files.length; idxF++){
+    const a = files[idxF];
+    st.textContent = `Verificando ${idxF+1}/${files.length}: ${a.title}…`;
+    try{
+      await getDocBlob(a, null, { requirePersist: true });
+      ok++;
+    }catch(err){
+      console.error("docOffline", a.title, err);
+      failed.push(a.title || "arquivo");
+    }
+  }
+  btn.disabled = false;
+  if(!failed.length){
+    st.textContent = `✓ ${ok} de ${files.length} arquivo${files.length>1?"s":""} verificado${files.length>1?"s":""} neste aparelho (abrem sem internet).`;
+  } else if(!ok){
+    st.textContent = `⚠️ Nenhum arquivo foi salvo (${failed.join(", ")}). Confira a conexão ou o espaço do aparelho e tente de novo.`;
+  } else {
+    st.textContent = `⚠️ ${ok} de ${files.length} salvos. Falharam: ${failed.join(", ")}. Toque novamente para tentar de novo.`;
+  }
 };
 /* =========================================================
    LISTAS
@@ -1173,20 +1208,27 @@ function renderListas(){
   if(!trip) return;
   if(ckFilt!=="Todos" && !P(ckFilt)) ckFilt = "Todos";
   const vis = ckVisible(), done = vis.filter(x=>x.done).length;
-  $("#ckCount").textContent = `${done}/${vis.length}`;
-  $("#ckSub").textContent = ckFilt==="Todos" ? "itens prontos (todos)" : `itens prontos de ${pName(ckFilt)} (inclui os de “Todos”)`;
+  $("#ckCount").textContent = vis.length ? `${done}/${vis.length}` : "Lista vazia";
+  $("#ckSub").textContent = !vis.length
+    ? "Adicione o primeiro item ou crie sua lista de mala abaixo"
+    : (ckFilt==="Todos" ? "itens prontos (todos)" : `itens prontos de ${pName(ckFilt)} (inclui os de “Todos”)`);
   $("#ckBar").style.width = vis.length ? (100*done/vis.length)+"%" : "0";
-  $("#ckFilter").innerHTML = [`<button class="opt ${ckFilt==="Todos"?"on":""}" data-ckf="Todos">👥 Todos</button>`, ...people().map(p => `<button class="opt ${ckFilt===p.id?"on":""}" style="--c:${p.color}" data-ckf="${p.id}">${avatar(p.id)} ${esc(p.name)}</button>`)].join("");
-  $("#ckLists").innerHTML = Object.entries(CKL).map(([k,v]) => {
-    const list = vis.filter(x => x.list===k).sort((a,b) => (a.done-b.done) || a.at-b.at), d = list.filter(x=>x.done).length;
-    return `<div class="segment">${v.emoji} ${v.label} <span class="seg-count">${d}/${list.length}</span></div>` + (list.length ? list.map(x => `
-      <div class="ck ${x.done?"done":""}" data-ck="${x.id}">
-        <button class="box" data-ckt aria-label="Marcar">✓</button>
-        <div class="tx" data-ckt>${esc(x.text)}${x.cat || x.where ? `<small>${esc([x.cat, PK_WHERE[x.where]].filter(Boolean).join(" · "))}</small>` : ""}${x.done && x.doneBy ? `<small>feito por ${esc(pName(x.doneBy))}</small>` : ""}</div>
-        <button class="whob" style="--pc:${x.who==="Todos" ? "#475569" : pColor(x.who)}" data-ckw>${x.who==="Todos"?"👥 Todos":esc(pName(x.who))}</button>
-        <button class="x" data-ckd title="Remover">×</button>
-      </div>`).join("") : `<div style="color:var(--faint);font-size:13.5px;padding:4px 6px">Nenhum item.</div>`);
-  }).join("");
+  $("#ckFilter").innerHTML = vis.length
+    ? [`<button class="opt ${ckFilt==="Todos"?"on":""}" data-ckf="Todos">👥 Todos</button>`, ...people().map(p => `<button class="opt ${ckFilt===p.id?"on":""}" style="--c:${p.color}" data-ckf="${p.id}">${avatar(p.id)} ${esc(p.name)}</button>`)].join("")
+    : "";
+  $("#ckLists").innerHTML = !vis.length
+    ? `<div class="empty-box">Nenhum preparativo adicionado ainda.<br>Use <b>Adicionar item</b> ou a sugestão de mala abaixo.</div>`
+    : Object.entries(CKL).map(([k,v]) => {
+        const list = vis.filter(x => x.list===k).sort((a,b) => (a.done-b.done) || a.at-b.at), d = list.filter(x=>x.done).length;
+        if(!list.length) return "";
+        return `<div class="segment">${v.emoji} ${v.label} <span class="seg-count">${d}/${list.length}</span></div>` + list.map(x => `
+          <div class="ck ${x.done?"done":""}" data-ck="${x.id}">
+            <button class="box" data-ckt aria-label="Marcar">✓</button>
+            <div class="tx" data-ckt>${esc(x.text)}${x.cat || x.where ? `<small>${esc([x.cat, PK_WHERE[x.where]].filter(Boolean).join(" · "))}</small>` : ""}${x.done && x.doneBy ? `<small>feito por ${esc(pName(x.doneBy))}</small>` : ""}</div>
+            <button class="whob" style="--pc:${x.who==="Todos" ? "#475569" : pColor(x.who)}" data-ckw>${x.who==="Todos"?"👥 Todos":esc(pName(x.who))}</button>
+            <button class="x" data-ckd title="Remover">×</button>
+          </div>`).join("");
+      }).join("");
   $("#ckListSel").innerHTML = Object.entries(CKL).map(([k,v]) => `<button class="opt ${ckList===k?"on":""}" data-ckl="${k}">${v.emoji} ${v.label}</button>`).join("");
   $("#ckWhoSel").innerHTML = [`<button class="opt ${ckWhoNew==="Todos"?"on":""}" data-ckn="Todos">👥 Todos</button>`, ...people().map(p => `<button class="opt ${ckWhoNew===p.id?"on":""}" style="--c:${p.color}" data-ckn="${p.id}"><i></i>${esc(p.name)}</button>`)].join("");
 }
@@ -1738,20 +1780,34 @@ const MODES = { igual:{ label:"Igual", emoji:"½" }, consumo:{ label:"Por consum
 let eDraft = null;
 function renderContas(){
   if(!trip) return;
+  const hasExp = expenses.length > 0;
   const pids = ALL(), net = M.balances(expenses, pids), tr = M.settle(net), { paid, used } = M.paidUsed(expenses, pids);
   const sc = $("#settleCard");
-  if(!tr.length){ sc.className = "bal zero"; sc.innerHTML = `<div class="lbl">Saldo</div><div class="big">Tudo certo ✓</div><div class="who">Ninguém deve nada a ninguém</div>`; }
-  else {
+  if(!hasExp){
+    sc.className = "bal zero";
+    sc.innerHTML = `<div class="lbl">Contas do grupo</div><div class="big">Nenhuma despesa ainda</div><div class="who">Registre a primeira despesa para ver quanto cada pessoa deve ou recebe.</div>`;
+  } else if(!tr.length){
+    sc.className = "bal zero";
+    sc.innerHTML = `<div class="lbl">Saldo</div><div class="big">Tudo quitado ✓</div><div class="who">Todas as despesas estão acertadas.</div>`;
+  } else {
     sc.className = "bal";
-    sc.innerHTML = `<div class="lbl">Para ficar todo mundo quite</div>` + tr.map(t => `<div class="tr">${avatar(t.from,"av")}<div class="txt"><b>${esc(pName(t.from))}</b> paga <b>${esc(pName(t.to))}</b></div><div class="amt">${fmt(t.amount)}</div>${avatar(t.to,"av")}</div>`).join("");
+    sc.innerHTML = `<div class="lbl">Sugestão de acerto</div>` + tr.map(t => `<div class="tr">${avatar(t.from,"av")}<div class="txt"><b>${esc(pName(t.from))}</b> paga <b>${esc(pName(t.to))}</b></div><div class="amt">${fmt(t.amount)}</div>${avatar(t.to,"av")}</div>`).join("");
   }
-  $("#people").innerHTML = people().map(p => { const n = net[p.id]||0; return `<div class="pcard" style="--pc:${p.color}"><div class="nm">${avatar(p.id,"av")}${esc(p.name)}</div>
-    <div class="kv">Pagou <b>${fmt(paid[p.id]||0)}</b></div><div class="kv">Consumiu <b>${fmt(used[p.id]||0)}</b></div>
-    <div class="kv">Saldo <b class="${n>0?"pos":n<0?"neg":""}">${n>0?"+":""}${fmt(n)}</b></div></div>`; }).join("");
+  const sBtn = $("#settleBtn");
+  if(sBtn) sBtn.hidden = !hasExp;
+  const pplEl = $("#people");
+  if(pplEl){
+    pplEl.hidden = !hasExp;
+    pplEl.innerHTML = hasExp ? people().map(p => { const n = net[p.id]||0; return `<div class="pcard" style="--pc:${p.color}"><div class="nm">${avatar(p.id,"av")}${esc(p.name)}</div>
+      <div class="kv">Pagou <b>${fmt(paid[p.id]||0)}</b></div><div class="kv">Consumiu <b>${fmt(used[p.id]||0)}</b></div>
+      <div class="kv">Saldo <b class="${n>0?"pos":n<0?"neg":""}">${n>0?"+":""}${fmt(n)}</b></div></div>`; }).join("") : "";
+  }
   const g = M.giftSummary(expenses);
   $("#giftCard").innerHTML = g.total ? `<div class="gift"><div class="gh"><div>🎁 Presentes<small>Fora da divisão — só para registro</small></div><div>${fmt(g.total)}</div></div>
     ${Object.entries(g.by).map(([p,v]) => `<div class="kv" style="margin-top:6px"><span>${avatar(p)} ${esc(pName(p))} ofereceu</span><b>${fmt(v)}</b></div>`).join("")}</div>` : "";
   const me = meId(), list = [...expenses].sort((a,b) => (b.date||"").localeCompare(a.date||"") || b.at-a.at);
+  const seg = $("#expSeg");
+  if(seg) seg.hidden = !hasExp;
   $("#expList").innerHTML = list.length ? list.map(e => {
     const r = M.sharesOf(e), mine = !e.gift && !r.err && me && r.shares[me] ? r.shares[me] : 0;
     const n = (e.among||[]).length;
@@ -1762,7 +1818,7 @@ function renderContas(){
       <div class="ic">${e.gift?"🎁":e.mode==="acerto"?"🤝":MODES[e.mode]?.emoji||"💵"}</div>
       <div><div class="t">${esc(e.desc||"Sem descrição")}</div><div class="s">${e.date?shortDate(e.date)+" • ":""}${esc(sub)}${r.err?" • ⚠️ revisar":""}</div></div>
       <div class="v">${fmt(e.total)}${fxSmall(e)}${mine ? `<small>sua parte ${fmt(mine)}</small>` : e.gift ? `<small>fora da divisão</small>` : ""}</div></article>`;
-  }).join("") : `<div class="empty-box">Nenhuma despesa ainda.<br>Toque em <b>+ Nova despesa</b>.</div>`;
+  }).join("") : "";
 }
 function openExp(id, preset){
   const ex = id ? expenses.find(e=>e.id===id) : null;
@@ -5548,10 +5604,19 @@ function rowTitle(d){
 }
 function rowSub(d){
   const ag = agOrder(d.agenda); if(!ag.length) return d.detail && rowTitle(d)!==d.detail ? d.detail : "";
-  const isT = d.id===todayId(), nx = isT ? ag.find(x => x.t && x.t >= nowHM()) : ag[0];
-  if(!nx) return isT ? "Programação de hoje concluída" : "";
-  const rest = ag.length - 1;
-  return `${nx.t ? nx.t + " " : ""}${nx.txt}${!isT && rest > 0 ? ` · +${rest}` : ""}`;
+  const pending = ag.filter(x => !x.done);
+  const isT = d.id===todayId();
+  if(!pending.length) return isT ? "Programação de hoje concluída ✓" : `${ag.length} concluída${ag.length>1?"s":""} ✓`;
+  if(isT){
+    const timedNx = pending.find(x => x.t && x.t >= nowHM());
+    if(timedNx) return `${timedNx.t} ${timedNx.txt}`;
+    const untimed = pending.filter(x => !x.t);
+    if(untimed.length) return `${untimed.length} atividade${untimed.length>1?"s":""} sem horário · ${untimed[0].txt}`;
+    return "Sem próximos horários hoje";
+  }
+  const nx = pending[0];
+  const rest = pending.length - 1;
+  return `${nx.t ? nx.t + " " : ""}${nx.txt}${rest > 0 ? ` · +${rest}` : ""}`;
 }
 function rowWx(d){
   const w = weather[norm(d.city)]?.[d.id]; if(!w) return "";
@@ -5968,8 +6033,21 @@ const pr283=drawPlanResult;drawPlanResult=function(){pr283();if(pl?.park283)$('#
 const pa283=$('#plApply').onclick;$('#plApply').onclick=async function(){if(!pl?.park283)return pa283();const c=pl.park283;if(c.tid!==tripId||c.uid!==user?.uid)return toast('Viagem alterada. Gere novamente.');const a=unique283((pl.result||[]).filter(g=>g.data===c.day).flatMap(g=>g.itens.filter(x=>x.on)));if(!a.length)return toast('Selecione atividades.');if(parkRead283()[c.day]?.length&&!await askConfirm({title:'Substituir estratégia?',text:'O plano anterior deste parque será substituído apenas neste aparelho.',ok:'Substituir'}))return;if(c.tid!==tripId||c.uid!==user?.uid)return;try{const o=parkRead283();o[c.day]=a;localStorage.setItem(parkKey283(),JSON.stringify(o));sheet('plSheet',false);parkDay283=c.day;showTab('Parques');toast('Estratégia salva no Park Intelligence');}catch{toast('Não foi possível salvar no aparelho.');}};
 const ps283=showTab;showTab=function(v){ps283(v);if(v==='Parques'&&parkEligible282())parkDraw283();};
 const pp283=plPrompt;plPrompt=function(){const t=pp283();return pl?.park283?t+'\nModo Park Intelligence: plano interno independente; não repita compromissos existentes; cada atração em item próprio; não use blocos genéricos. Horários estimados.':t;};
-const fp283=focusProgHtml;focusProgHtml=function(d,isToday,i){if(!parkList(d).length)return fp283(d,isToday,i);const a=d.agenda||[];const keep=a.filter(x=>/chegada|entrada|almoco|jantar|reserva|show|desfile|transporte|saida|retorno|voo/i.test(name283(x.txt)));return fp283({...d,agenda:unique283(keep)},isToday,i)+`<div class="park283summary"><small>${a.length} atividades no roteiro original · nenhuma excluída</small><button class="btn ghost" data-park283="${esc(d.id)}">Abrir Park Intelligence</button><button class="mini" data-open="${esc(d.id)}">Ver roteiro original completo</button></div>`;};
-$('#focus').addEventListener('click',e=>{const b=e.target.closest('[data-park283]');if(b){parkDay283=b.dataset.park283;showTab('Parques');}});
+const park283Expanded=new Set();
+const fp283=focusProgHtml;focusProgHtml=function(d,isToday,i){
+  if(!parkList(d).length)return fp283(d,isToday,i);
+  const a=unique283(d.agenda||[]);
+  if(!a.length)return fp283(d,isToday,i);
+  const keep=a.filter(x=>/chegada|entrada|almoco|jantar|reserva|show|desfile|transporte|saida|retorno|voo/i.test(name283(x.txt)));
+  const expanded=park283Expanded.has(d.id)||keep.length===0||keep.length===a.length;
+  const shown=expanded?a:keep;
+  const hiddenCount=a.length-shown.length;
+  const extra=hiddenCount>0
+    ? `<div class="park283summary v251-park-exp"><small>${hiddenCount} atração${hiddenCount>1?'ões':''} no guia do parque</small><button type="button" class="mini" data-park283-expand="${esc(d.id)}">Ver todas as atividades</button></div>`
+    : (keep.length>0&&keep.length<a.length?`<div class="park283summary v251-park-exp"><button type="button" class="mini" data-park283-expand="${esc(d.id)}">Mostrar só compromissos</button></div>`:'');
+  return fp283({...d,agenda:shown},isToday,i)+extra;
+};
+$('#focus').addEventListener('click',e=>{const ex=e.target.closest('[data-park283-expand]');if(ex){const id=ex.dataset.park283Expand;if(park283Expanded.has(id))park283Expanded.delete(id);else park283Expanded.add(id);renderFocus();return;}const b=e.target.closest('[data-park283]');if(b){parkDay283=b.dataset.park283;showTab('Parques');}});
 const stops283=mpStops;mpStops=function(d){const a=stops283(d);return a.filter(x=>!parkList(d).length||x.kind==='park'||/chegada|entrada|almoco|jantar|reserva|show|desfile|transporte|saida|retorno|voo/i.test(name283(x.label))).map(x=>{if(x.g&&!x.g.manual&&(/annex|backstage|cast member|employee/i.test(x.g.name||'')||(x.kind==='item'&&parkList(d).length&&a.some(y=>y.kind==='park'&&y.ll&&x.ll&&y.ll[0]===x.ll[0]&&y.ll[1]===x.ll[1])))){x.g=null;x.ll=null;x.n=null;}return x;});};
 (function(){const b=$('.tab[data-view="Parques"]');b.innerHTML='<span class="ti"><svg class="ic" viewBox="0 0 24 24"><path d="M2 20h20M3 20V9m6 11v-5m7 5V5m5 15v-8M2 9c4-8 6 10 10 4s5-13 10-1"/><path d="m8 9 4-2 2 3-4 2z"/></svg></span>Parques';const css=document.createElement('style');css.textContent=`#viewParques{padding-bottom:120px}#viewParques .park282card{display:flex;flex-direction:column;gap:10px;padding:16px}#viewParques .park282card h3,#viewParques .park282card p{margin:0}#viewParques .btn{display:flex;width:100%;box-sizing:border-box;align-items:center;justify-content:center;text-decoration:none;margin:0;min-height:44px}#viewParques select{width:100%;padding:10px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px}.park283hero{padding:20px;border-radius:20px;background:linear-gradient(135deg,#312e81,#7c3aed);color:white}.park283hero h2{margin:8px 0}.park283hero p{margin:0}.park283row{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}.park283row b{min-width:48px;color:var(--muted)}.park283row small{display:block;color:var(--muted)}.park283summary{display:grid;gap:8px;margin-top:10px}#toast{bottom:calc(160px + env(safe-area-inset-bottom))!important;z-index:100!important;max-width:calc(100vw - 32px)!important}#tripView .cg-fab{right:10px;width:48px;height:48px}#tripView .cg-fab svg{width:28px;height:28px}#viewRoteiro,#viewMapa{padding-bottom:120px}`;document.head.append(css);})();
 const ct283=closeTrip;closeTrip=function(){parkDay283=null;ct283();};
@@ -6177,7 +6255,34 @@ const pxICSS=document.createElement('style');pxICSS.textContent=`.pxIMode{paddin
 /* 13.31J: read-only server reconciliation; no legacy migration. */
 let jEpoch=0,jOwner=null,jState='Aguardando sincronização',jBusy=false,jConfirmed=false;
 const jRenderBase=renderTrips;
-renderTrips=function(){if(!user)return;jRenderBase();const box=$('#importBox');box.innerHTML='';const status=document.createElement('p');status.className='hint';status.setAttribute('role','status');status.textContent=jState;box.append(status);for(const [label,fn] of [['Reparar sincronização',()=>watchTrips()],['Abrir viagem pelo ID',jRecover]]){const b=document.createElement('button');b.type='button';b.className='btn ghost';b.textContent=label;b.disabled=jBusy;b.style.marginTop='8px';b.onclick=fn;box.append(b);}if(!jConfirmed&&!trips.length)$('#tripList').textContent='Lista ainda não confirmada pelo servidor.';};
+renderTrips=function(){
+  if(!user)return;
+  jRenderBase();
+  const box=$('#importBox');
+  box.innerHTML='';
+  const isError=!jBusy&&!jConfirmed&&/falha|incompleta|parcial/i.test(jState);
+  if(isError){
+    const errWrap=document.createElement('div');
+    errWrap.className='v251-sync-err';
+    errWrap.setAttribute('role','status');
+    errWrap.innerHTML=`<span>${esc(jState)}</span><button type="button" class="mini">Tentar de novo</button>`;
+    errWrap.querySelector('button').onclick=()=>watchTrips();
+    box.append(errWrap);
+  }
+  const tools=$('#tripsSyncTools');
+  if(tools){
+    tools.innerHTML='';
+    for(const [label,fn] of [['Reparar sincronização',()=>watchTrips()],['Abrir viagem pelo ID',jRecover]]){
+      const b=document.createElement('button');
+      b.type='button';b.className='btn ghost';b.textContent=label;b.disabled=jBusy;b.onclick=fn;
+      tools.append(b);
+    }
+  }
+  if(!trips.length){
+    if(jBusy)$('#tripList').innerHTML='<div class="empty-box">Carregando suas viagens…</div>';
+    else if(!jConfirmed)$('#tripList').innerHTML='<div class="empty-box">Não foi possível confirmar suas viagens agora.<br>Use <b>Tentar de novo</b> abaixo.</div>';
+  }
+};
 function jDeadline(p){let t;return Promise.race([p,new Promise((_,rej)=>t=setTimeout(()=>rej(Error('tempo-esgotado')),15000))]).finally(()=>clearTimeout(t));}
 watchTrips=function(){
  const id=user?.uid;if(!id)return;const epoch=++jEpoch;tripsUnsub?.();tripsOwnUnsub?.();if(jOwner!==id){trips=[];tripsTrash=[];jOwner=id;}jBusy=true;jConfirmed=false;jState='Consultando servidor…';renderTrips();
@@ -6411,7 +6516,7 @@ $("#ckLists")?.addEventListener("click", e => {
     scanBtn.type = "button";
     scanBtn.id = "v16ScanBtn";
     scanBtn.className = "v16-cta v16-scan-cta";
-    scanBtn.innerHTML = "📷 Ler Nota com IA";
+    scanBtn.innerHTML = "📷 Fotografar nota";
     addExp.parentElement?.before(scanBtn);
     scanBtn.onclick = () => {
       v17Haptic();
@@ -6421,7 +6526,7 @@ $("#ckLists")?.addEventListener("click", e => {
     };
   }
   const docBtn = $("#docAddBtn");
-  if (docBtn) docBtn.innerHTML = "+ Anexar Documento (IA lê horários)";
+  if (docBtn) docBtn.innerHTML = "+ Anexar documento";
 })();
 
 let v18VecOnlyGroup = false;
@@ -6791,13 +6896,16 @@ function v21DrawLiveView() {
       v17Haptic(14);
       const d = days.find(x => x.id === dayId);
       if (!d) return;
+      const prevAg = d.agenda;
       const nextAg = (d.agenda || []).map(x => x.id === itemId ? { ...x, done: !x.done } : x);
       d.agenda = nextAg;
       v21DrawLiveView();
       try {
         await api.save({ ...d, agenda: nextAg, by: meId(), at: Date.now() });
       } catch {
-        toast("Não foi possível salvar agora.");
+        d.agenda = prevAg;
+        v21DrawLiveView();
+        toast("Não foi possível salvar — alteração desfeita. Tente novamente.");
       }
     },
     onOpenPark: dayId => { parkDay283 = dayId; showTab("Parques"); },
@@ -6927,15 +7035,13 @@ function v21DrawGMapsBar() {
   const key = getGoogleMapsKey(aiCfg?.mapsApiKey);
   const usingG = !!key && isGoogleMapsActive();
   const isAdmin = !trip || trip.owner === user?.uid;
-  if (usingG && !isAdmin) {
-    bar.innerHTML = `<span>🗺 <b>Google Maps</b> · Radar do grupo pronto</span>`;
+  if (!usingG) {
+    bar.hidden = true;
+    bar.innerHTML = "";
     return;
   }
-  bar.innerHTML = usingG
-    ? `<span>🗺 <b>Google Maps ativo</b> · compartilhado com o grupo</span><button type="button" id="v21GKeyBtn">Configurar</button>`
-    : `<span>🗺 Mapa padrão · <b>Google Maps disponível</b></span>${isAdmin ? `<button type="button" id="v21GKeyBtn">🔑 Ativar Google Maps</button>` : ""}`;
-  const btn = bar.querySelector("#v21GKeyBtn");
-  if (btn) btn.onclick = () => { v17Haptic(); openAISetup(); };
+  bar.hidden = false;
+  bar.innerHTML = `<span>🗺 <b>Google Maps</b> · Radar do grupo pronto</span>`;
 }
 
 const v21MpShowBase = mpShow;
@@ -7220,6 +7326,53 @@ openTrip = function(id) {
   const res = v24OpenTripBase(id);
   setTimeout(() => v24IgWatcher.checkNow({ force: true }), 900);
   return res;
+};
+
+/* =========================================================
+   v25.1.0 — CONVITE POR LINK NA TELA INICIAL + RODAPÉ ADMIN
+   ========================================================= */
+$("#joinInviteBtn")?.addEventListener("click", async () => {
+  v17Haptic(12);
+  if (!user) return;
+  const raw = window.prompt("Cole o link de convite enviado pelo organizador:");
+  if (!raw || !raw.trim()) return;
+  const txt = raw.trim();
+  let codeStr = "";
+  try {
+    const u = new URL(txt);
+    codeStr = u.searchParams.get("convite") || "";
+  } catch {
+    const m = txt.match(/convite=([A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)/);
+    codeStr = m ? m[1] : txt;
+  }
+  const parts = codeStr.split(".");
+  if (parts.length !== 2 || !parts[0] || !parts[1]) {
+    toast("Link de convite inválido. Peça para copiar o link completo.");
+    return;
+  }
+  const [tid, code] = parts;
+  try {
+    await fs.updateDoc(fs.doc(db, "trips", tid), {
+      members: fs.arrayUnion(user.uid),
+      joinKey: code,
+      ["accounts." + user.uid]: acct(),
+    });
+    toast("Você entrou na viagem ✓");
+    openTrip(tid);
+  } catch (err) {
+    console.error("joinInviteBtn", err);
+    toast("Convite inválido ou expirado. Peça um novo link.");
+  }
+});
+
+// Oculta "Configurar IA" no rodapé do Roteiro para quem não é organizador da viagem
+const v251RenderHeroBase = renderHero;
+renderHero = function() {
+  v251RenderHeroBase();
+  const wrap = $("#roteiroAdminWrap");
+  if (wrap && trip) {
+    wrap.hidden = !!trip.owner && !!user?.uid && trip.owner !== user.uid;
+  }
 };
 
 boot();

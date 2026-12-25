@@ -2657,3 +2657,108 @@ body.v23-quiz-open {
 .v21-hub-reels .cg-nrow.v25-reel-row svg.ic {
   flex: 0 0 15px !important;
 }
+
+
+/* =========================================================
+   VOYA v25.1.0 — AUDITORIA CIRÚRGICA (MINHAS VIAGENS, CONTAS, PARQUES)
+   ========================================================= */
+.v251-trips-acts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.v251-trips-acts .btn {
+  min-height: 46px;
+  border-radius: 14px;
+  font-size: 13.5px;
+  font-weight: 800;
+  margin: 0 !important;
+}
+.v251-pri-trip {
+  background: var(--v-cta-grad, linear-gradient(135deg, #4f46e5, #0ea5e9)) !important;
+  color: var(--v-cta-ink, #091740) !important;
+  border: 1px solid var(--v-cta-border, transparent) !important;
+  box-shadow: 0 8px 20px -10px rgba(79, 70, 229, .55);
+}
+.v251-inv-trip {
+  background: var(--card) !important;
+  border: 1px solid var(--line) !important;
+}
+.v251-sync-err {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  margin: 10px 0;
+  background: rgba(239, 68, 68, .1);
+  border: 1px solid rgba(239, 68, 68, .3);
+  color: var(--ink);
+  font-size: 12.5px;
+}
+.v251-admin-fold {
+  margin-top: 18px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  padding: 10px 12px;
+}
+.v251-admin-fold summary {
+  cursor: pointer;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--muted);
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.v251-admin-fold summary::after {
+  content: "▾";
+  font-size: 13px;
+}
+.v251-admin-fold[open] summary::after {
+  content: "▴";
+}
+.v251-admin-body {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+}
+.v251-admin-body .btn {
+  width: 100%;
+  margin: 0 !important;
+}
+#tripsSyncTools {
+  display: grid;
+  gap: 8px;
+}
+.v251-exp-acts {
+  margin-top: 10px !important;
+  margin-bottom: 12px !important;
+}
+.v251-park-exp {
+  display: flex !important;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px !important;
+  padding: 7px 10px;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--cp, #6366f1) 9%, var(--soft));
+}
+.v251-park-exp small {
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 600;
+}
+#v21GMapsBar[hidden],
+#people[hidden],
+#expSeg[hidden],
+#settleBtn[hidden],
+#sDocNew[hidden],
+#roteiroAdminWrap[hidden] {
+  display: none !important;
+}
