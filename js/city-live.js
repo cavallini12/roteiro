@@ -1,5 +1,5 @@
 /* =========================================================
-   VOYA CITY LIVE v21.0.0 — Guia Live Universal (Qualquer Cidade)
+   VOYA AGORA (CIDADE) v26.0.0 — Guia Live Universal (Qualquer Cidade)
    - Fica sempre visível na dock inferior: Roteiro · Live · [Parques] · Docs · Contas
    - Mostra o próximo passo do dia com contagem regressiva, clima,
      cartão de Transporte Público sob demanda, atalho para Parques (se for dia de parque),
@@ -52,7 +52,7 @@ export function renderCityLive({
     <div class="v21-live">
       <section class="v21-live-hero">
         <div class="v21-live-top">
-          <span class="v21-live-pill"><i></i>${isToday ? "LIVE · HOJE" : "PRÉVIA DO DIA"}</span>
+          <span class="v21-live-pill"><i></i>${isToday ? "AGORA · HOJE" : "AGORA · PRÉVIA"}</span>
           ${wx ? `<span class="v21-live-wx">${Math.round(wx.max)}° / ${Math.round(wx.min)}°</span>` : ""}
         </div>
         <div class="v21-live-city-row">
@@ -61,7 +61,7 @@ export function renderCityLive({
             <small>${esc(weekday(d.id))}, ${esc(shortDate(d.id))}${ag.length ? ` · ${doneCount}/${ag.length} concluídas` : ""}</small>
           </div>
           <select id="v21LiveDay" aria-label="Escolher dia">
-            ${days.map(x => `<option value="${esc(x.id)}" ${x.id === d.id ? "selected" : ""}>${esc(shortDate(x.id))} · ${esc(x.city)}</option>`).join("")}
+            ${days.map(x => { const pks = parkList?.(x) || []; const lbl = pks.length ? `🎢 ${pks.join(" + ")}` : `📍 ${x.city}`; return `<option value="${esc(x.id)}" ${x.id === d.id ? "selected" : ""}>${esc(lbl)} · ${esc(shortDate(x.id))}</option>`; }).join("")}
           </select>
         </div>
 

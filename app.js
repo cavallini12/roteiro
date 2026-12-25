@@ -15,7 +15,7 @@ import { renderCityLive } from "./js/city-live.js";
 import { getGoogleMapsKey, saveGoogleMapsKeyLocal, ensureGoogleMap, renderGoogleMapData, panGoogleMapTo, setGoogleMapDark, destroyGoogleMap, isGoogleMapsActive } from "./js/gmaps-view.js";
 import { renderTrendsPanel } from "./js/trends-feed.js";
 import { initInstagramClipboardWatcher, extractInstagramUrl, getClipboardPermState } from "./js/ig-clipboard.js";
-const APP_VERSION = "25.1.0";
+const APP_VERSION = "26.0.0";
 const FIREBASE_CONFIG = {
   apiKey: "AIzaSyAWgv7yMRXnpURGJ-m6kpI-iajEYYdvD90",
   authDomain: "roteiro-eua.firebaseapp.com",
@@ -6322,6 +6322,7 @@ parkDraw283 = function() {
   mountParkLive({
     root,
     days: ds,
+    allDays: days,
     currentDay: d,
     parkName: park,
     savedPlan: saved,
@@ -6352,7 +6353,7 @@ parkDraw283 = function() {
       if (inp) inp.value = "Sobre meu dia no " + pNameStr + ": ";
     },
     openLab: () => { pxLab = true; document.body.classList.remove("voya-live-mode", "voya-live-sun"); parkSection29 = "overview"; parkDraw283(); },
-    onSelectDay: id => { parkDay283 = id; parkDraw283(); },
+    onSelectDay: id => { v26SelectNowDay(id); },
     getToken: user?.getIdToken ? () => user.getIdToken() : null,
     onUsage: usage282,
     setParkContext: ctxObj => { pxGContext = ctxObj; },
@@ -6446,7 +6447,7 @@ renderFocus = function() {
   if (btns) {
     // Botão luminoso Guia Live em dias de parque (à esquerda; Editar fica sempre deslocado à direita)
     if ((d.types.includes("parque") || parkList(d).length) && parkEligible282() && !btns.querySelector(".v17-live")) {
-      btns.insertAdjacentHTML("afterbegin", `<button type="button" class="fc-btn v17-live" data-v17live="${esc(d.id)}">🎢 Parques</button>`);
+      btns.insertAdjacentHTML("afterbegin", `<button type="button" class="fc-btn v17-live" data-v17live="${esc(d.id)}">🎢 Guia do parque</button>`);
     }
   }
 };
@@ -6455,8 +6456,7 @@ $("#focus")?.addEventListener("click", e => {
   const lv = e.target.closest("[data-v17live]");
   if (lv) {
     v17Haptic(14);
-    parkDay283 = lv.dataset.v17live;
-    showTab("Parques");
+    v26SelectNowDay(lv.dataset.v17live);
   }
 });
 
@@ -6891,7 +6891,7 @@ function v21DrawLiveView() {
     weekday,
     getToken: user?.getIdToken ? () => user.getIdToken() : null,
     showToast: toast,
-    onSelectDay: id => { v21LiveDay = id; v21DrawLiveView(); },
+    onSelectDay: id => { v26SelectNowDay(id); },
     onToggleDone: async (dayId, itemId) => {
       v17Haptic(14);
       const d = days.find(x => x.id === dayId);
@@ -6908,7 +6908,7 @@ function v21DrawLiveView() {
         toast("Não foi possível salvar — alteração desfeita. Tente novamente.");
       }
     },
-    onOpenPark: dayId => { parkDay283 = dayId; showTab("Parques"); },
+    onOpenPark: dayId => { v26SelectNowDay(dayId); },
     onOpenConcierge: d => {
       cgOpen(null, "chat");
       const inp = $("#cgAskIn");
@@ -7374,6 +7374,132 @@ renderHero = function() {
     wrap.hidden = !!trip.owner && !!user?.uid && trip.owner !== user.uid;
   }
 };
+
+/* =========================================================
+   v26.0.0 — ABA UNIFICADA "AGORA" (CIDADE + PARQUES EM 1 SÓ LUGAR)
+   - Barra inferior fixa com 4 abas constantes: Agora · Roteiro · Docs · Contas
+   - Se o dia selecionado tem parque → abre Guia do Parque (#viewParques)
+   - Se o dia selecionado é cidade → abre Guia da Cidade (#viewLive)
+   - Trocar de dia dentro do seletor alterna automaticamente entre os dois modos
+   ========================================================= */
+let v26NowDay = null;
+
+function v26ResolveNowDay() {
+  if (!days.length) return null;
+  if (v26NowDay && days.some(d => d.id === v26NowDay)) return v26NowDay;
+  const t = todayId();
+  if (days.some(d => d.id === t)) return t;
+  if (focusDay && days.some(d => d.id === focusDay)) return focusDay;
+  return days[0].id;
+}
+
+function v26SelectNowDay(dayId) {
+  if (!dayId || !days.some(d => d.id === dayId)) return;
+  v26NowDay = dayId;
+  v21LiveDay = dayId;
+  parkDay283 = dayId;
+  showTab("Agora");
+}
+
+function v26SyncFixedDock() {
+  const bar = $(".tabbar");
+  if (!bar) return;
+  const aTab = bar.querySelector('.tab[data-view="Live"]');
+  const rTab = bar.querySelector('.tab[data-view="Roteiro"]');
+  const pTab = bar.querySelector('.tab[data-view="Parques"]');
+  const mTab = bar.querySelector('.tab[data-view="Mapa"]');
+
+  if (pTab) pTab.hidden = true;
+  if (mTab) mTab.hidden = true;
+
+  if (aTab) {
+    aTab.hidden = false;
+    aTab.dataset.v26Agora = "1";
+    if (rTab && aTab.nextElementSibling !== rTab) {
+      bar.insertBefore(aTab, rTab); // Ordem fixa: Agora · Roteiro · Docs · Contas
+    }
+    const hasParks = parkEligible282();
+    const curDayObj = days.find(d => d.id === v26ResolveNowDay());
+    const onParkDay = !!(curDayObj && parkList(curDayObj).length);
+    const dotHtml = (hasParks || onParkDay) ? '<i class="v26-agora-dot" aria-hidden="true"></i>' : "";
+    const desired = `<span class="ti"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polygon points="16.2 7.8 14.1 14.1 7.8 16.2 9.9 9.9 16.2 7.8"/></svg>${dotHtml}</span>Agora`;
+    if (aTab.innerHTML !== desired) aTab.innerHTML = desired;
+  }
+
+  bar.classList.remove("has-parks", "park282");
+  bar.style.setProperty("grid-template-columns", "repeat(4, minmax(0, 1fr))", "important");
+}
+
+function v26MarkAgoraActive(isAgora) {
+  const aTab = $('.tabbar .tab[data-view="Live"]');
+  if (aTab) aTab.classList.toggle("on", !!isAgora);
+}
+
+// Sobrescreve v21SyncDockColumns para manter sempre as 4 abas fixas
+v21SyncDockColumns = function() {
+  v26SyncFixedDock();
+};
+
+const v26ParkTabBase = parkTab282;
+parkTab282 = function() {
+  v26ParkTabBase();
+  v26SyncFixedDock();
+};
+
+const v26ShowTabBase = showTab;
+showTab = function(v) {
+  let target = v;
+  let isAgoraFlow = false;
+
+  if (v === "Agora" || v === "Live") {
+    isAgoraFlow = true;
+    const dayId = v26ResolveNowDay();
+    const d = days.find(x => x.id === dayId);
+    if (d && parkList(d).length && parkEligible282()) {
+      v26NowDay = d.id;
+      parkDay283 = d.id;
+      v21LiveDay = d.id;
+      target = "Parques";
+    } else {
+      v26NowDay = d?.id || null;
+      v21LiveDay = d?.id || null;
+      target = "Live";
+    }
+  } else if (v === "Parques") {
+    isAgoraFlow = true;
+    if (parkDay283 && days.some(x => x.id === parkDay283)) {
+      v26NowDay = parkDay283;
+      v21LiveDay = parkDay283;
+    } else {
+      const firstPark = days.find(x => parkList(x).length);
+      if (firstPark) {
+        v26NowDay = firstPark.id;
+        parkDay283 = firstPark.id;
+        v21LiveDay = firstPark.id;
+      }
+    }
+  }
+
+  const res = v26ShowTabBase(target);
+  v26SyncFixedDock();
+
+  if (isAgoraFlow) {
+    v20LastNonMapTab = "Agora";
+    v26MarkAgoraActive(true);
+  } else {
+    v26MarkAgoraActive(false);
+  }
+  return res;
+};
+
+const v26CloseTripBase = closeTrip;
+closeTrip = function() {
+  v26NowDay = null;
+  return v26CloseTripBase();
+};
+
+// Aplica imediatamente na inicialização da dock
+v26SyncFixedDock();
 
 boot();
 setTimeout(checkUpdate, 4000);

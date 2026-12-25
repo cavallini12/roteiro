@@ -2762,3 +2762,178 @@ body.v23-quiz-open {
 #roteiroAdminWrap[hidden] {
   display: none !important;
 }
+
+
+/* =========================================================
+   VOYA v26.0.0 — ABA UNIFICADA "AGORA" + COMPARAR PLANO B
+   ========================================================= */
+/* 1. Barra inferior fixa com 4 abas (Agora · Roteiro · Docs · Contas) */
+#tripView .tabbar,
+#tripView .tabbar.has-parks,
+#tripView .tabbar.park282 {
+  display: grid !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  grid-auto-flow: row !important;
+}
+#tripView .tabbar .tab[data-view="Parques"],
+#tripView .tabbar .tab[data-view="Mapa"] {
+  display: none !important;
+}
+#tripView .tabbar .tab[data-view="Live"] .ti {
+  position: relative;
+}
+#tripView .tabbar .tab[data-view="Live"] .v26-agora-dot {
+  position: absolute;
+  top: -1px;
+  right: -2px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #1ce3b5;
+  box-shadow: 0 0 8px rgba(28, 227, 181, .85);
+}
+
+/* 2. Faixa de desfazer quando uma rota é fixada manualmente */
+.v26-pin-undo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: 14px;
+  background: rgba(56, 189, 248, .14);
+  border: 1px solid rgba(56, 189, 248, .35);
+  color: #e0f2fe;
+  font-size: 12.5px;
+}
+.v26-pin-undo span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.v26-pin-undo button {
+  flex: 0 0 auto;
+  min-height: 32px;
+  padding: 0 11px;
+  border-radius: 9px;
+  border: 1px solid rgba(125, 211, 252, .45);
+  background: rgba(14, 165, 233, .22);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+/* 3. Comparador lado a lado do Plano B */
+.vg-planb.v26-planb {
+  display: grid !important;
+  gap: 10px;
+  padding: 12px 13px !important;
+}
+.v26-pb-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.v26-pb-meta {
+  flex: 1;
+  min-width: 0;
+}
+.v26-pb-tog {
+  flex: 0 0 auto;
+  min-height: 36px !important;
+  padding: 0 12px !important;
+  border-radius: 10px !important;
+  border: 1px solid rgba(132, 174, 228, .35) !important;
+  background: rgba(255, 255, 255, .1) !important;
+  color: #f8fafc !important;
+  font-size: 12px !important;
+  font-weight: 800 !important;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.v26-cmp-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  animation: v25PaneIn .18s ease;
+}
+.v26-cmp-col {
+  border-radius: 13px;
+  padding: 10px;
+  background: rgba(10, 20, 38, .66);
+  border: 1px solid rgba(148, 178, 224, .18);
+  display: grid;
+  gap: 4px;
+  align-content: start;
+}
+.v26-cmp-col.alt {
+  border-color: rgba(28, 227, 181, .42);
+  background: rgba(16, 42, 56, .58);
+}
+.v26-cmp-k {
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: .07em;
+  color: #94a3b8;
+}
+.v26-cmp-col.alt .v26-cmp-k {
+  color: #5eead4;
+}
+.v26-cmp-col b {
+  font-size: 13px !important;
+  line-height: 1.25;
+  color: #f8fafc !important;
+}
+.v26-cmp-land {
+  font-size: 11px !important;
+  color: #94a3b8 !important;
+  margin: 0 0 4px !important;
+}
+.v26-cmp-kv {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11.5px;
+  padding-top: 3px;
+  border-top: 1px solid rgba(148, 178, 224, .12);
+  color: #cbd5e1;
+}
+.v26-cmp-kv strong {
+  font-weight: 800;
+  color: #f8fafc;
+}
+.v26-cmp-kv.win strong {
+  color: #34d399;
+}
+.v26-cmp-acts {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+}
+.v26-use-pb {
+  min-height: 40px !important;
+  border-radius: 11px !important;
+  border: 1px solid var(--v-cta-border, transparent) !important;
+  background: var(--v-cta-grad, linear-gradient(135deg, #b794f6, #1ce3b5)) !important;
+  color: var(--v-cta-ink, #091740) !important;
+  font-size: 13px !important;
+  font-weight: 900 !important;
+  cursor: pointer;
+}
+.v26-keep-cur {
+  min-height: 40px !important;
+  padding: 0 12px !important;
+  border-radius: 11px !important;
+  border: 1px solid rgba(148, 178, 224, .28) !important;
+  background: transparent !important;
+  color: #cbd5e1 !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  cursor: pointer;
+}

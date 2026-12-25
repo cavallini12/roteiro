@@ -93,7 +93,7 @@ function addMinutesHHMM(hhmm, add) {
 
 export function mountParkLive(ctx) {
   const {
-    root, days, currentDay, parkName, savedPlan, classicPlan, storageKey, prefs,
+    root, days, allDays, currentDay, parkName, savedPlan, classicPlan, storageKey, prefs,
     liveOf, getWeatherOfDay, getClosingMin, openMapOverlay, openConcierge, openLab, onSelectDay,
     getToken, onUsage, setParkContext, showToast, shortDate, parkList,
     presence, sim, session, tripPeople, myUid, db, fs, tripId, tripOwner, user, meName,
@@ -108,7 +108,7 @@ export function mountParkLive(ctx) {
   });
 
   let kb = null, kbPark = null, live = [], fetched = 0, busy = false;
-  let realClosingMin = null, llPanelOpen = false;
+  let realClosingMin = null, llPanelOpen = false, planBOpen = false;
   let lastPacket = null, lastText = "", previousId = null;
   let realWalkMeters = null, walkWatchId = null;
   const orlandoParkId = detectOrlandoParkId(parkName);
@@ -647,10 +647,14 @@ export function mountParkLive(ctx) {
         <header class="vg-top">
           <div class="vg-top-row">
             <div>
-              <div class="vg-brand">Voya • Guia Live</div>
+              <div class="vg-brand">Voya • Agora · Parque</div>
               <div class="vg-subline">
-                <select id="vgDay" aria-label="Parque do dia">
-                  ${days.map(d => `<option value="${esc(d.id)}" ${d.id === currentDay.id ? "selected" : ""}>${esc(parkList(d).join(" + "))} · ${esc(shortDate(d.id))}</option>`).join("")}
+                <select id="vgDay" aria-label="Dia da viagem">
+                  ${(allDays?.length ? allDays : days).map(d => {
+                    const pks = parkList(d);
+                    const lbl = pks.length ? `🎢 ${pks.join(" + ")}` : `📍 ${d.city || "Cidade"}`;
+                    return `<option value="${esc(d.id)}" ${d.id === currentDay.id ? "selected" : ""}>${esc(lbl)} · ${esc(shortDate(d.id))}</option>`;
+                  }).join("")}
                 </select>
               </div>
             </div>
@@ -753,14 +757,58 @@ export function mountParkLive(ctx) {
 
           ${isDisney ? renderLLPanelHtml(s, nowMin, meta.canEdit) : ""}
 
-          ${packet.backup ? `
-          <section class="vg-planb">
-            <div>
-              <b>Plano B <span class="vg-planb-tag">${packet.backup.indoor ? "Coberto · RAG" : "Alternativa"}</span></b>
-              <small>${esc(packet.backup.name)} · ${packet.backup.waitMin ?? "?"} min · ${packet.backup.walkMin} min a pé</small>
-            </div>
-            <button type="button" data-pin="${esc(packet.backup.id)}" ${meta.canEdit ? "" : "disabled"}>Trocar</button>
-          </section>` : ""}
+          ${s.pin && p && meta.canEdit ? `
+            <div class="v26-pin-undo">
+              <span>📌 Rota fixada em <b>${esc(p.name)}</b></span>
+              <button type="button" id="v26UndoPin">↺ Desfazer</button>
+            </div>` : ""}
+
+          ${packet.backup && p ? (() => {
+            const b = packet.backup;
+            const waitDiff = (Number.isFinite(b.waitMin) && Number.isFinite(p.waitMin)) ? (b.waitMin - p.waitMin) : null;
+            const walkDiff = (Number.isFinite(b.walkMin) && Number.isFinite(p.walkMin)) ? (b.walkMin - p.walkMin) : null;
+            const totalA = (p.waitMin ?? 25) + (p.walkMin ?? 5) + (p.durationMin ?? 8);
+            const totalB = (b.waitMin ?? 25) + (b.walkMin ?? 5) + (b.durationMin ?? 8);
+            const deltaChip = waitDiff !== null && waitDiff < 0
+              ? `${waitDiff} min fila`
+              : (walkDiff !== null && walkDiff < 0 ? `${walkDiff} min a pé` : (b.indoor ? "🏠 Coberto" : "Alternativa"));
+            const fmtMargin = m => Number.isFinite(m) ? (m >= 0 ? `+${m} min folga` : `sem folga`) : "";
+            return `
+            <section class="vg-planb v26-planb ${planBOpen ? "open" : ""}">
+              <div class="v26-pb-head">
+                <div class="v26-pb-meta">
+                  <b>Plano B <span class="vg-planb-tag">${esc(deltaChip)}</span></b>
+                  <small>${esc(b.name)} · ${b.waitMin ?? "?"} min fila · ${b.walkMin ?? "?"} min a pé</small>
+                </div>
+                <button type="button" class="v26-pb-tog" id="v26TogglePlanB" aria-expanded="${planBOpen}">${planBOpen ? "Fechar ▴" : "Comparar ▾"}</button>
+              </div>
+              ${planBOpen ? `
+                <div class="v26-cmp-grid" aria-label="Comparação entre opção atual e Plano B">
+                  <div class="v26-cmp-col cur">
+                    <span class="v26-cmp-k">Atual</span>
+                    <b>${esc(p.name)}</b>
+                    <small class="v26-cmp-land">${esc(p.land || parkName)}</small>
+                    <div class="v26-cmp-kv"><span>Fila</span><strong>${Number.isFinite(p.waitMin) ? p.waitMin + " min" : "—"}</strong></div>
+                    <div class="v26-cmp-kv"><span>Caminhada</span><strong>${Number.isFinite(p.walkMin) ? p.walkMin + " min" : "—"}</strong></div>
+                    <div class="v26-cmp-kv"><span>Saída est.</span><strong>${esc(p.finishTime || "—")}</strong></div>
+                    ${Number.isFinite(p.marginToAnchorMin) ? `<div class="v26-cmp-kv"><span>Antes reserva</span><strong>${esc(fmtMargin(p.marginToAnchorMin))}</strong></div>` : ""}
+                  </div>
+                  <div class="v26-cmp-col alt">
+                    <span class="v26-cmp-k">Plano B${b.indoor ? " · 🏠" : ""}</span>
+                    <b>${esc(b.name)}</b>
+                    <small class="v26-cmp-land">${esc(b.land || parkName)}</small>
+                    <div class="v26-cmp-kv ${waitDiff !== null && waitDiff < 0 ? "win" : ""}"><span>Fila</span><strong>${Number.isFinite(b.waitMin) ? b.waitMin + " min" : "—"}</strong></div>
+                    <div class="v26-cmp-kv ${walkDiff !== null && walkDiff < 0 ? "win" : ""}"><span>Caminhada</span><strong>${Number.isFinite(b.walkMin) ? b.walkMin + " min" : "—"}</strong></div>
+                    <div class="v26-cmp-kv ${totalB < totalA ? "win" : ""}"><span>Saída est.</span><strong>${esc(b.finishTime || "—")}</strong></div>
+                    ${Number.isFinite(b.marginToAnchorMin) ? `<div class="v26-cmp-kv ${Number.isFinite(p.marginToAnchorMin) && b.marginToAnchorMin > p.marginToAnchorMin ? "win" : ""}"><span>Antes reserva</span><strong>${esc(fmtMargin(b.marginToAnchorMin))}</strong></div>` : ""}
+                  </div>
+                </div>
+                <div class="v26-cmp-acts">
+                  <button type="button" class="v26-use-pb" data-use-planb="${esc(b.id)}" ${meta.canEdit ? "" : "disabled"}>✓ Usar Plano B</button>
+                  <button type="button" class="v26-keep-cur" id="v26KeepCur">Manter atual</button>
+                </div>` : ""}
+            </section>`;
+          })() : ""}
 
           <details class="vg-drawer">
             <summary><span>🧠 Raciocínio da Clara (Engine 3.0 + RAG)</span><span>▾</span></summary>
@@ -896,9 +944,35 @@ export function mountParkLive(ctx) {
         session.patchShared({ crisis: nextC, pin: null }, nextC ? "ativou pivô" : "encerrou pivô", { isSim });
       };
     });
+    root.querySelector("#v26TogglePlanB")?.addEventListener("click", () => {
+      haptic();
+      planBOpen = !planBOpen;
+      render();
+    });
+    root.querySelector("#v26KeepCur")?.addEventListener("click", () => {
+      haptic(8);
+      planBOpen = false;
+      render();
+    });
+    root.querySelector("[data-use-planb]")?.addEventListener("click", e => {
+      haptic(16);
+      const bid = e.currentTarget.dataset.usePlanb;
+      if (!bid || !meta.canEdit) return;
+      planBOpen = false;
+      session.patchShared({ active: true, pin: bid, step: "idle" }, "trocou para Plano B", { isSim });
+      showToast("⇄ Trocado para o Plano B (use Desfazer para voltar)");
+    });
+    root.querySelector("#v26UndoPin")?.addEventListener("click", () => {
+      haptic(12);
+      avoid.clear();
+      previousId = null;
+      session.patchShared({ pin: null, step: "idle" }, "voltou para sugestão da Clara", { isSim });
+      showToast("↺ Voltando à sugestão principal da Clara");
+    });
     root.querySelectorAll("[data-pin]").forEach(btn => {
       btn.onclick = () => {
         haptic();
+        planBOpen = false;
         session.patchShared({ active: true, pin: btn.dataset.pin, step: "idle" }, "fixou destino", { isSim });
       };
     });
