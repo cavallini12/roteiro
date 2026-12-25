@@ -142,34 +142,59 @@ export async function queryHybridRag({
 }
 
 export function buildHumanGuideSpeech(packet, rag) {
-  if (!packet) return "Seu roteiro está pronto. Quando quiser, ative o Modo Parque para acompanhar as filas ao vivo.";
-  if (packet.status === "SAFETY_STOP") return rag?.local?.playbook?.voiceLead || "Alerta oficial ativo no parque. Procure abrigo coberto e siga as orientações dos funcionários.";
-  if (packet.status === "PARK_CLOSED") return "O parque encerrou o expediente hoje. Boa hora para ir saindo com calma ou aproveitar as lojas da entrada.";
-  if (packet.status === "ANCHOR_SOON") return `Hora de proteger ${packet.primary.name}: são ${packet.primary.walkMin} minutos de caminhada até lá. Vamos sair agora com calma.`;
+  if (!packet) return "Seu roteiro está pronto. Abra a lista para escolher ou ajustar a ordem do dia.";
+  if (packet.status === "SAFETY_STOP") {
+    return rag?.local?.playbook?.voiceLead || "Alerta oficial ativo no parque. Procure abrigo coberto e siga os funcionários.";
+  }
+  if (packet.status === "PARK_CLOSED") {
+    return "O parque encerrou hoje. Boa hora para sair com calma e revisar o roteiro de amanhã.";
+  }
+  if (packet.status === "ANCHOR_SOON") {
+    return `Hora de ir para ${packet.primary.name}: são cerca de ${packet.primary.walkMin} min a pé para chegar sem correria.`;
+  }
   if (packet.status === "DINING_PIVOT") {
     const p = packet.primary;
-    return `Vamos comer no ${p.name} agora — ${p.mobileOrder ? "já faça o Mobile Order pelo app enquanto caminhamos" : "fica a poucos minutos daqui"}. ${p.diningTip || ""}`.trim();
+    return `Boa parada no ${p.name} — ${p.mobileOrder ? "peça pelo Mobile Order enquanto caminha" : "opção rápida na sua área"}. ${p.diningTip || ""}`.trim();
   }
-  if (packet.status === "NO_OPTION") return "Não encontrei outra atração que caiba com folga nessa janela. Que tal fazer uma pausa rápida ou ajustar os filtros?";
+  if (packet.status === "NO_OPTION") {
+    return "Nenhuma atração pendente cabe com folga agora. Abra Mudar planos ou revise o roteiro do parque.";
+  }
 
   const p = packet.primary;
-  const tip = rag?.local?.tips?.[0] ? ` Dica rápida: ${rag.local.tips[0]}` : "";
+  const parts = [];
+
   if (p.isLightningLane && p.llWindow) {
-    const urg = p.llMinsLeft <= 25
-      ? `Atenção: sua Lightning Lane de ${p.name} vence em ${p.llMinsLeft} min! `
-      : `Sua janela de Lightning Lane para ${p.name} já está aberta! `;
-    return `${urg}São ${p.walkMin} min de caminhada e fila rápida de ~${p.waitMin} min.${tip}`.trim();
+    parts.push(p.llMinsLeft <= 25
+      ? `Sua Lightning Lane vence em ${p.llMinsLeft} min — vá direto para a entrada rápida.`
+      : `Janela de Lightning Lane aberta até ${p.llWindow.endMin ? String(Math.floor(p.llWindow.endMin / 60)).padStart(2, "0") + ":" + String(p.llWindow.endMin % 60).padStart(2, "0") : "breve"}.`);
+  } else if (packet.crisis === "rain_storm") {
+    parts.push("Opção coberta para aproveitar enquanto a chuva passa.");
+  } else if (p.waitSource === "live" && p.waitDeltaPct !== null && p.waitDeltaPct <= -25) {
+    parts.push(`Fila ${Math.abs(p.waitDeltaPct)}% abaixo da média deste horário.`);
+  } else if (p.waitSource === "unknown") {
+    parts.push("Tempo de fila ainda sem confirmação — confira na placa ao chegar.");
   }
 
-  const opp = (p.waitDeltaPct !== null && p.waitDeltaPct <= -25)
-    ? `A fila caiu para ${p.waitMin} minutos (${Math.abs(p.waitDeltaPct)}% abaixo do normal agora).`
-    : `Está com ${p.waitMin ?? "poucos"} minutos de fila e fica a ${p.walkMin} minutos a pé.`;
+  if (packet.anchorInfo && Number.isFinite(p.marginToAnchorMin)) {
+    if (p.marginToAnchorMin >= 15) {
+      parts.push(`Cabe com ${p.marginToAnchorMin} min de folga antes de ${packet.anchorInfo.label}.`);
+    } else if (p.marginToAnchorMin >= 0) {
+      parts.push(`Chega em cima da hora (${p.marginToAnchorMin} min de margem) para ${packet.anchorInfo.label}.`);
+    }
+  } else if (packet.anchorInfo?.land && p.land && packet.anchorInfo.land === p.land) {
+    parts.push(`Fica em ${p.land}, evitando atravessar o parque de novo.`);
+  }
 
-  const prefix = packet.crisis === "rain_storm"
-    ? `Com a chuva, vamos para ${p.name}, que é coberta. `
-    : packet.crisis === "ride_down"
-    ? `Sem perder tempo: vamos pivotar para ${p.name}. `
-    : `Próxima parada: ${p.name}. `;
+  const localTip = rag?.local?.tips?.[0];
+  if (localTip && parts.length < 2) {
+    parts.push(localTip);
+  }
 
-  return `${prefix}${opp}${tip} Se preferir outra opção, toque em Trocar.`.trim();
+  if (!parts.length) {
+    parts.push(p.land
+      ? `Melhor encaixe agora em ${p.land} para manter o dia fluindo.`
+      : "Melhor equilíbrio entre distância e espera para este momento.");
+  }
+
+  return parts.slice(0, 2).join(" ");
 }

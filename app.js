@@ -15,7 +15,7 @@ import { renderCityLive } from "./js/city-live.js";
 import { getGoogleMapsKey, saveGoogleMapsKeyLocal, ensureGoogleMap, renderGoogleMapData, panGoogleMapTo, setGoogleMapDark, destroyGoogleMap, isGoogleMapsActive } from "./js/gmaps-view.js";
 import { renderTrendsPanel } from "./js/trends-feed.js";
 import { initInstagramClipboardWatcher, extractInstagramUrl, getClipboardPermState } from "./js/ig-clipboard.js";
-const APP_VERSION = "26.0.0";
+const APP_VERSION = "27.0.0";
 const FIREBASE_CONFIG = {
   apiKey: "AIzaSyAWgv7yMRXnpURGJ-m6kpI-iajEYYdvD90",
   authDomain: "roteiro-eua.firebaseapp.com",
@@ -6038,13 +6038,12 @@ const fp283=focusProgHtml;focusProgHtml=function(d,isToday,i){
   if(!parkList(d).length)return fp283(d,isToday,i);
   const a=unique283(d.agenda||[]);
   if(!a.length)return fp283(d,isToday,i);
-  const keep=a.filter(x=>/chegada|entrada|almoco|jantar|reserva|show|desfile|transporte|saida|retorno|voo/i.test(name283(x.txt)));
-  const expanded=park283Expanded.has(d.id)||keep.length===0||keep.length===a.length;
-  const shown=expanded?a:keep;
+  const expanded=park283Expanded.has(d.id)||a.length<=6;
+  const shown=expanded?a:a.slice(0,5);
   const hiddenCount=a.length-shown.length;
   const extra=hiddenCount>0
-    ? `<div class="park283summary v251-park-exp"><small>${hiddenCount} atração${hiddenCount>1?'ões':''} no guia do parque</small><button type="button" class="mini" data-park283-expand="${esc(d.id)}">Ver todas as atividades</button></div>`
-    : (keep.length>0&&keep.length<a.length?`<div class="park283summary v251-park-exp"><button type="button" class="mini" data-park283-expand="${esc(d.id)}">Mostrar só compromissos</button></div>`:'');
+    ? `<div class="park283summary v251-park-exp"><small>+${hiddenCount} ${hiddenCount>1?'atividades':'atividade'} neste dia</small><button type="button" class="mini" data-park283-expand="${esc(d.id)}">Ver todas (${a.length})</button></div>`
+    : (a.length>6?`<div class="park283summary v251-park-exp"><button type="button" class="mini" data-park283-expand="${esc(d.id)}">Recolher lista</button></div>`:'');
   return fp283({...d,agenda:shown},isToday,i)+extra;
 };
 $('#focus').addEventListener('click',e=>{const ex=e.target.closest('[data-park283-expand]');if(ex){const id=ex.dataset.park283Expand;if(park283Expanded.has(id))park283Expanded.delete(id);else park283Expanded.add(id);renderFocus();return;}const b=e.target.closest('[data-park283]');if(b){parkDay283=b.dataset.park283;showTab('Parques');}});
@@ -6138,13 +6137,13 @@ const p31cGuide=p30guide;p30guide=function(panel,d,plan){p31cGuide(panel,d,plan)
 
 /* 13.31D - consumer experience, technical workspace retained. */
 const pxClassic=[
-[/magic kingdom/i,'#263e80','#b58a42','Peter Pan\'s Flight|Haunted Mansion|Pirates of the Caribbean|Jungle Cruise|Pausa para almoço|Big Thunder Mountain Railroad|Space Mountain|Seven Dwarfs Mine Train|TRON Lightcycle / Run|Espetáculo noturno'],
-[/epcot/i,'#324795','#7354b5','Spaceship Earth|Soarin\' Around the World|Living with the Land|Test Track|Pausa para almoço|Frozen Ever After|Remy\'s Ratatouille Adventure|Guardians of the Galaxy: Cosmic Rewind|World Showcase|Espetáculo noturno'],
-[/hollywood/i,'#843b42','#b38649','Star Wars: Rise of the Resistance|Millennium Falcon: Smugglers Run|Slinky Dog Dash|Toy Story Mania!|Pausa para almoço|Mickey & Minnie\'s Runaway Railway|The Twilight Zone Tower of Terror|Fantasmic!'],
-[/animal kingdom/i,'#315c49','#a66d38','Avatar Flight of Passage|Na\'vi River Journey|Kilimanjaro Safaris|Festival of the Lion King|Pausa para almoço|Expedition Everest|Kali River Rapids|Trilhas de animais'],
-[/islands/i,'#315b45','#b76c35','Hagrid\'s Magical Creatures Motorbike Adventure|Harry Potter and the Forbidden Journey|Jurassic World VelociCoaster|Jurassic Park River Adventure|Pausa para almoço|The Amazing Adventures of Spider-Man|The Incredible Hulk Coaster|Seuss Landing'],
-[/epic/i,'#44317e','#ad8045','Mario Kart: Bowser\'s Challenge|Mine-Cart Madness|Harry Potter and the Battle at the Ministry|Pausa para almoço|Monsters Unchained: The Frankenstein Experiment|Hiccup\'s Wing Gliders|Stardust Racers|Celestial Park'],
-[/universal/i,'#284f80','#687f9a','Harry Potter and the Escape from Gringotts|Revenge of the Mummy|TRANSFORMERS: The Ride-3D|Pausa para almoço|MEN IN BLACK Alien Attack|The Simpsons Ride|E.T. Adventure|Despicable Me Minion Mayhem']];
+[/magic kingdom/i,'#263e80','#b58a42','Peter Pan\'s Flight|Haunted Mansion|Pirates of the Caribbean|Jungle Cruise|Tomorrowland Transit Authority PeopleMover|Big Thunder Mountain Railroad|Space Mountain|Seven Dwarfs Mine Train|TRON Lightcycle / Run'],
+[/epcot/i,'#324795','#7354b5','Spaceship Earth|Soarin\' Around the World|Living with the Land|Test Track|Frozen Ever After|Remy\'s Ratatouille Adventure|Guardians of the Galaxy: Cosmic Rewind'],
+[/hollywood/i,'#843b42','#b38649','Star Wars: Rise of the Resistance|Millennium Falcon: Smugglers Run|Slinky Dog Dash|Toy Story Mania!|Mickey & Minnie\'s Runaway Railway|The Twilight Zone Tower of Terror'],
+[/animal kingdom/i,'#315c49','#a66d38','Avatar Flight of Passage|Na\'vi River Journey|Kilimanjaro Safaris|Festival of the Lion King|Expedition Everest|Kali River Rapids'],
+[/islands/i,'#315b45','#b76c35','Hagrid\'s Magical Creatures Motorbike Adventure|Harry Potter and the Forbidden Journey|Jurassic World VelociCoaster|Jurassic Park River Adventure|The Amazing Adventures of Spider-Man|The Incredible Hulk Coaster'],
+[/epic/i,'#44317e','#ad8045','Mario Kart: Bowser\'s Challenge|Mine-Cart Madness|Harry Potter and the Battle at the Ministry|Monsters Unchained: The Frankenstein Experiment|Hiccup\'s Wing Gliders|Stardust Racers'],
+[/universal/i,'#284f80','#687f9a','Harry Potter and the Escape from Gringotts|Revenge of the Mummy|TRANSFORMERS: The Ride-3D|MEN IN BLACK Alien Attack|The Simpsons Ride|E.T. Adventure|Despicable Me Minion Mayhem']];
 // 13.31F: conservative adapter for the live experience.
 function pxFChoose({items,live,fresh,now,origin,edges,previous,pin,avoid,deadline=1440,maxWait=Infinity}){
  const rows=items.map(x=>{const l=fresh?live.find(y=>pxNorm(y.name)===pxNorm(x.txt)):null;return {...x,name:x.txt,place:x.place||l?.id||null,status:l?.status||null,wait:Number.isFinite(l?.wait)&&l.wait>=0?l.wait:null,reservation:p31cMinutes(x.t),duration:Number.isFinite(x.duration)&&x.duration>0?x.duration:null,priority:x.priority===true}});
@@ -6314,7 +6313,9 @@ parkDraw283 = function() {
   if (!ds.some(d => d.id === parkDay283)) parkDay283 = ds.find(d => d.id === focusDay)?.id || ds[0]?.id;
   const d = ds.find(x => x.id === parkDay283);
   if (!d) { v15PrevParkDraw(); return; }
-  const park = parkList(d)[0];
+  const pNames = parkList(d);
+  const selIdx = Math.max(0, Math.min(pNames.length - 1, v27ParkIdxByDay[d.id] || 0));
+  const park = pNames[selIdx] || pNames[0];
   const theme = pxClassic.find(x => x[0].test(park));
   const saved = parkRead283()[d.id] || [];
   const classic = theme ? theme[3].split("|") : [];
@@ -6325,6 +6326,10 @@ parkDraw283 = function() {
     allDays: days,
     currentDay: d,
     parkName: park,
+    parkNames: pNames,
+    selectedParkIndex: selIdx,
+    onSelectPark: idx => { v27ParkIdxByDay[d.id] = idx; parkDraw283(); },
+    onOpenRoteiro: () => { v27SyncActiveDay(d.id); showTab("Roteiro"); },
     savedPlan: saved,
     classicPlan: classic,
     storageKey: p30key() + "-v15-state",
@@ -7393,11 +7398,19 @@ function v26ResolveNowDay() {
   return days[0].id;
 }
 
-function v26SelectNowDay(dayId) {
+const v27ParkIdxByDay = {};
+function v27SyncActiveDay(dayId) {
   if (!dayId || !days.some(d => d.id === dayId)) return;
+  focusDay = dayId;
   v26NowDay = dayId;
   v21LiveDay = dayId;
   parkDay283 = dayId;
+  if (typeof mp !== "undefined" && mp) mp.day = dayId;
+}
+
+function v26SelectNowDay(dayId) {
+  if (!dayId || !days.some(d => d.id === dayId)) return;
+  v27SyncActiveDay(dayId);
   showTab("Agora");
 }
 
@@ -7500,6 +7513,37 @@ closeTrip = function() {
 
 // Aplica imediatamente na inicialização da dock
 v26SyncFixedDock();
+
+/* =========================================================
+   v27.0.0 — SINCRONIA ÚNICA DE DIA ENTRE AGORA, ROTEIRO E MAPA
+   ========================================================= */
+const v27GoFocusBase = goFocus;
+goFocus = function(delta) {
+  const res = v27GoFocusBase(delta);
+  if (focusDay) v27SyncActiveDay(focusDay);
+  return res;
+};
+
+const v27ShowTabSyncBase = showTab;
+showTab = function(v) {
+  if (v === "Mapa") {
+    const activeId = (v20LastNonMapTab === "Agora" ? v26ResolveNowDay() : focusDay) || v26ResolveNowDay();
+    if (activeId && days.some(d => d.id === activeId)) {
+      mp.day = activeId;
+    }
+  } else if (v === "Roteiro" && v26NowDay && days.some(d => d.id === v26NowDay)) {
+    focusDay = v26NowDay;
+  }
+  return v27ShowTabSyncBase(v);
+};
+
+// Quando trocar dia dentro do Mapa, sincroniza também o dia ativo global
+$("#mpDays")?.addEventListener("click", e => {
+  const dd = e.target.closest("[data-mpd]");
+  if (dd && dd.dataset.mpd && dd.dataset.mpd !== "all") {
+    v27SyncActiveDay(dd.dataset.mpd);
+  }
+});
 
 boot();
 setTimeout(checkUpdate, 4000);

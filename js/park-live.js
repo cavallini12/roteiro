@@ -1,13 +1,17 @@
 /* =========================================================
-   VOYA • GUIA LIVE v19.0.0 (BLOCO 2)
-   - Cloud Continuity: 1 sessão colaborativa por grupo no Firestore
-     com trava opcional "Só organizador edita"
-   - Decision Engine 3.0: Disney Lightning Lane (Multi/Single Pass),
-     reservas da agenda real, shows ao vivo, fechamento e fadiga
-   - Clara 100% em TEXTO + Live Walk + Simulador (?sim=1) + Radar do Grupo
+   VOYA • AGORA NO PARQUE v27.0.0
+   Decisão em 5 segundos:
+   1. Para onde vamos agora? (atração como título + região)
+   2. Quanto tempo vamos gastar? (caminhada, fila honesta, saída prevista)
+   3. Compromete nossa próxima reserva? (relógio de compromisso + folga)
+   - Zero dados fabricados (distingue Ao vivo / Estimativa / Sem dados)
+   - Mapa sob demanda (nunca usa ilustração de parque errado)
+   - Máquina de estados linear na caminhada (1 botão principal por etapa)
+   - Comparador Plano B orientado à economia de tempo + Desfazer real (prevPin)
+   - Painel "Mudar planos" + Ajustes do parque (Ensaio/Lab/Trava/Perfil)
    ========================================================= */
 import {
-  evaluateParkDecision, findKbPark, findKbRide, normParkText,
+  evaluateParkDecision, findKbPark, findKbRide, normParkText, classifyParkActivity,
   typicalWaitForHour, fmtMinutes, parseHHMM, isDisneyPark, extractNextAgendaAnchor,
 } from "./park-engine.js";
 import { loadParkKB, queryHybridRag, buildHumanGuideSpeech } from "./park-rag.js";
@@ -91,16 +95,47 @@ function addMinutesHHMM(hhmm, add) {
   return fmtMinutes(Math.min(1435, m + add));
 }
 
+function buildComparisonInsight(cur, alt, anchorInfo) {
+  if (!cur || !alt) return "";
+  const lines = [];
+  if (Number.isFinite(cur.totalMin) && Number.isFinite(alt.totalMin)) {
+    const diffTotal = alt.totalMin - cur.totalMin;
+    if (diffTotal <= -5) {
+      lines.push(`Economize ${Math.abs(diffTotal)} min no tempo total escolhendo ${alt.name}.`);
+    } else if (diffTotal >= 5) {
+      lines.push(`${alt.name} leva cerca de ${diffTotal} min a mais no total.`);
+    }
+  }
+  if (anchorInfo && Number.isFinite(alt.marginToAnchorMin)) {
+    if (alt.marginToAnchorMin < 10) {
+      lines.push(`Atenção: esta troca deixa apenas ${Math.max(0, alt.marginToAnchorMin)} min de margem antes de ${anchorInfo.label}.`);
+    } else if (Number.isFinite(cur.marginToAnchorMin)) {
+      const diffM = alt.marginToAnchorMin - cur.marginToAnchorMin;
+      if (diffM >= 5) lines.push(`Você chega ${diffM} min mais cedo e fica com ${alt.marginToAnchorMin} min de folga antes de ${anchorInfo.label}.`);
+      else if (diffM <= -5) lines.push(`Você chega ${Math.abs(diffM)} min mais tarde e ainda mantém ${alt.marginToAnchorMin} min de folga.`);
+    } else {
+      lines.push(`Ainda mantém ${alt.marginToAnchorMin} min de folga antes de ${anchorInfo.label}.`);
+    }
+  } else if (alt.indoor && !cur.indoor) {
+    lines.push("Opção coberta e climatizada.");
+  }
+  if (!lines.length) {
+    lines.push(alt.waitSource === "unknown"
+      ? "Tempo de fila do Plano B ainda sem confirmação — vale conferir na placa."
+      : `Boa alternativa em ${alt.land || "outra área do parque"}.`);
+  }
+  return lines.slice(0, 2).join(" ");
+}
+
 export function mountParkLive(ctx) {
   const {
-    root, days, allDays, currentDay, parkName, savedPlan, classicPlan, storageKey, prefs,
-    liveOf, getWeatherOfDay, getClosingMin, openMapOverlay, openConcierge, openLab, onSelectDay,
+    root, days, allDays, currentDay, parkName, parkNames = [], selectedParkIndex = 0,
+    savedPlan = [], classicPlan = [], storageKey, prefs,
+    liveOf, getWeatherOfDay, getClosingMin, openMapOverlay, openConcierge, openLab,
+    onSelectDay, onSelectPark, onOpenRoteiro,
     getToken, onUsage, setParkContext, showToast, shortDate, parkList,
     presence, sim, session, tripPeople, myUid, db, fs, tripId, tripOwner, user, meName,
   } = ctx;
-
-  const plan = savedPlan.length ? savedPlan.map(x => ({ ...x })) : classicPlan.map(txt => ({ txt }));
-  const rows = plan.map((x, i) => ({ ...x, id: normParkText(x.txt) + "-" + i }));
 
   session?.attach({
     db, fs, tripId, dayId: currentDay.id, parkName,
@@ -108,16 +143,18 @@ export function mountParkLive(ctx) {
   });
 
   let kb = null, kbPark = null, live = [], fetched = 0, busy = false;
-  let realClosingMin = null, llPanelOpen = false, planBOpen = false;
+  let realClosingMin = null;
+  let llPanelOpen = false, planBOpen = false, changePlansOpen = false, settingsOpen = false, mapSheetOpen = false;
   let lastPacket = null, lastText = "", previousId = null;
   let realWalkMeters = null, walkWatchId = null;
+
   const orlandoParkId = detectOrlandoParkId(parkName);
   const canAnswerQuiz = !tripOwner || !myUid || myUid === tripOwner;
   let parkProfile = orlandoParkId ? loadParkProfileLocal(tripId, orlandoParkId) : null;
   let quizAutoPrompted = false;
   let unsubProfile = null;
   const avoid = new Set();
-  const epoch = Symbol("vg19");
+  const epoch = Symbol("vg27");
   root._vgEpoch = epoch;
   const alive = () => root._vgEpoch === epoch && root.isConnected;
 
@@ -145,7 +182,7 @@ export function mountParkLive(ctx) {
           stopWalkGps();
           haptic(28);
           session.patchShared({ step: "arrived" }, `chegou em ${targetName}`, { isSim });
-          showToast(`📍 Você chegou em ${targetName}!`);
+          showToast(`Você chegou em ${targetName}`);
         } else {
           render();
         }
@@ -170,26 +207,70 @@ export function mountParkLive(ctx) {
   const excludedPrefs = prefList(prefs?.avoid);
   const maxWait = /^\s*\d+\s*(min(?:utos)?)?\s*$/i.test(prefs?.wait || "") ? parseInt(prefs.wait, 10) : 90;
 
+  /**
+   * Monta lista limpa SOMENTE de atrações reais:
+   * 1. Atrações colocadas pelo grupo na agenda real do dia (excluindo refeições/reservas com horário)
+   * 2. Ou plano salvo no parque (filtrado para atrações reais)
+   * 3. Ou catálogo oficial de atrações do parque no KB / classicPlan limpo
+   */
+  function buildRideRows(activeKbPark, isSim) {
+    if (isSim && activeKbPark?.rides?.length) {
+      return activeKbPark.rides.map(r => ({ id: r.id, txt: r.name, priority: !!r.priorityDefault }));
+    }
+    const seen = new Set();
+    const out = [];
+    const pushRide = (txt, extra = {}) => {
+      const clean = String(txt || "").trim();
+      if (!clean) return;
+      const kind = classifyParkActivity(clean, activeKbPark);
+      if (kind !== "ride") return;
+      const key = normParkText(clean);
+      if (!key || seen.has(key)) return;
+      seen.add(key);
+      out.push({ txt: clean, id: key + "-" + out.length, priority: !!extra.priority, doneFromAgenda: !!extra.done });
+    };
+
+    // 1. Atrações reais digitadas na agenda do dia (sem horário fixo de reserva)
+    for (const item of (currentDay.agenda || [])) {
+      if (!item?.txt) continue;
+      if (item.t && /^\d{1,2}:\d{2}$/.test(String(item.t).trim())) continue; // compromissos com horário viram âncora
+      pushRide(item.txt, { priority: true, done: !!item.done });
+    }
+    // 2. Plano salvo do parque (se houver)
+    for (const item of savedPlan) {
+      pushRide(item?.txt, { priority: !!item?.priority });
+    }
+    // 3. Se o grupo não listou atrações específicas, carrega catálogo real do parque
+    if (out.length < 3) {
+      if (activeKbPark?.rides?.length) {
+        for (const r of activeKbPark.rides) pushRide(r.name, { priority: !!r.priorityDefault });
+      } else {
+        for (const txt of classicPlan) pushRide(txt);
+      }
+    }
+    return out;
+  }
+
   function renderSimDrawerHtml(isDisney) {
     if (!sim?.isActive?.()) return "";
     const ws = sim.getWalkSim();
     return `
-      <section class="v18-sim-bar" aria-label="Controles do Simulador Ao Vivo">
+      <section class="v18-sim-bar" aria-label="Controles do modo ensaio">
         <div class="v18-sim-top">
-          <span><b>🧪 ENSAIO LIVE</b> · ${esc(sim.getNowText())} · ${esc(kbPark?.name || parkName)}</span>
-          <button type="button" class="v18-sim-x" id="v18SimOff">Sair do ensaio</button>
+          <span><b>Modo ensaio</b> · ${esc(sim.getNowText())} · ${esc(kbPark?.name || parkName)}</span>
+          <button type="button" class="v18-sim-x" id="v18SimOff">Sair</button>
         </div>
         ${sim.getBanner() ? `<div class="v18-sim-msg">${esc(sim.getBanner())}</div>` : ""}
         <div class="v18-sim-btns">
-          <button type="button" id="v18SimClock">${sim.isClockRunning() ? "⏸ Pausar" : "▶ Relógio"}</button>
-          <button type="button" id="v18SimPlus15">+15m</button>
-          ${isDisney ? `<button type="button" class="ll-sim" id="v18SimLL">⚡ Simular LL</button>` : ""}
-          <button type="button" id="v18SimDrop">⚡ Fila -50%</button>
-          <button type="button" id="v18SimDown">🔧 DOWN</button>
-          <button type="button" id="v18SimRain">⛈ Chuva</button>
-          <button type="button" id="v18SimGrp">👥 Mover grupo</button>
-          ${ws && !ws.arrived ? `<button type="button" class="walk-step" id="v18SimStep">🚶 Andar +1 min</button>` : ""}
-          <button type="button" id="v18SimReset">↺ Reset</button>
+          <button type="button" id="v18SimClock">${sim.isClockRunning() ? "Pausar relógio" : "Iniciar relógio"}</button>
+          <button type="button" id="v18SimPlus15">+15 min</button>
+          ${isDisney ? `<button type="button" class="ll-sim" id="v18SimLL">Simular LL</button>` : ""}
+          <button type="button" id="v18SimDrop">Fila -50%</button>
+          <button type="button" id="v18SimDown">Parar atração</button>
+          <button type="button" id="v18SimRain">Chuva</button>
+          <button type="button" id="v18SimGrp">Mover grupo</button>
+          ${ws && !ws.arrived ? `<button type="button" class="walk-step" id="v18SimStep">Andar +1 min</button>` : ""}
+          <button type="button" id="v18SimReset">Reiniciar</button>
         </div>
       </section>
     `;
@@ -241,72 +322,207 @@ export function mountParkLive(ctx) {
     });
   }
 
-  function renderCloudBarHtml(meta) {
-    if (meta.isSim) return "";
-    const statusTxt = meta.synced ? "☁ Grupo ao vivo" : "☁ Cache local";
-    const whoTxt = meta.updatedBy && meta.updatedAction
-      ? ` · ${esc(meta.updatedBy)}: ${esc(meta.updatedAction)} (${freshnessLabel(meta.updatedAt)})`
-      : " · 1 sessão sincronizada para todos";
-    const lockBadge = meta.leaderOnly
-      ? (meta.isOwner ? "🔒 Só organizador" : "🔒 Somente leitura")
-      : "🔓 Todos editam";
-    return `
-      <div class="v19-cloud-bar ${meta.leaderOnly ? "locked" : ""}">
-        <span class="v19-cloud-txt"><b>${statusTxt}</b>${whoTxt}</span>
-        ${meta.isOwner
-          ? `<button type="button" class="v19-lock-btn" id="v19ToggleLock" title="Alternar permissão de edição do grupo">${lockBadge}</button>`
-          : `<span class="v19-lock-tag">${lockBadge}</span>`}
-      </div>
-    `;
-  }
-
   function renderLLPanelHtml(s, nowMin, canEdit) {
     if (!llPanelOpen) return "";
     const lls = s.lightningLanes || [];
-    const defaultStart = fmtMinutes(Math.min(1320, Math.ceil((nowMin + 15) / 5) * 5));
-    const defaultEnd = addMinutesHHMM(defaultStart, 60);
-    const rideOpts = (kbPark?.rides || []).map(r => `<option value="${esc(r.name)}">${esc(r.name)}</option>`).join("");
-
+    const rideOptions = (kbPark?.rides || []).map(r => r.name);
+    const defStart = fmtMinutes(Math.min(1320, nowMin + 25));
+    const defEnd = addMinutesHHMM(defStart, 60);
     return `
-      <section class="v19-ll-panel" aria-label="Gerenciar Lightning Lane">
-        <div class="v19-ll-head">
-          <b>⚡ Lightning Lane (Disney)</b>
-          <button type="button" id="v19CloseLL">Fechar ×</button>
+      <section class="v27-panel v19-ll-panel" aria-label="Suas Lightning Lanes">
+        <div class="v27-panel-head">
+          <b>Lightning Lanes do grupo</b>
+          <button type="button" class="v27-x" id="v19CloseLL" aria-label="Fechar">✕</button>
         </div>
         ${lls.length ? `
           <div class="v19-ll-list">
             ${lls.map(ll => {
-              const isOpen = !ll.used && nowMin >= ll.startMin - 5 && nowMin <= ll.endMin;
-              const isExpired = !ll.used && nowMin > ll.endMin;
-              const badge = ll.used ? "✓ Usada"
-                : isExpired ? "Vencida"
-                : isOpen ? `Aberta · vence em ${Math.max(0, ll.endMin - nowMin)} min`
-                : `Abre em ${Math.max(1, ll.startMin - nowMin)} min`;
-              const cls = ll.used ? "used" : isExpired ? "exp" : isOpen ? "open" : "";
-              return `<div class="v19-ll-row ${cls}">
+              const expired = !ll.used && ll.endMin <= nowMin;
+              const activeNow = !ll.used && ll.startMin <= nowMin + 10 && ll.endMin > nowMin;
+              return `<div class="v19-ll-item ${ll.used ? "used" : activeNow ? "active" : expired ? "exp" : ""}">
                 <div>
-                  <b>${esc(ll.rideName)} <small>${ll.type === "single" ? "Single" : "Multi"}</small></b>
-                  <span>${fmtMinutes(ll.startMin)}–${fmtMinutes(ll.endMin)} · ${badge}</span>
+                  <b>${esc(ll.rideName)} <span class="v19-ll-tag">${ll.type === "single" ? "Single" : "Multi"}</span></b>
+                  <small>${fmtMinutes(ll.startMin)}–${fmtMinutes(ll.endMin)} · ${ll.used ? "Usada" : activeNow ? "Janela aberta" : expired ? "Expirada" : "Agendada"}</small>
                 </div>
-                ${canEdit ? `
-                  <div class="v19-ll-acts">
-                    ${!ll.used ? `<button type="button" data-lluse="${esc(ll.id)}">✓ Usar</button>` : ""}
-                    <button type="button" class="del" data-lldel="${esc(ll.id)}">×</button>
-                  </div>` : ""}
+                ${canEdit ? `<div class="v19-ll-acts">
+                  ${!ll.used && !expired ? `<button type="button" data-lluse="${esc(ll.id)}">✓</button>` : ""}
+                  <button type="button" data-lldel="${esc(ll.id)}">✕</button>
+                </div>` : ""}
               </div>`;
             }).join("")}
-          </div>` : `<div class="v19-ll-empty">Nenhuma janela de Lightning Lane cadastrada ainda.</div>`}
+          </div>` : `<p class="v27-muted">Nenhuma Lightning Lane registrada neste dia.</p>`}
         ${canEdit ? `
           <div class="v19-ll-form">
-            <select id="v19LLRide">${rideOpts}</select>
-            <div class="v19-ll-times">
-              <label>Início<input type="time" id="v19LLStart" value="${defaultStart}"></label>
-              <label>Fim<input type="time" id="v19LLEnd" value="${defaultEnd}"></label>
-              <label>Tipo<select id="v19LLType"><option value="multi">Multi Pass</option><option value="single">Single Pass</option></select></label>
+            <select id="v19LLRide" aria-label="Atração da Lightning Lane">
+              ${rideOptions.map(rn => `<option value="${esc(rn)}">${esc(rn)}</option>`).join("")}
+            </select>
+            <div class="v19-ll-row">
+              <label>Início<input type="time" id="v19LLStart" value="${defStart}"></label>
+              <label>Fim<input type="time" id="v19LLEnd" value="${defEnd}"></label>
+              <label>Tipo<select id="v19LLType"><option value="multi">Multi</option><option value="single">Single</option></select></label>
             </div>
-            <button type="button" class="v16-cta" id="v19LLAdd" style="width:100%;min-height:40px;font-size:13px">+ Adicionar Lightning Lane</button>
-          </div>` : `<div class="v19-ll-empty">🔒 Somente o organizador pode adicionar ou alterar passes.</div>`}
+            <button type="button" class="v27-btn-pri sm" id="v19LLAdd">+ Salvar janela</button>
+          </div>` : ""}
       </section>
+    `;
+  }
+
+  function renderChangePlansModalHtml(s, isDisney, canEdit, primaryRide) {
+    if (!changePlansOpen) return "";
+    const activeCrisis = s.crisis;
+    const opts = [
+      { id: "rain_storm", ico: "🌧", title: "Está chovendo", desc: "Filtra atrações abertas e prioriza ambientes cobertos.", active: activeCrisis === "rain_storm" },
+      { id: "tired_group", ico: "😮‍💨", title: "Estamos cansados", desc: "Prioriza experiências sentadas, curtas e climatizadas.", active: activeCrisis === "tired_group" },
+      { id: "hungry_now", ico: "🍽", title: "Queremos comer", desc: "Mostra uma opção rápida com Mobile Order na sua área.", active: activeCrisis === "hungry_now" },
+      ...(primaryRide ? [{ id: "ride_closed", ico: "🚫", title: `${primaryRide.name} fechou`, desc: "Pula esta atração agora e calcula o próximo melhor encaixe.", active: false }] : []),
+    ];
+    return `
+      <div class="v27-sheet-bd" id="v27PlansBd" role="dialog" aria-modal="true" aria-label="Mudar planos">
+        <div class="v27-sheet">
+          <div class="v27-sheet-head">
+            <div>
+              <h3>Mudar planos</h3>
+              <small>A Clara recalcula o roteiro na hora respeitando sua próxima reserva</small>
+            </div>
+            <button type="button" class="v27-x" data-close-plans aria-label="Fechar">✕</button>
+          </div>
+
+          <div class="v27-sheet-list">
+            ${opts.map(o => `
+              <button type="button" class="v27-sheet-opt ${o.active ? "on" : ""}" data-plan-act="${esc(o.id)}" ${canEdit ? "" : "disabled"}>
+                <span class="v27-so-ic">${o.ico}</span>
+                <span class="v27-so-tx"><b>${esc(o.title)}</b><small>${esc(o.desc)}</small></span>
+                <span class="v27-so-st">${o.active ? "Ativo" : "›"}</span>
+              </button>`).join("")}
+          </div>
+
+          <div class="v27-sheet-toggles">
+            <button type="button" class="v27-tog-pill ${s.kids ? "on" : ""}" id="v27PlanKids" ${canEdit ? "" : "disabled"}>
+              👶 Crianças menores de 1,20 m ${s.kids ? "· Ativo" : ""}
+            </button>
+            ${!isDisney ? `
+              <button type="button" class="v27-tog-pill ${s.singleRider ? "on" : ""}" id="v27PlanSingle" ${canEdit ? "" : "disabled"}>
+                ⚡ Aceitar Single Rider ${s.singleRider ? "· Ativo" : ""}
+              </button>` : ""}
+            <button type="button" class="v27-tog-pill" id="v27PlanGroup">
+              👥 Encontrar o grupo no mapa
+            </button>
+          </div>
+
+          ${activeCrisis && canEdit ? `
+            <button type="button" class="v27-btn-sec full" id="v27ClearCrisis">Voltar ao plano normal</button>` : ""}
+        </div>
+      </div>
+    `;
+  }
+
+  function renderSettingsModalHtml(s, meta, isSim) {
+    if (!settingsOpen) return "";
+    return `
+      <div class="v27-sheet-bd" id="v27SettingsBd" role="dialog" aria-modal="true" aria-label="Ajustes do parque">
+        <div class="v27-sheet">
+          <div class="v27-sheet-head">
+            <div>
+              <h3>Ajustes do parque</h3>
+              <small>${meta.synced ? "Sincronizado com o grupo" : "Usando cache local"}</small>
+            </div>
+            <button type="button" class="v27-x" data-close-settings aria-label="Fechar">✕</button>
+          </div>
+          <div class="v27-sheet-list">
+            ${orlandoParkId && (canAnswerQuiz || parkProfile?.completed) ? `
+              <button type="button" class="v27-sheet-opt" id="v27SetQuiz">
+                <span class="v27-so-ic">✨</span>
+                <span class="v27-so-tx">
+                  <b>${parkProfile?.completed ? (canAnswerQuiz ? "Ver ou editar estratégia do grupo" : "Ver estratégia do grupo") : "Personalizar estratégia do parque"}</b>
+                  <small>${parkProfile?.completed ? esc((parkProfile.strategy?.tags || []).slice(0, 3).join(" · ")) : "5–6 escolhas rápidas para calibrar a Clara"}</small>
+                </span>
+                <span class="v27-so-st">›</span>
+              </button>` : ""}
+
+            ${meta.isOwner ? `
+              <button type="button" class="v27-sheet-opt ${s.leaderOnly ? "on" : ""}" id="v27SetLock">
+                <span class="v27-so-ic">${s.leaderOnly ? "🔒" : "🔓"}</span>
+                <span class="v27-so-tx">
+                  <b>${s.leaderOnly ? "Só organizador edita" : "Todos do grupo editam"}</b>
+                  <small>Toque para alternar quem pode avançar atrações e mudar planos</small>
+                </span>
+                <span class="v27-so-st">${s.leaderOnly ? "Ativo" : "Livre"}</span>
+              </button>` : ""}
+
+            <button type="button" class="v27-sheet-opt ${isSim ? "on" : ""}" id="v27SetSim">
+              <span class="v27-so-ic">🧪</span>
+              <span class="v27-so-tx">
+                <b>${isSim ? "Desligar modo ensaio" : "Testar no modo ensaio"}</b>
+                <small>Simula filas, chuva, caminhada e Lightning Lane sem alterar dados reais</small>
+              </span>
+              <span class="v27-so-st">${isSim ? "Ativo" : "›"}</span>
+            </button>
+
+            <button type="button" class="v27-sheet-opt" id="v27SetLab">
+              <span class="v27-so-ic">⚙</span>
+              <span class="v27-so-tx">
+                <b>Laboratório técnico</b>
+                <small>Visão avançada de diagnóstico do roteiro</small>
+              </span>
+              <span class="v27-so-st">›</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderMapModalHtml(mapPreset, p, items, currentLand, meCoords, routeD, shownPins, groupPins, showOnlyGroup, isRain, canEdit) {
+    if (!mapSheetOpen) return "";
+    return `
+      <div class="v27-sheet-bd" id="v27MapBd" role="dialog" aria-modal="true" aria-label="Mapa do parque">
+        <div class="v27-sheet v27-map-sheet">
+          <div class="v27-sheet-head">
+            <div>
+              <h3>Mapa · ${esc(kbPark?.name || parkName)}</h3>
+              <small>${p ? `Destino atual: ${esc(p.name)}` : "Visão do parque e grupo"}</small>
+            </div>
+            <button type="button" class="v27-x" data-close-map aria-label="Fechar">✕</button>
+          </div>
+
+          ${mapPreset ? `
+            <section class="vg-map-stage v27-modal-stage">
+              <img class="vg-map-img" src="${mapPreset.jpg}" alt="Mapa ilustrado de ${esc(kbPark?.name || parkName)}" onerror="this.onerror=null;this.src='${mapPreset.svg}'">
+              ${routeD ? `<svg class="vg-route-svg" viewBox="0 0 400 300" preserveAspectRatio="none">
+                <path class="vg-route-glow" d="${routeD}"/>
+                <path class="vg-route-line" d="${routeD}"/>
+              </svg>` : ""}
+              ${!showOnlyGroup ? `<div class="vg-me-dot" style="left:${meCoords.x}%;top:${meCoords.y}%" title="${esc(currentLand)}"></div>` : ""}
+
+              ${shownPins.map(pin => {
+                const shortName = pin.name.split(":")[0].replace(/^(Jurassic World|Harry Potter and the|Star Wars:|The Amazing Adventures of)\s*/i, "").slice(0, 20);
+                const cls = "vg-pin" + (pin.isTarget ? " active" : "") + (pin.paused ? " paused" : pin.covered ? " covered" : "");
+                const waitTxt = pin.paused ? "Pausada" : (Number.isFinite(pin.waitMin) ? pin.waitMin + " min" : "Sem dados");
+                return `<button type="button" class="${cls}" style="left:${pin.x}%;top:${pin.y}%" data-pin="${esc(pin.id)}" ${canEdit ? "" : "disabled"}>
+                  <b>${esc(shortName)} · ${esc(waitTxt)}</b>
+                </button>`;
+              }).join("")}
+
+              ${groupPins.map(m => `
+                <div class="v18-person-pin" style="left:${m.x}%;top:${m.y}%;--pc:${esc(m.color)}">
+                  <span class="v18-av">${esc((m.name || "?")[0].toUpperCase())}</span>
+                  <span class="v18-plbl"><b>${esc(m.name)}</b><small>${esc(m.freshness)}</small></span>
+                </div>
+              `).join("")}
+            </section>
+          ` : `
+            <div class="v27-no-art-map">
+              <p>Este parque usa o mapa geográfico real com GPS e pinos do grupo.</p>
+              ${groupPins.length ? `<div class="v27-grp-list">${groupPins.map(m => `<span><b>${esc(m.name)}</b> · ${esc(m.land || "No parque")} (${esc(m.freshness)})</span>`).join("")}</div>` : ""}
+            </div>
+          `}
+
+          <div class="v27-map-acts">
+            <button type="button" class="v27-btn-pri sm" id="v27OpenRealGps">Abrir mapa GPS real</button>
+            ${mapPreset ? `<button type="button" class="v27-btn-sec" id="v27MapOnlyGrp">${showOnlyGroup ? "Ver atrações" : `Só o grupo (${groupPins.length})`}</button>` : ""}
+          </div>
+        </div>
+      </div>
     `;
   }
 
@@ -325,18 +541,18 @@ export function mountParkLive(ctx) {
     const meta = session.getMeta(isSim);
     const isDisney = isDisneyPark(kbPark, parkName);
 
-    document.body.classList.toggle("voya-walking-mode", !!s.walkMode);
+    // P0: NUNCA usar Islands of Adventure como fallback para parques sem arte
+    const mapPreset = (kbPark?.id && MAP_PRESETS[kbPark.id]) ? MAP_PRESETS[kbPark.id] : null;
 
-    const mapPreset = MAP_PRESETS[kbPark?.id] || MAP_PRESETS.ioa;
-    const currentLand = s.land || kbPark?.lands?.[0] || "Parque";
-    const nowMin = isSim ? sim.getNowMin() : (isToday() ? localNowMin() : 600);
+    const currentLand = s.land || kbPark?.lands?.[0] || null;
+    const nowMin = isSim ? sim.getNowMin() : (isToday() ? localNowMin() : 570); // 09:30 para prévia
     const simWeather = isSim ? sim.getWeather() : "clear";
     const isRain = s.crisis === "rain_storm" || simWeather === "rain";
 
     const realAnchor = !isSim ? extractNextAgendaAnchor(currentDay.agenda || [], nowMin, kbPark) : null;
     const anchorMin = isSim ? sim.getAnchorMin() : (realAnchor?.min ?? null);
-    const anchorLand = isSim ? (kbPark?.lands?.[2] || currentLand) : (realAnchor?.land || currentLand);
-    const anchorLabel = isSim ? "Almoço agendado" : (realAnchor?.label || "Compromisso agendado");
+    const anchorLand = isSim ? (kbPark?.lands?.[2] || currentLand) : (realAnchor?.land || null);
+    const anchorLabel = isSim ? "Almoço reservado" : (realAnchor?.label || "Compromisso");
 
     const liveShows = isSim
       ? sim.getShows()
@@ -353,23 +569,38 @@ export function mountParkLive(ctx) {
           : []);
 
     const closingMin = isSim ? sim.getClosingMin() : realClosingMin;
-
-    const sourceRows = (isSim && kbPark && rows.length < 4)
-      ? kbPark.rides.map(r => ({ id: r.id, txt: r.name, priority: !!r.priorityDefault }))
-      : rows;
+    const sourceRows = buildRideRows(kbPark, isSim);
 
     const items = sourceRows.map(r => {
       const kbRide = findKbRide(kbPark, r.txt);
       const simSt = isSim ? sim.getRideSimState(kbRide) : null;
       const l = (!isSim && isFresh()) ? matchLive(r.txt) : null;
+      const typ = typicalWaitForHour(kbRide, nowMin);
+
+      let wait = null;
+      let waitSource = "unknown";
+      if (simSt && Number.isFinite(simSt.wait)) {
+        wait = simSt.wait;
+        waitSource = "live";
+      } else if (l && Number.isFinite(l.wait)) {
+        wait = l.wait;
+        waitSource = "live";
+      } else if (Number.isFinite(typ)) {
+        wait = typ;
+        waitSource = "estimate";
+      }
+
       return {
-        id: r.id, name: r.txt,
-        land: kbRide?.land || currentLand,
-        wait: simSt ? simSt.wait : (Number.isFinite(l?.wait) ? l.wait : typicalWaitForHour(kbRide, nowMin)),
+        id: r.id,
+        name: r.txt,
+        kind: "ride",
+        land: kbRide?.land || null,
+        wait,
+        waitSource,
         status: simSt ? simSt.status : (l?.status || "OPERATING"),
         durationMin: kbRide?.durationMin ?? 8,
         priority: must.includes(normParkText(r.txt)) || r.priority === true,
-        done: s.done.includes(r.id),
+        done: s.done.includes(r.id) || !!r.doneFromAgenda,
         skip: s.skip.includes(r.id) || excludedPrefs.includes(normParkText(r.txt)),
         avoid: avoid.has(r.id),
         kbRide,
@@ -406,7 +637,7 @@ export function mountParkLive(ctx) {
     const rag = await queryHybridRag({
       kb, parkName: kbPark?.name || parkName,
       rideName: packet.primary?.name || "",
-      land: packet.primary?.land || currentLand,
+      land: packet.primary?.land || currentLand || "",
       crisis: packet.crisis,
       weather: isRain ? "rain" : "clear",
       profile: { kidsUnder120: s.kids, singleRiderOk: s.singleRider },
@@ -418,13 +649,18 @@ export function mountParkLive(ctx) {
 
     lastText = buildHumanGuideSpeech(packet, rag);
     const p = packet.primary;
+    const b = packet.backup;
     const activeLLCount = isDisney ? (s.lightningLanes || []).filter(ll => !ll.used && ll.endMin > nowMin).length : 0;
+
+    // Entra no modo tela focada quando o usuário está caminhando, na entrada ou na fila (ou abriu walkMode com destino válido)
+    const inActiveStep = !!p && (s.step === "going" || s.step === "arrived" || s.step === "queued" || s.walkMode);
+    document.body.classList.toggle("voya-walking-mode", inActiveStep);
 
     const walkRemainingMeters = walkSim
       ? walkSim.remainingMeters
-      : (Number.isFinite(realWalkMeters) ? realWalkMeters : ((p?.walkMin ?? 4) * 65));
+      : (Number.isFinite(realWalkMeters) ? realWalkMeters : ((p?.walkMin ?? 5) * 65));
     const walkEtaMin = Math.max(0, Math.ceil(walkRemainingMeters / 65));
-    const walkProgressPct = walkSim ? Math.round(walkSim.progress * 100) : (s.step === "arrived" ? 100 : s.step === "going" ? 35 : 0);
+    const walkProgressPct = walkSim ? Math.round(walkSim.progress * 100) : (s.step === "arrived" ? 100 : s.step === "going" ? 40 : 0);
 
     const others = isSim ? (sim.getOthers() || []) : (presence?.getOthers({ parkId: kbPark?.id }) || []);
 
@@ -434,7 +670,7 @@ export function mountParkLive(ctx) {
       snapshot: () => ({
         park: kbPark?.name || parkName, date: currentDay.id, actualDate: isToday(),
         simulated: isSim, simTime: isSim ? sim.getNowText() : null,
-        liveFresh: isFresh(), currentLand, crisis: s.crisis, walkMode: s.walkMode, step: s.step,
+        liveFresh: isFresh(), currentLand, crisis: s.crisis, step: s.step,
         leaderOnly: s.leaderOnly, lightningLanes: isDisney ? s.lightningLanes : [],
         next: p?.name || null, accepted: s.pin || null, ragLocalTip: rag.cardTip || null,
         visitorProfile: parkProfile?.completed ? {
@@ -446,127 +682,555 @@ export function mountParkLive(ctx) {
         } : null,
         rows: items.map(r => ({
           id: r.id, name: r.name, done: r.done, skip: r.skip,
-          timed: false, closed: r.status !== "OPERATING", wait: r.wait,
+          timed: false, closed: r.status !== "OPERATING", wait: r.wait, waitSource: r.waitSource,
         })),
       }),
       canApply: id => meta.canEdit && items.some(r => r.id === id && !r.done && !r.skip),
       apply: id => {
         avoid.clear();
-        session.patchShared({ active: true, pin: id, step: "idle" }, "escolheu destino", { isSim });
+        session.patchShared({ active: true, pin: id, prevPin: p?.id || null, step: "idle" }, "escolheu destino", { isSim });
       },
     });
 
-    if (s.walkMode) {
-      const kbId = p?.kbRide?.id || findKbRide(kbPark, p?.name)?.id;
-      const dirHint = (kbId && mapPreset.rides?.[kbId]?.dir) || (p?.land ? `Siga para ${p.land}` : "Siga pela trilha principal");
-      const alts = items
-        .filter(it => !it.done && !it.skip && (!p || it.id !== p.id) && it.status === "OPERATING")
-        .sort((a, b) => (a.wait ?? 99) - (b.wait ?? 99))
-        .slice(0, 2);
-
+    // =========================================================
+    // ESTADO FOCADO: CAMINHANDO / NA ENTRADA / NA FILA
+    // Máquina de estados estritamente linear (1 ação principal por etapa)
+    // =========================================================
+    if (inActiveStep) {
+      const kbId = p.kbRide?.id || findKbRide(kbPark, p.name)?.id;
+      const dirHint = (kbId && mapPreset?.rides?.[kbId]?.dir) || (p.land ? `Siga em direção a ${p.land}` : "Siga pela via principal");
       const goingOn = s.step === "going";
       const arrivedOn = s.step === "arrived";
       const queuedOn = s.step === "queued";
       const inQueueMins = queuedOn && s.queueStartAt ? Math.max(0, Math.round((Date.now() - s.queueStartAt) / 60000)) : 0;
 
+      const stageKicker = queuedOn
+        ? `NA FILA · ${inQueueMins} MIN DECORRIDOS`
+        : arrivedOn
+          ? "NA ENTRADA DA ATRAÇÃO"
+          : goingOn
+            ? `CAMINHANDO · ~${walkEtaMin} MIN RESTANTES`
+            : "PRÓXIMA PARADA";
+
+      const primaryStepBtn = queuedOn
+        ? { id: "vwStepMain", label: "Concluir atração", cls: "done" }
+        : arrivedOn
+          ? { id: "vwStepMain", label: "Entrar na fila", cls: "queue" }
+          : goingOn
+            ? { id: "vwStepMain", label: "Já cheguei", cls: "arrive" }
+            : { id: "vwStepMain", label: "Iniciar caminhada", cls: "go" };
+
+      const waitDisp = p.waitSource === "unknown"
+        ? "Sem dados"
+        : (p.isLightningLane ? `~${p.waitMin} min (LL)` : `${p.waitMin} min`);
+      const waitLbl = p.waitSource === "live" ? "Fila ao vivo" : p.waitSource === "ll" ? "Fila LL" : p.waitSource === "estimate" ? "Fila estimada" : "Fila";
+
       root.innerHTML = `
-        <div class="vwalk ${s.walkDark ? "vwalk-dark" : ""}" aria-live="polite">
+        <div class="vwalk v27-walk ${s.walkDark ? "vwalk-dark" : ""}" aria-live="polite">
           ${renderSimDrawerHtml(isDisney)}
           <header class="vwalk-head">
-            <h1>Modo No Parque</h1>
-            <div class="vwalk-head-btns">
-              ${!isSim ? `<button type="button" class="vwalk-exit" id="vwSimStart">🧪 Ensaio</button>` : ""}
-              <button type="button" class="vwalk-exit" id="vwTheme">${s.walkDark ? "☀ Sol" : "🌙 Noite"}</button>
-              <button type="button" class="vwalk-exit" id="vwExit">✕ Mapa</button>
-            </div>
+            <button type="button" class="vwalk-exit" id="vwExit">‹ Agora</button>
+            <h1>${esc(kbPark?.name || parkName)}</h1>
+            <button type="button" class="vwalk-exit" id="vwTheme">${s.walkDark ? "Sol" : "Escuro"}</button>
           </header>
 
-          <section class="vwalk-box">
-            <div class="vwalk-now-lbl">
-              ${p?.isLightningLane ? "⚡ LIGHTNING LANE ABERTA:" : queuedOn ? `NA FILA (${inQueueMins} min):` : arrivedOn ? "VOCÊ CHEGOU:" : goingOn ? "LIVE WALK ATIVO:" : "AGORA:"}
-            </div>
-            <h2 class="vwalk-title">${esc(p?.name || "Revise o plano")}</h2>
+          <section class="vwalk-box v27-wbox">
+            <div class="vwalk-now-lbl">${esc(stageKicker)}</div>
+            <h2 class="vwalk-title">${esc(p.name)}</h2>
+            ${p.land ? `<div class="v27-wland">${esc(p.land)}</div>` : ""}
 
-            <div class="vwalk-bar wait">
-              <span>${p?.isLightningLane ? "Fila LL" : "Fila"}</span>
-              <b>${Number.isFinite(p?.waitMin) ? p.waitMin + " min" : "—"}</b>
-            </div>
-            <div class="vwalk-bar walk">
-              <span>${goingOn ? `Faltam ${walkRemainingMeters} m` : arrivedOn ? "Chegou!" : "Caminhada"}</span>
-              <b>${arrivedOn ? "0 min" : (goingOn ? walkEtaMin : (p?.walkMin ?? "—")) + " min"}</b>
-            </div>
-            <div class="vwalk-bar exp">
-              <span>${p?.isLightningLane ? "Vence em" : "Experiência"}</span>
-              <b>${p?.isLightningLane ? p.llMinsLeft + " min" : (p?.durationMin || 8) + " min"}</b>
+            <div class="v27-wmetrics">
+              <div><span>${goingOn ? "Distância" : "Caminhada"}</span><b>${arrivedOn || queuedOn ? "No local" : (goingOn ? `${walkRemainingMeters} m` : (Number.isFinite(p.walkMin) ? `${p.walkMin} min` : "—"))}</b></div>
+              <div><span>${esc(waitLbl)}</span><b>${esc(waitDisp)}</b></div>
+              <div><span>${p.finishTime ? "Saída est." : "Duração"}</span><b>${esc(p.finishTime || `${p.durationMin || 8} min`)}</b></div>
             </div>
 
             ${(goingOn || arrivedOn) ? `
               <div class="vwalk-prog">
                 <div class="vwalk-prog-track"><i style="width:${walkProgressPct}%"></i></div>
-                <small>${arrivedOn ? "Entrada da atração alcançada — pode entrar na fila" : `Chegada prevista ${fmtMinutes(nowMin + walkEtaMin)} · ${walkRemainingMeters} m restantes`}</small>
+                <small>${arrivedOn ? "Você está na entrada — toque abaixo quando entrar na fila" : `Chegada prevista às ${fmtMinutes(nowMin + walkEtaMin)} · ${walkRemainingMeters} m`}</small>
+              </div>` : ""}
+
+            ${queuedOn ? `
+              <div class="v27-qbox">
+                <span>Tempo na fila: <b>${inQueueMins} min</b></span>
+                ${packet.anchorInfo ? `<small>Próximo compromisso: ${esc(packet.anchorInfo.timeText)} ${esc(packet.anchorInfo.label)}</small>` : ""}
               </div>` : ""}
           </section>
 
-          ${alts.length ? `
-          <div class="vwalk-alts" aria-label="Alternativas rápidas">
-            ${alts.map(a => {
-              const shortN = a.name.split(":")[0].replace(/^(Jurassic World|Harry Potter and the|Star Wars:|The Amazing Adventures of)\s*/i, "").slice(0, 14);
-              const cls = (a.wait ?? 30) <= 30 ? "short" : "med";
-              return `<button type="button" class="vwalk-alt ${cls}" data-vwpin="${esc(a.id)}" ${meta.canEdit ? "" : "disabled"}>
-                <span>${esc(shortN)}</span><b>${a.wait ?? "?"} min</b>
-              </button>`;
-            }).join("")}
-          </div>` : ""}
-
           <section class="vwalk-dir">
-            <small>Deslocamento · ${esc(p?.land || parkName)}${others.length ? ` · 👥 ${others.length} no parque` : ""}${!meta.canEdit ? " · 🔒 Somente leitura" : ""}</small>
+            <small>Orientação${others.length ? ` · ${others.length} do grupo no parque` : ""}</small>
             <div class="vwalk-dir-main">
-              <span>${arrivedOn ? "✓" : "➜"}</span>
-              <span>${arrivedOn ? "Você está na entrada!" : esc(dirHint)}</span>
+              <span>${arrivedOn || queuedOn ? "✓" : "→"}</span>
+              <span>${queuedOn ? "Aproveite a atração e conclua ao sair." : arrivedOn ? "Você chegou à entrada." : esc(dirHint)}</span>
             </div>
-            ${rag.cardTip ? `<div class="vwalk-dir-tip">💡 ${esc(rag.cardTip)}</div>` : ""}
+            ${rag.cardTip ? `<div class="vwalk-dir-tip">${esc(rag.cardTip)}</div>` : ""}
           </section>
 
-          <footer class="vwalk-footer">
-            <button type="button" class="vwalk-btn-go ${(goingOn || arrivedOn) ? "active" : ""}" id="vwGo" ${meta.canEdit ? "" : "disabled"}>
-              ${arrivedOn ? "📍 Chegamos" : goingOn ? `🚶 ${walkEtaMin} min` : "Estamos<br>indo"}
+          <footer class="v27-wfoot">
+            <button type="button" class="v27-wmain ${primaryStepBtn.cls}" id="${primaryStepBtn.id}" ${meta.canEdit ? "" : "disabled"}>
+              ${esc(primaryStepBtn.label)}
             </button>
-            <button type="button" class="vwalk-btn-queue ${queuedOn ? "inqueue" : ""}" id="vwQueue" ${meta.canEdit ? "" : "disabled"}>
-              ${queuedOn ? "✓ Terminamos" : "Entramos<br>na fila"}
-            </button>
-            <button type="button" class="vwalk-mic-wrap" id="vwChat" aria-label="Perguntar à Clara por texto">
-              <span class="vwalk-mic-circle">💬</span>
-              <small>Clara</small>
-            </button>
+            <div class="v27-wsub-acts">
+              <button type="button" class="v27-wsub" id="vwChat">Perguntar à Clara</button>
+              <button type="button" class="v27-wsub" id="vwCancel">${queuedOn ? "Sair da fila" : "Cancelar rota"}</button>
+            </div>
           </footer>
         </div>
       `;
 
       bindSimDrawer(root, p);
-      root.querySelector("#vwExit").onclick = () => { haptic(); stopWalkGps(); session.setLocalPref({ walkMode: false }); };
+      root.querySelector("#vwExit").onclick = () => { haptic(); session.setLocalPref({ walkMode: false }); };
       root.querySelector("#vwTheme").onclick = () => { haptic(); session.setLocalPref({ walkDark: !s.walkDark }); };
-      root.querySelector("#vwSimStart")?.addEventListener("click", () => { haptic(); sim.setActive(true, kb, parkName, tripPeople(), myUid); });
       root.querySelector("#vwChat").onclick = () => { haptic(); openConcierge(kbPark?.name || parkName); };
-      root.querySelectorAll("[data-vwpin]").forEach(btn => {
-        btn.onclick = () => {
-          haptic(); stopWalkGps(); sim?.clearWalk?.(); realWalkMeters = null;
-          session.patchShared({ pin: btn.dataset.vwpin, step: "idle" }, "trocou atração", { isSim });
-        };
-      });
-      root.querySelector("#vwGo").onclick = () => {
-        haptic(18);
-        if (!p || !meta.canEdit) return;
-        if (goingOn) {
-          if (isSim) {
-            const arr = sim.stepWalk(110);
-            if (arr) session.patchShared({ step: "arrived" }, `chegou em ${p.name}`, { isSim: true });
-          } else {
-            stopWalkGps();
-            session.patchShared({ step: "arrived" }, `chegou em ${p.name}`, { isSim: false });
+      root.querySelector("#vwCancel").onclick = () => {
+        haptic(10); stopWalkGps(); sim?.clearWalk?.(); realWalkMeters = null;
+        session.setLocalPref({ walkMode: false });
+        if (meta.canEdit) session.patchShared({ step: "idle" }, "voltou para a visão geral", { isSim });
+      };
+
+      root.querySelector("#vwStepMain").onclick = () => {
+        if (!meta.canEdit) return;
+        if (s.step === "idle") {
+          haptic(18);
+          realWalkMeters = null;
+          session.patchShared({ pin: p.id, step: "going" }, `indo para ${p.name}`, { isSim });
+          if (isSim) sim.startWalk(kbPark, currentLand, p);
+          else {
+            const liveItem = matchLive(p.name);
+            const fallbackCoords = PARK_GPS_ANCHORS[kbPark?.id]?.lands?.[p.land];
+            startRealWalkGps(liveItem?.lat ?? fallbackCoords?.[0], liveItem?.lng ?? fallbackCoords?.[1], p.name, false);
           }
+        } else if (s.step === "going") {
+          haptic(20);
+          stopWalkGps();
+          sim?.clearWalk?.();
+          session.patchShared({ step: "arrived" }, `chegou em ${p.name}`, { isSim });
+        } else if (s.step === "arrived") {
+          haptic(20);
+          stopWalkGps();
+          session.patchShared({ pin: p.id, step: "queued", queueStartAt: Date.now() }, `entrou na fila de ${p.name}`, { isSim });
+          showToast("Boa fila! Ao sair, toque em Concluir atração.");
+        } else if (s.step === "queued") {
+          haptic(24);
+          stopWalkGps();
+          sim?.clearWalk?.();
+          const nextLLs = p.isLightningLane && p.llWindow
+            ? (s.lightningLanes || []).map(ll => ll.id === p.llWindow.id ? { ...ll, used: true } : ll)
+            : s.lightningLanes;
+          realWalkMeters = null; avoid.clear(); previousId = null;
+          session.setLocalPref({ walkMode: false });
+          session.patchShared({
+            done: [...new Set([...s.done, p.id])],
+            land: p.land || s.land,
+            pin: null, prevPin: null, step: "idle", crisis: null,
+            lightningLanes: nextLLs,
+          }, `concluiu ${p.name}`, { isSim });
+          if (isSim) sim.advanceMinutes((p.waitMin || 20) + (p.durationMin || 8), kb);
+          showToast(`Concluída: ${p.name}. Próxima sugestão pronta.`);
+        }
+      };
+      return;
+    }
+
+    // =========================================================
+    // VISÃO PRINCIPAL DA ABA AGORA (PARQUE) — DECISÃO EM 5 SEGUNDOS
+    // =========================================================
+    const wx = getWeatherOfDay?.(currentDay);
+    const tempText = wx && Number.isFinite(wx.max) ? `${Math.round(wx.max)}°C` : null;
+
+    // Fonte honesta de dados
+    const liveAgeMin = fetched ? Math.max(0, Math.round((Date.now() - fetched) / 60000)) : null;
+    const sourceBadge = isSim
+      ? { dot: "live", text: `Ensaio · ${sim.getNowText()}` }
+      : p?.waitSource === "live"
+        ? { dot: "live", text: liveAgeMin ? `Ao vivo · há ${liveAgeMin} min` : "Ao vivo" }
+        : p?.waitSource === "ll"
+          ? { dot: "live", text: "Lightning Lane" }
+          : p?.waitSource === "estimate"
+            ? { dot: "est", text: "Estimativa histórica" }
+            : { dot: "none", text: "Sem dados de fila" };
+
+    // Preparação dos pinos caso o modal de mapa seja aberto
+    const mapPins = [];
+    if (mapPreset) {
+      const addPin = (it, forcePaused = false) => {
+        if (!it || mapPins.some(x => x.id === it.id)) return;
+        const kbId = it.kbRide?.id || findKbRide(kbPark, it.name)?.id;
+        const coords = (kbId && mapPreset.rides[kbId]) || (it.land && mapPreset.lands[it.land]) || { x: 50, y: 40 };
+        mapPins.push({
+          ...it, x: coords.x, y: coords.y,
+          isTarget: p && it.id === p.id,
+          paused: forcePaused || (isRain && it.kbRide?.weatherSensitive) || it.status === "DOWN",
+          covered: isRain && it.kbRide?.indoor,
+        });
+      };
+      if (!s.showOnlyGroup) {
+        if (p) addPin(p);
+        if (b) addPin(b);
+        items.filter(i => !i.done && !i.skip).slice(0, 3).forEach(i => addPin(i));
+      }
+    }
+    const shownPins = mapPins.slice(0, 4);
+    const baseMe = (mapPreset && ((currentLand && mapPreset.lands[currentLand]) || mapPreset.me)) || { x: 50, y: 80 };
+    const targetPin = shownPins.find(x => x.isTarget) || shownPins[0];
+    const meCoords = (walkSim && targetPin) ? interpCoords(baseMe, targetPin, walkSim.progress) : baseMe;
+    const routeD = (mapPreset && !s.showOnlyGroup && targetPin) ? buildCurvePath(meCoords, targetPin) : "";
+    const groupPins = others.map((m, idx) => {
+      const base = (mapPreset && ((m.land && mapPreset.lands[m.land]) || mapPreset.lands[kbPark?.lands?.[(idx + 1) % (kbPark?.lands?.length || 1)]])) || { x: 50, y: 50 };
+      const dx = (idx % 2 === 0 ? -3.5 : 3.5);
+      const dy = (idx % 3 - 1) * 3.2;
+      return { ...m, x: Math.max(10, Math.min(90, base.x + dx)), y: Math.max(12, Math.min(85, base.y + dy)) };
+    });
+
+    // Próximo compromisso (Relógio inteligente)
+    const nextCommit = packet.anchorInfo
+      ? {
+          time: packet.anchorInfo.timeText,
+          label: packet.anchorInfo.label,
+          arrival: p?.anchorArrivalTime || null,
+          margin: p?.marginToAnchorMin ?? null,
+        }
+      : packet.upcomingLL
+        ? {
+            time: fmtMinutes(packet.upcomingLL.startMin),
+            label: `LL · ${packet.upcomingLL.rideName}`,
+            arrival: null,
+            margin: Math.max(0, packet.upcomingLL.startMin - nowMin),
+          }
+        : null;
+
+    // Contexto do momento (Pré-visita vs No parque vs Pós-fechamento)
+    const isPreVisit = !isToday() && !isSim;
+    const isClosed = packet.status === "PARK_CLOSED";
+    const isNoOption = packet.status === "NO_OPTION" || !p;
+    const heroKicker = isClosed
+      ? "PARQUE ENCERRADO HOJE"
+      : s.crisis === "rain_storm"
+        ? "PLANO DE CHUVA"
+        : s.crisis === "hungry_now"
+          ? "PAUSA PARA COMER"
+          : p?.isLightningLane
+            ? "LIGHTNING LANE ABERTA"
+            : isPreVisit
+              ? "PRÉVIA · PRIMEIRA SUGESTÃO"
+              : "SUGESTÃO PARA AGORA";
+
+    const primaryCtaLabel = isClosed
+      ? "Ver roteiro completo"
+      : isNoOption
+        ? "Ver roteiro do parque"
+        : p.isLightningLane
+          ? "Ir para Lightning Lane"
+          : packet.status === "DINING_PIVOT"
+            ? "Ir para o restaurante"
+            : "Iniciar caminhada";
+
+    const waitLabel = p?.waitSource === "live"
+      ? "Fila ao vivo"
+      : p?.waitSource === "ll"
+        ? "Fila LL"
+        : p?.waitSource === "estimate"
+          ? "Fila estimada"
+          : "Fila";
+    const waitValue = !p
+      ? "—"
+      : (Number.isFinite(p.waitMin) ? `${p.waitMin} min` : "Sem dados");
+
+    const dayList = allDays?.length ? allDays : days;
+    const activeCrisisLabel = s.crisis === "rain_storm"
+      ? "Modo chuva ativo"
+      : s.crisis === "tired_group"
+        ? "Modo descanso ativo"
+        : s.crisis === "hungry_now"
+          ? "Pausa para comer"
+          : null;
+
+    // Próximo dia para tela de pós-fechamento
+    const curDayIdx = dayList.findIndex(d => d.id === currentDay.id);
+    const tomorrowDay = curDayIdx >= 0 && curDayIdx < dayList.length - 1 ? dayList[curDayIdx + 1] : null;
+
+    root.innerHTML = `
+      <div class="v27-park ${isRain ? "is-rain" : ""}">
+        ${renderSimDrawerHtml(isDisney)}
+
+        <header class="v27-head">
+          <div class="v27-head-main">
+            <div class="v27-title-row">
+              <h1>${esc(kbPark?.name || parkName)}</h1>
+              <span class="v27-sync-dot ${meta.synced ? "on" : ""}" title="${meta.synced ? "Sincronizado com o grupo" : "Cache local"}"></span>
+            </div>
+            <div class="v27-sub-row">
+              <select id="vgDay" class="v27-day-sel" aria-label="Escolher dia da viagem">
+                ${dayList.map(d => {
+                  const pks = parkList(d);
+                  const lbl = pks.length ? `${pks.join(" + ")}` : (d.city || "Cidade");
+                  return `<option value="${esc(d.id)}" ${d.id === currentDay.id ? "selected" : ""}>${esc(shortDate(d.id))} · ${esc(lbl)}</option>`;
+                }).join("")}
+              </select>
+              ${tempText ? `<span class="v27-meta-chip">${esc(tempText)}</span>` : ""}
+              ${closingMin ? `<span class="v27-meta-chip">Fecha ${fmtMinutes(closingMin)}</span>` : ""}
+            </div>
+          </div>
+          <button type="button" class="v27-gear" id="v27OpenSettings" aria-label="Ajustes do parque" title="Ajustes do parque">⚙</button>
+        </header>
+
+        ${parkNames.length > 1 ? `
+          <div class="v27-hopper" role="tablist" aria-label="Parques deste dia">
+            ${parkNames.map((pn, idx) => `
+              <button type="button" class="${idx === selectedParkIndex ? "on" : ""}" data-park-idx="${idx}">${esc(pn)}</button>
+            `).join("")}
+          </div>` : ""}
+
+        ${activeCrisisLabel ? `
+          <div class="v27-crisis-bar">
+            <span>${esc(activeCrisisLabel)}</span>
+            ${meta.canEdit ? `<button type="button" id="v27QuickResetCrisis">Desativar</button>` : ""}
+          </div>` : ""}
+
+        ${packet.pinnedMissingReason ? `
+          <div class="v27-warn-bar">
+            <span>Destino anterior indisponível (${esc(packet.pinnedMissingReason)}). Sugestão atualizada.</span>
+          </div>` : ""}
+
+        ${s.pin && p && meta.canEdit ? `
+          <div class="v27-undo-bar">
+            <span>Rota escolhida: <b>${esc(p.name)}</b></span>
+            <button type="button" id="v27UndoPin">Desfazer</button>
+          </div>` : ""}
+
+        <!-- CARTÃO PRINCIPAL DE DECISÃO EM 5 SEGUNDOS -->
+        <section class="v27-hero ${p?.isLightningLane ? "ll" : ""} ${isClosed ? "closed" : ""}" aria-live="polite">
+          ${mapPreset ? `<div class="v27-hero-bg" style="background-image:url('${mapPreset.jpg}')"></div>` : ""}
+          <div class="v27-hero-in">
+            <div class="v27-hero-top">
+              <span class="v27-kicker">${esc(heroKicker)}</span>
+              ${!isClosed && !isNoOption ? `
+                <span class="v27-src ${sourceBadge.dot}"><i></i>${esc(sourceBadge.text)}</span>` : ""}
+            </div>
+
+            ${isClosed ? `
+              <h2 class="v27-ride-title">${s.done.length} atrações concluídas hoje</h2>
+              <p class="v27-ride-land">O expediente encerrou às ${closingMin ? fmtMinutes(closingMin) : "hoje"}.</p>
+              <div class="v27-hero-acts">
+                ${tomorrowDay ? `<button type="button" class="v27-btn-pri" id="v27GoTomorrow">Preparar amanhã (${esc(shortDate(tomorrowDay.id))})</button>` : ""}
+                <button type="button" class="v27-btn-sec" id="v27OpenRotBtn">Ver roteiro</button>
+              </div>
+            ` : isNoOption ? `
+              <h2 class="v27-ride-title">Sem novas atrações na janela</h2>
+              <p class="v27-ride-land">Todas as opções restantes estão concluídas, puladas ou fora dos filtros.</p>
+              <div class="v27-hero-acts">
+                <button type="button" class="v27-btn-pri" id="v27HeroPlans">Mudar planos</button>
+                <button type="button" class="v27-btn-sec" id="v27FocusRoteiro">Ver roteiro do parque</button>
+              </div>
+            ` : `
+              <h2 class="v27-ride-title">${esc(p.name)}</h2>
+              ${p.land ? `<p class="v27-ride-land">${esc(p.land)}</p>` : ""}
+
+              <div class="v27-metrics">
+                <div class="v27-m">
+                  <span>A pé</span>
+                  <b>${Number.isFinite(p.walkMin) ? `${p.walkMin} min` : "—"}</b>
+                </div>
+                <div class="v27-m">
+                  <span>${esc(waitLabel)}</span>
+                  <b>${esc(waitValue)}</b>
+                </div>
+                <div class="v27-m">
+                  <span>${p.finishTime ? "Saída est." : "Atração"}</span>
+                  <b>${esc(p.finishTime || `${p.durationMin || 8} min`)}</b>
+                </div>
+              </div>
+
+              ${nextCommit ? `
+                <div class="v27-commit ${Number.isFinite(nextCommit.margin) && nextCommit.margin < 15 ? "tight" : "ok"}">
+                  <div class="v27-cm-l">
+                    <b>${esc(nextCommit.time)} · ${esc(nextCommit.label)}</b>
+                    ${nextCommit.arrival ? `<small>Chegada prevista às ${esc(nextCommit.arrival)}</small>` : ""}
+                  </div>
+                  ${Number.isFinite(nextCommit.margin) ? `
+                    <span class="v27-cm-pill">${nextCommit.margin >= 0 ? `${nextCommit.margin} min de folga` : "Sem folga"}</span>` : ""}
+                </div>` : ""}
+
+              <div class="v27-hero-acts">
+                <button type="button" class="v27-btn-pri" id="v27StartWalk">${esc(primaryCtaLabel)}</button>
+                ${b ? `<button type="button" class="v27-btn-sec ${planBOpen ? "on" : ""}" id="v27TogglePlanB" aria-expanded="${planBOpen}">
+                  ${planBOpen ? "Fechar comparação" : "Comparar plano B"}
+                </button>` : ""}
+              </div>
+
+              ${planBOpen && b ? (() => {
+                const waitDiff = (Number.isFinite(b.waitMin) && Number.isFinite(p.waitMin)) ? (b.waitMin - p.waitMin) : null;
+                const walkDiff = (Number.isFinite(b.walkMin) && Number.isFinite(p.walkMin)) ? (b.walkMin - p.walkMin) : null;
+                const insight = buildComparisonInsight(p, b, packet.anchorInfo);
+                return `
+                  <div class="v27-cmp" aria-label="Comparação com Plano B">
+                    <div class="v27-cmp-grid">
+                      <div class="v27-cmp-col">
+                        <span class="v27-cmp-tag">Atual</span>
+                        <b>${esc(p.name)}</b>
+                        <small>${esc(p.land || parkName)}</small>
+                        <div class="v27-cmp-row"><span>A pé</span><strong>${Number.isFinite(p.walkMin) ? p.walkMin + " min" : "—"}</strong></div>
+                        <div class="v27-cmp-row"><span>Fila</span><strong>${Number.isFinite(p.waitMin) ? p.waitMin + " min" : "Sem dados"}</strong></div>
+                        <div class="v27-cmp-row"><span>Atração</span><strong>${p.durationMin || 8} min</strong></div>
+                        <div class="v27-cmp-row"><span>Saída est.</span><strong>${esc(p.finishTime || "—")}</strong></div>
+                        ${packet.anchorInfo ? `
+                          <div class="v27-cmp-row"><span>Até ${esc(packet.anchorInfo.timeText)}</span><strong>${Number.isFinite(p.walkToAnchor) ? p.walkToAnchor + " min" : "—"}</strong></div>
+                          <div class="v27-cmp-row"><span>Folga</span><strong>${Number.isFinite(p.marginToAnchorMin) ? p.marginToAnchorMin + " min" : "—"}</strong></div>
+                        ` : ""}
+                      </div>
+
+                      <div class="v27-cmp-col alt">
+                        <span class="v27-cmp-tag">Plano B</span>
+                        <b>${esc(b.name)}</b>
+                        <small>${esc(b.land || parkName)}</small>
+                        <div class="v27-cmp-row ${walkDiff !== null && walkDiff < 0 ? "win" : ""}"><span>A pé</span><strong>${Number.isFinite(b.walkMin) ? b.walkMin + " min" : "—"}</strong></div>
+                        <div class="v27-cmp-row ${waitDiff !== null && waitDiff < 0 ? "win" : ""}"><span>Fila</span><strong>${Number.isFinite(b.waitMin) ? b.waitMin + " min" : "Sem dados"}</strong></div>
+                        <div class="v27-cmp-row"><span>Atração</span><strong>${b.durationMin || 8} min</strong></div>
+                        <div class="v27-cmp-row ${Number.isFinite(b.totalMin) && Number.isFinite(p.totalMin) && b.totalMin < p.totalMin ? "win" : ""}"><span>Saída est.</span><strong>${esc(b.finishTime || "—")}</strong></div>
+                        ${packet.anchorInfo ? `
+                          <div class="v27-cmp-row"><span>Até ${esc(packet.anchorInfo.timeText)}</span><strong>${Number.isFinite(b.walkToAnchor) ? b.walkToAnchor + " min" : "—"}</strong></div>
+                          <div class="v27-cmp-row ${Number.isFinite(b.marginToAnchorMin) && Number.isFinite(p.marginToAnchorMin) && b.marginToAnchorMin > p.marginToAnchorMin ? "win" : (Number.isFinite(b.marginToAnchorMin) && b.marginToAnchorMin < 10 ? "risk" : "")}"><span>Folga</span><strong>${Number.isFinite(b.marginToAnchorMin) ? b.marginToAnchorMin + " min" : "—"}</strong></div>
+                        ` : ""}
+                      </div>
+                    </div>
+                    ${insight ? `<p class="v27-cmp-note"><b>Clara:</b> ${esc(insight)}</p>` : ""}
+                    <div class="v27-cmp-acts">
+                      <button type="button" class="v27-btn-sec" id="v27KeepCur">Manter atual</button>
+                      <button type="button" class="v27-btn-pri sm" data-use-planb="${esc(b.id)}" ${meta.canEdit ? "" : "disabled"}>Usar plano B</button>
+                    </div>
+                  </div>
+                `;
+              })() : ""}
+
+              <div class="v27-clara-note">
+                <img src="./assets/clara-avatar.jpg" alt="Clara" onerror="this.onerror=null;this.src='./assets/clara-avatar.svg'">
+                <div>
+                  <b>Clara</b>
+                  <p>${esc(lastText)}</p>
+                </div>
+              </div>
+            `}
+          </div>
+        </section>
+
+        ${packet.upcomingShow ? `
+          <div class="v27-info-strip">
+            <span>Próximo show: <b>${esc(packet.upcomingShow.name)}</b> às ${esc(packet.upcomingShow.timeText)} (em ${packet.upcomingShow.startsInMin} min)</span>
+          </div>` : ""}
+
+        ${packet.pacingHint ? `
+          <div class="v27-info-strip">
+            <span>${esc(packet.pacingHint.text)}</span>
+            ${meta.canEdit ? `<button type="button" data-pacing-act="${esc(packet.pacingHint.crisisAction)}">Ajustar</button>` : ""}
+          </div>` : ""}
+
+        <!-- AÇÕES SECUNDÁRIAS LIMPAS (SEM SOBREPOSIÇÃO DE FABS) -->
+        <div class="v27-utils" aria-label="Ações do parque">
+          <button type="button" class="v27-util" id="v27OpenMap">🗺 Ver mapa</button>
+          <button type="button" class="v27-util ${s.crisis ? "on" : ""}" id="v27OpenPlans">⇄ Mudar planos</button>
+          <button type="button" class="v27-util" id="v27AskClara">💬 Clara</button>
+        </div>
+
+        ${isDisney ? `
+          <button type="button" class="v27-ll-row ${activeLLCount || llPanelOpen ? "on" : ""}" id="vgLLBtn">
+            <span>⚡ Lightning Lane${activeLLCount ? ` · ${activeLLCount} janela${activeLLCount > 1 ? "s" : ""} ativa${activeLLCount > 1 ? "s" : ""}` : ""}</span>
+            <span>${llPanelOpen ? "▴" : "▾"}</span>
+          </button>
+          ${renderLLPanelHtml(s, nowMin, meta.canEdit)}
+        ` : ""}
+
+        ${orlandoParkId && isPreVisit && canAnswerQuiz && !parkProfile?.completed ? `
+          <section class="v27-pre-quiz">
+            <div>
+              <b>Personalizar estratégia de ${esc(kbPark?.name || parkName)}</b>
+              <small>Responda 5–6 escolhas rápidas antes da visita para adaptar o roteiro do grupo.</small>
+            </div>
+            <button type="button" id="vgProfileBtn">Personalizar</button>
+          </section>` : ""}
+
+        <details class="v27-drawer">
+          <summary><span>Por que essa sugestão?</span><span>▾</span></summary>
+          <ul>
+            ${packet.reasons.map(r => `<li>${esc(r)}</li>`).join("")}
+            ${rag.local.tips.map(t => `<li>${esc(t)}</li>`).join("")}
+            ${rag.remoteMatches.map(m => `<li>${esc(m.text)}</li>`).join("")}
+          </ul>
+        </details>
+
+        <details class="v27-drawer" id="v27RoteiroDrawer">
+          <summary><span>Roteiro do parque (${s.done.length}/${sourceRows.length} concluídas)</span><span>▾</span></summary>
+          <div class="v27-rlist">
+            ${sourceRows.map(r => {
+              const done = s.done.includes(r.id) || !!r.doneFromAgenda;
+              const skip = s.skip.includes(r.id);
+              const isCur = p && p.id === r.id;
+              return `<div class="v27-ritem ${done ? "done" : ""} ${isCur ? "cur" : ""}">
+                <div>
+                  <b>${done ? "✓ " : skip ? "– " : ""}${esc(r.txt)}</b>
+                  ${isCur ? `<small>Sugestão atual</small>` : ""}
+                </div>
+                ${meta.canEdit ? `
+                  <div class="v27-ritem-acts">
+                    ${!done && !skip && !isCur ? `<button type="button" data-pin="${esc(r.id)}">Ir agora</button>` : ""}
+                    <button type="button" data-toggle="${esc(r.id)}">${done ? "Desfazer" : skip ? "Incluir" : "Pular"}</button>
+                  </div>` : ""}
+              </div>`;
+            }).join("")}
+          </div>
+          ${p && packet.status === "RECOMMEND" && meta.canEdit ? `
+            <button type="button" class="v27-btn-sec full" style="margin-top:10px" data-done-now>Marcar "${esc(p.name)}" como concluída</button>` : ""}
+        </details>
+      </div>
+
+      ${renderChangePlansModalHtml(s, isDisney, meta.canEdit, p)}
+      ${renderSettingsModalHtml(s, meta, isSim)}
+      ${renderMapModalHtml(mapPreset, p, items, currentLand || "Parque", meCoords, routeD, shownPins, groupPins, s.showOnlyGroup, isRain, meta.canEdit)}
+      <section id="pxMapOverlay" hidden><div class="pxMapTop"><b>Mapa GPS · ${esc(kbPark?.name || parkName)}</b><button id="pxMapClose">Fechar ✕</button></div><div id="pxMap"></div></section>
+    `;
+
+    bindSimDrawer(root, p);
+
+    // Header & Park Hopper
+    root.querySelector("#vgDay").onchange = e => onSelectDay(e.target.value);
+    root.querySelectorAll("[data-park-idx]").forEach(btn => {
+      btn.onclick = () => {
+        haptic();
+        onSelectPark?.(Number(btn.dataset.parkIdx) || 0);
+      };
+    });
+    root.querySelector("#v27OpenSettings").onclick = () => { haptic(); settingsOpen = true; render(); };
+
+    // Crisis quick reset & Undo Pin (restores EXACT prevPin!)
+    root.querySelector("#v27QuickResetCrisis")?.addEventListener("click", () => {
+      haptic();
+      session.patchShared({ crisis: null, pin: null }, "voltou ao plano normal", { isSim });
+    });
+    root.querySelector("#v27UndoPin")?.addEventListener("click", () => {
+      haptic(12);
+      const restoreId = s.prevPin || null;
+      if (restoreId) {
+        const targetItem = items.find(i => i.id === restoreId);
+        if (!targetItem || targetItem.done || targetItem.skip || targetItem.status !== "OPERATING") {
+          session.patchShared({ pin: null, prevPin: null, step: "idle" }, "recalculou após destino anterior fechar", { isSim });
+          showToast("A atração anterior não está mais disponível — calculando a melhor opção.");
           return;
         }
-        realWalkMeters = null;
+        avoid.delete(restoreId);
+        session.patchShared({ pin: restoreId, prevPin: null, step: "idle" }, `voltou para ${targetItem.name}`, { isSim });
+        showToast(`Voltando para ${targetItem.name}`);
+      } else {
+        avoid.clear(); previousId = null;
+        session.patchShared({ pin: null, prevPin: null, step: "idle" }, "voltou à sugestão principal", { isSim });
+      }
+    });
+
+    // Primary CTA & Plano B
+    root.querySelector("#v27StartWalk")?.addEventListener("click", () => {
+      haptic(18);
+      if (!p) return;
+      session.setLocalPref({ walkMode: true });
+      if (meta.canEdit) {
         session.patchShared({ pin: p.id, step: "going" }, `indo para ${p.name}`, { isSim });
         if (isSim) sim.startWalk(kbPark, currentLand, p);
         else {
@@ -574,280 +1238,60 @@ export function mountParkLive(ctx) {
           const fallbackCoords = PARK_GPS_ANCHORS[kbPark?.id]?.lands?.[p.land];
           startRealWalkGps(liveItem?.lat ?? fallbackCoords?.[0], liveItem?.lng ?? fallbackCoords?.[1], p.name, false);
         }
-      };
-      root.querySelector("#vwQueue").onclick = () => {
-        haptic(22);
-        if (!p || !meta.canEdit) return;
-        stopWalkGps(); sim?.clearWalk?.();
-        if (!queuedOn) {
-          session.patchShared({ pin: p.id, step: "queued", queueStartAt: Date.now() }, `entrou na fila de ${p.name}`, { isSim });
-          showToast("Boa fila! Toque novamente ao sair.");
-        } else {
-          const nextLLs = p.isLightningLane && p.llWindow
-            ? (s.lightningLanes || []).map(ll => ll.id === p.llWindow.id ? { ...ll, used: true } : ll)
-            : s.lightningLanes;
-          realWalkMeters = null; avoid.clear(); previousId = null;
-          session.patchShared({
-            done: [...new Set([...s.done, p.id])],
-            land: p.land || s.land,
-            pin: null, step: "idle", crisis: null,
-            lightningLanes: nextLLs,
-          }, `concluiu ${p.name}`, { isSim });
-          if (isSim) sim.advanceMinutes((p.waitMin || 20) + (p.durationMin || 8), kb);
-          showToast("✓ Concluída! Próxima parada pronta.");
-        }
-      };
-      return;
-    }
-
-    const waits = items.map(i => i.wait).filter(Number.isFinite);
-    const avgW = waits.length ? waits.reduce((a, b) => a + b, 0) / waits.length : 34;
-    const crowdPct = Math.max(15, Math.min(95, Math.round((avgW / 80) * 100)));
-    const wx = getWeatherOfDay?.(currentDay);
-    const temp = wx ? Math.round(wx.max) : 24;
-
-    const mapPins = [];
-    const addPin = (it, forcePaused = false) => {
-      if (!it || mapPins.some(x => x.id === it.id)) return;
-      const kbId = it.kbRide?.id || findKbRide(kbPark, it.name)?.id;
-      const coords = (kbId && mapPreset.rides[kbId]) || mapPreset.lands[it.land] || { x: 50, y: 40 };
-      mapPins.push({
-        ...it, x: coords.x, y: coords.y,
-        isTarget: p && it.id === p.id,
-        paused: forcePaused || (isRain && it.kbRide?.weatherSensitive) || it.status === "DOWN",
-        covered: isRain && it.kbRide?.indoor,
-      });
-    };
-    if (!s.showOnlyGroup) {
-      if (p) addPin(p);
-      if (isRain) items.filter(i => i.kbRide?.weatherSensitive).slice(0, 2).forEach(i => addPin(i, true));
-      if (packet.backup) addPin(packet.backup);
-      items.filter(i => !i.done && !i.skip).slice(0, 4).forEach(i => addPin(i));
-    }
-    const shownPins = mapPins.slice(0, 4);
-    const baseMe = mapPreset.lands[currentLand] || mapPreset.me;
-    const targetPin = shownPins.find(x => x.isTarget) || shownPins[0];
-    const meCoords = (walkSim && targetPin) ? interpCoords(baseMe, targetPin, walkSim.progress) : baseMe;
-    const routeD = (!s.showOnlyGroup && targetPin) ? buildCurvePath(meCoords, targetPin) : "";
-
-    const groupPins = others.map((m, idx) => {
-      const base = (m.land && mapPreset.lands[m.land]) || mapPreset.lands[kbPark?.lands?.[(idx + 1) % (kbPark?.lands?.length || 1)]] || { x: 50, y: 50 };
-      const dx = (idx % 2 === 0 ? -3.5 : 3.5);
-      const dy = (idx % 3 - 1) * 3.2;
-      return { ...m, x: Math.max(10, Math.min(90, base.x + dx)), y: Math.max(12, Math.min(85, base.y + dy)) };
+      }
     });
 
-    const pillLabel = isRain ? "⛈ PIVÔ CHUVA" : p?.isLightningLane ? "⚡ LL ATIVA" : s.crisis === "tired_group" ? "😮‍💨 PAUSA" : s.crisis === "hungry_now" ? "🍔 ALMOÇO" : isSim ? `🧪 ${sim.getNowText()}` : "MODO ATIVO";
-    const ctaClass = (isRain || p?.isLightningLane) ? "vg-act-btn v16-cta-amber" : "vg-act-btn v16-cta";
-    const ctaText = isRain ? "→ Aceitar Pivô" : p?.isLightningLane ? "⚡ Ir para LL" : "→ Iniciar Live Walk";
-
-    root.innerHTML = `
-      <div class="vg ${isRain ? "vg-rain" : ""}">
-        ${renderSimDrawerHtml(isDisney)}
-        <header class="vg-top">
-          <div class="vg-top-row">
-            <div>
-              <div class="vg-brand">Voya • Agora · Parque</div>
-              <div class="vg-subline">
-                <select id="vgDay" aria-label="Dia da viagem">
-                  ${(allDays?.length ? allDays : days).map(d => {
-                    const pks = parkList(d);
-                    const lbl = pks.length ? `🎢 ${pks.join(" + ")}` : `📍 ${d.city || "Cidade"}`;
-                    return `<option value="${esc(d.id)}" ${d.id === currentDay.id ? "selected" : ""}>${esc(lbl)} · ${esc(shortDate(d.id))}</option>`;
-                  }).join("")}
-                </select>
-              </div>
-            </div>
-            <div class="vg-top-pills">
-              <button type="button" class="vg-walk-pill" id="vgWalkMode" title="Cartão tela cheia para caminhar">🚶 Modo Andar</button>
-              ${!isSim ? `<button type="button" class="vg-icon" id="vgStartSim" title="Ensaio Live em Brasília">🧪</button>` : ""}
-              <button type="button" class="vg-status-pill" id="vgToggle"><i></i>${pillLabel}</button>
-            </div>
-          </div>
-          ${renderCloudBarHtml(meta)}
-        </header>
-
-        <section class="vg-map-stage">
-          <img class="vg-map-img" src="${mapPreset.jpg}" alt="Mapa 3D do parque" onerror="this.onerror=null;this.src='${mapPreset.svg}'">
-          <div class="vg-map-fade-top"></div>
-          ${routeD ? `<svg class="vg-route-svg" viewBox="0 0 400 300" preserveAspectRatio="none">
-            <path class="vg-route-glow" d="${routeD}"/>
-            <path class="vg-route-line" d="${routeD}"/>
-          </svg>` : ""}
-          ${!s.showOnlyGroup ? `<div class="vg-me-dot" style="left:${meCoords.x}%;top:${meCoords.y}%" title="${esc(currentLand)}"></div>` : ""}
-
-          ${shownPins.map(pin => {
-            const shortName = pin.name.split(":")[0].replace(/^(Jurassic World|Harry Potter and the|Star Wars:|The Amazing Adventures of)\s*/i, "").slice(0, 22);
-            const cls = "vg-pin" + (pin.isTarget ? " active" : "") + (pin.paused ? " paused" : pin.covered ? " covered" : "");
-            return `<button type="button" class="${cls}" style="left:${pin.x}%;top:${pin.y}%" data-pin="${esc(pin.id)}">
-              <b>${pin.isLightningLane ? "⚡ " : ""}${esc(shortName)}: ${pin.paused ? "Pausada" : (pin.waitMin ?? pin.wait ?? "?") + " min"}</b>
-              ${pin.paused ? `<small>! Indisponível</small>` : pin.covered ? `<small>🏠 100% Coberta</small>` : ""}
-              ${pin.isTarget && !pin.paused ? `<span class="vg-pin-tag">${pin.isLightningLane ? "⚡ Janela LL Aberta" : "✓ Recomendado Agora"}</span>` : ""}
-            </button>`;
-          }).join("")}
-
-          ${groupPins.map(m => `
-            <div class="v18-person-pin" style="left:${m.x}%;top:${m.y}%;--pc:${esc(m.color)}" title="${esc(m.name)} · ${esc(m.land || "")} · ${esc(m.freshness)}">
-              <span class="v18-av">${esc((m.name || "?")[0].toUpperCase())}</span>
-              <span class="v18-plbl"><b>${esc(m.name)}</b><small>${esc(m.freshness)}</small></span>
-            </div>
-          `).join("")}
-
-          <button type="button" class="vg-gps-btn" style="bottom:94px" id="vgOnlyGrp" title="Mostrar só o grupo">${s.showOnlyGroup ? "🎢" : "👥"}</button>
-          <button type="button" class="vg-gps-btn" id="vgOpenGps" title="Mapa GPS Real" aria-label="Mapa GPS Real">⌖</button>
-          <div class="vg-map-fade-bot"></div>
-        </section>
-
-        <div class="vg-stack">
-          <section class="vg-clara-card ${p?.isLightningLane ? "ll-glow" : ""}" id="vgClaraCard" aria-live="polite">
-            <div class="vg-wave-row">
-              <div class="vg-avatar">
-                <img src="./assets/clara-avatar.jpg" alt="Clara, Guia IA" onerror="this.onerror=null;this.src='./assets/clara-avatar.svg'">
-              </div>
-              <div class="vg-who" style="flex:1">
-                <b>Clara (Guia IA) · ${temp}°C · ${crowdPct}%${closingMin ? ` · Fecha ${fmtMinutes(closingMin)}` : ""}</b>
-                <small>${rag.diag.remoteSelected.length ? "RAG Híbrido Ativo" : "RAG Tático Offline (0ms)"}${anchorMin ? ` · ⏰ ${esc(anchorLabel)} ${fmtMinutes(anchorMin)}` : ""}</small>
-              </div>
-            </div>
-
-            <div class="vg-speech">“${esc(lastText)}”</div>
-
-            <div class="vg-actions v18-text-actions">
-              <button type="button" class="${ctaClass}" data-act="go">${ctaText}</button>
-              <button type="button" class="vg-act-btn" data-act="other" ${meta.canEdit ? "" : "disabled"}>⇄ Trocar</button>
-              <button type="button" class="vg-act-btn" data-act="chat">💬 Clara</button>
-            </div>
-          </section>
-
-          ${packet.upcomingShow ? `
-            <div class="v19-insight-banner show">
-              <span>🎭 <b>${esc(packet.upcomingShow.name)}</b> às ${esc(packet.upcomingShow.timeText)} (em ${packet.upcomingShow.startsInMin} min)</span>
-            </div>` : ""}
-
-          ${packet.pacingHint ? `
-            <div class="v19-insight-banner pacing">
-              <span>💡 ${esc(packet.pacingHint.text)}</span>
-              ${meta.canEdit ? `<button type="button" data-crisis="${esc(packet.pacingHint.crisisAction)}">Ativar</button>` : ""}
-            </div>` : ""}
-
-          ${orlandoParkId ? `
-            <section class="v23-prof-strip ${parkProfile?.completed ? "ready" : "pending"}">
-              <div class="v23-ps-tx">
-                ${parkProfile?.completed
-                  ? `<b>✨ ${canAnswerQuiz ? "Experiência do Grupo" : "Estratégia do Grupo"} · ${esc((parkProfile.strategy?.tags || []).slice(0, 3).join(" · "))}</b><small>${esc(parkProfile.strategy?.openingMove || "")}</small>`
-                  : canAnswerQuiz
-                    ? `<b>✨ Personalize o dia do grupo em ${esc(kbPark?.name || parkName)}</b><small>5–6 toques rápidos (35s) — só você responde e o grupo inteiro acompanha</small>`
-                    : `<b>✨ Estratégia de ${esc(kbPark?.name || parkName)}</b><small>Aguardando o organizador responder (em grupo, apenas quem comprou responde)</small>`}
-              </div>
-              ${canAnswerQuiz
-                ? `<button type="button" id="vgProfileBtn">${parkProfile?.completed ? "Ver / Editar" : "Personalizar"}</button>`
-                : (parkProfile?.completed ? `<button type="button" id="vgProfileBtn">Ver estratégia</button>` : "")}
-            </section>` : ""}
-
-          <div class="vg-pills" aria-label="Atalhos de passes, crise e perfil">
-            ${isDisney ? `<button type="button" class="vg-pill ll-pill ${activeLLCount || llPanelOpen ? "on" : ""}" id="vgLLBtn">⚡ Lightning Lane${activeLLCount ? " (" + activeLLCount + ")" : ""}</button>` : ""}
-            <button type="button" class="vg-pill ${s.showOnlyGroup ? "on" : ""}" id="vgGrpPill">👥 Só o grupo${others.length ? " (" + others.length + ")" : ""}</button>
-            <button type="button" class="vg-pill crisis ${isRain ? "on" : ""}" data-crisis="rain_storm" ${meta.canEdit ? "" : "disabled"}>⛈ Chuva</button>
-            <button type="button" class="vg-pill crisis ${s.crisis === "tired_group" ? "on" : ""}" data-crisis="tired_group" ${meta.canEdit ? "" : "disabled"}>😮‍💨 Cansamos</button>
-            <button type="button" class="vg-pill crisis ${s.crisis === "hungry_now" ? "on" : ""}" data-crisis="hungry_now" ${meta.canEdit ? "" : "disabled"}>🍔 Almoçar</button>
-            <button type="button" class="vg-pill ${s.kids ? "on" : ""}" id="vgKids" ${meta.canEdit ? "" : "disabled"}>👶 Criança</button>
-            ${!isDisney ? `<button type="button" class="vg-pill ${s.singleRider ? "on" : ""}" id="vgSingle" ${meta.canEdit ? "" : "disabled"}>⚡ Single Rider</button>` : ""}
-            ${p && packet.status === "RECOMMEND" && meta.canEdit ? `<button type="button" class="vg-pill on" data-done-now>✓ Concluída</button>` : ""}
-          </div>
-
-          ${isDisney ? renderLLPanelHtml(s, nowMin, meta.canEdit) : ""}
-
-          ${s.pin && p && meta.canEdit ? `
-            <div class="v26-pin-undo">
-              <span>📌 Rota fixada em <b>${esc(p.name)}</b></span>
-              <button type="button" id="v26UndoPin">↺ Desfazer</button>
-            </div>` : ""}
-
-          ${packet.backup && p ? (() => {
-            const b = packet.backup;
-            const waitDiff = (Number.isFinite(b.waitMin) && Number.isFinite(p.waitMin)) ? (b.waitMin - p.waitMin) : null;
-            const walkDiff = (Number.isFinite(b.walkMin) && Number.isFinite(p.walkMin)) ? (b.walkMin - p.walkMin) : null;
-            const totalA = (p.waitMin ?? 25) + (p.walkMin ?? 5) + (p.durationMin ?? 8);
-            const totalB = (b.waitMin ?? 25) + (b.walkMin ?? 5) + (b.durationMin ?? 8);
-            const deltaChip = waitDiff !== null && waitDiff < 0
-              ? `${waitDiff} min fila`
-              : (walkDiff !== null && walkDiff < 0 ? `${walkDiff} min a pé` : (b.indoor ? "🏠 Coberto" : "Alternativa"));
-            const fmtMargin = m => Number.isFinite(m) ? (m >= 0 ? `+${m} min folga` : `sem folga`) : "";
-            return `
-            <section class="vg-planb v26-planb ${planBOpen ? "open" : ""}">
-              <div class="v26-pb-head">
-                <div class="v26-pb-meta">
-                  <b>Plano B <span class="vg-planb-tag">${esc(deltaChip)}</span></b>
-                  <small>${esc(b.name)} · ${b.waitMin ?? "?"} min fila · ${b.walkMin ?? "?"} min a pé</small>
-                </div>
-                <button type="button" class="v26-pb-tog" id="v26TogglePlanB" aria-expanded="${planBOpen}">${planBOpen ? "Fechar ▴" : "Comparar ▾"}</button>
-              </div>
-              ${planBOpen ? `
-                <div class="v26-cmp-grid" aria-label="Comparação entre opção atual e Plano B">
-                  <div class="v26-cmp-col cur">
-                    <span class="v26-cmp-k">Atual</span>
-                    <b>${esc(p.name)}</b>
-                    <small class="v26-cmp-land">${esc(p.land || parkName)}</small>
-                    <div class="v26-cmp-kv"><span>Fila</span><strong>${Number.isFinite(p.waitMin) ? p.waitMin + " min" : "—"}</strong></div>
-                    <div class="v26-cmp-kv"><span>Caminhada</span><strong>${Number.isFinite(p.walkMin) ? p.walkMin + " min" : "—"}</strong></div>
-                    <div class="v26-cmp-kv"><span>Saída est.</span><strong>${esc(p.finishTime || "—")}</strong></div>
-                    ${Number.isFinite(p.marginToAnchorMin) ? `<div class="v26-cmp-kv"><span>Antes reserva</span><strong>${esc(fmtMargin(p.marginToAnchorMin))}</strong></div>` : ""}
-                  </div>
-                  <div class="v26-cmp-col alt">
-                    <span class="v26-cmp-k">Plano B${b.indoor ? " · 🏠" : ""}</span>
-                    <b>${esc(b.name)}</b>
-                    <small class="v26-cmp-land">${esc(b.land || parkName)}</small>
-                    <div class="v26-cmp-kv ${waitDiff !== null && waitDiff < 0 ? "win" : ""}"><span>Fila</span><strong>${Number.isFinite(b.waitMin) ? b.waitMin + " min" : "—"}</strong></div>
-                    <div class="v26-cmp-kv ${walkDiff !== null && walkDiff < 0 ? "win" : ""}"><span>Caminhada</span><strong>${Number.isFinite(b.walkMin) ? b.walkMin + " min" : "—"}</strong></div>
-                    <div class="v26-cmp-kv ${totalB < totalA ? "win" : ""}"><span>Saída est.</span><strong>${esc(b.finishTime || "—")}</strong></div>
-                    ${Number.isFinite(b.marginToAnchorMin) ? `<div class="v26-cmp-kv ${Number.isFinite(p.marginToAnchorMin) && b.marginToAnchorMin > p.marginToAnchorMin ? "win" : ""}"><span>Antes reserva</span><strong>${esc(fmtMargin(b.marginToAnchorMin))}</strong></div>` : ""}
-                  </div>
-                </div>
-                <div class="v26-cmp-acts">
-                  <button type="button" class="v26-use-pb" data-use-planb="${esc(b.id)}" ${meta.canEdit ? "" : "disabled"}>✓ Usar Plano B</button>
-                  <button type="button" class="v26-keep-cur" id="v26KeepCur">Manter atual</button>
-                </div>` : ""}
-            </section>`;
-          })() : ""}
-
-          <details class="vg-drawer">
-            <summary><span>🧠 Raciocínio da Clara (Engine 3.0 + RAG)</span><span>▾</span></summary>
-            <ul style="margin:8px 0 0;padding-left:18px;display:grid;gap:4px">
-              ${packet.reasons.map(r => `<li>${esc(r)}</li>`).join("")}
-              ${rag.local.tips.map(t => `<li><b>RAG Local:</b> ${esc(t)}</li>`).join("")}
-              ${rag.remoteMatches.map(m => `<li><b>Acervo Voya (${Math.round(m.score * 100)}%):</b> ${esc(m.text)}</li>`).join("")}
-            </ul>
-            <div class="vg-tags">${packet.ragTags.map(t => `<span>#${esc(t)}</span>`).join("")}</div>
-          </details>
-
-          <details class="vg-drawer">
-            <summary><span>📋 Roteiro do parque (${s.done.length}/${sourceRows.length} feitas)</span><span>▾</span></summary>
-            <div style="margin-top:8px">
-              ${sourceRows.map(r => {
-                const done = s.done.includes(r.id), skip = s.skip.includes(r.id);
-                return `<div class="vg-plan-item ${done ? "done" : ""}">
-                  <div><b>${done ? "✓ " : skip ? "– " : ""}${esc(r.txt)}</b></div>
-                  ${meta.canEdit ? `<button type="button" data-toggle="${esc(r.id)}">${done ? "Desfazer" : skip ? "Incluir" : "Pular"}</button>` : ""}
-                </div>`;
-              }).join("")}
-            </div>
-            <div class="vg-tools">
-              <button type="button" class="vg-tool" id="vgChatBtn">💬 Park Strategist</button>
-              <button type="button" class="vg-tool" id="vgSimBtn2">🧪 ${isSim ? "Desligar Ensaio" : "Ensaio Live"}</button>
-              <button type="button" class="vg-tool" id="vgLabBtn">⚙ Park Lab</button>
-              <button type="button" class="vg-tool" id="vgGpsBtn2">🗺 GPS Real</button>
-            </div>
-          </details>
-        </div>
-      </div>
-      <section id="pxMapOverlay" hidden><div class="pxMapTop"><b>Mapa GPS do parque</b><button id="pxMapClose">Fechar ×</button></div><div id="pxMap"></div></section>
-    `;
-
-    bindSimDrawer(root, p);
-    root.querySelector("#vgDay").onchange = e => onSelectDay(e.target.value);
-    root.querySelector("#vgWalkMode").onclick = () => { haptic(); session.setLocalPref({ walkMode: true }); };
-    root.querySelector("#vgProfileBtn")?.addEventListener("click", () => {
+    root.querySelector("#v27TogglePlanB")?.addEventListener("click", () => {
       haptic();
+      planBOpen = !planBOpen;
+      render();
+    });
+    root.querySelector("#v27KeepCur")?.addEventListener("click", () => {
+      haptic(8);
+      planBOpen = false;
+      render();
+    });
+    root.querySelector("[data-use-planb]")?.addEventListener("click", e => {
+      haptic(16);
+      const bid = e.currentTarget.dataset.usePlanb;
+      if (!bid || !meta.canEdit) return;
+      planBOpen = false;
+      session.patchShared({ active: true, pin: bid, prevPin: p?.id || null, step: "idle" }, "trocou para Plano B", { isSim });
+      showToast("Trocado para o Plano B");
+    });
+
+    // Empty / Closed states
+    root.querySelector("#v27GoTomorrow")?.addEventListener("click", () => {
+      haptic();
+      if (tomorrowDay) onSelectDay(tomorrowDay.id);
+    });
+    root.querySelector("#v27OpenRotBtn")?.addEventListener("click", () => { haptic(); onOpenRoteiro?.(); });
+    root.querySelector("#v27HeroPlans")?.addEventListener("click", () => { haptic(); changePlansOpen = true; render(); });
+    root.querySelector("#v27FocusRoteiro")?.addEventListener("click", () => {
+      haptic();
+      const dr = root.querySelector("#v27RoteiroDrawer");
+      if (dr) { dr.open = true; dr.scrollIntoView({ behavior: "smooth", block: "start" }); }
+    });
+
+    // Utilities: Map, Change Plans, Clara, Pacing, Profile
+    root.querySelector("#v27OpenMap").onclick = () => {
+      haptic();
+      if (mapPreset) {
+        mapSheetOpen = true;
+        render();
+      } else {
+        openMapOverlay(root, currentDay, p?.name || "");
+      }
+    };
+    root.querySelector("#v27OpenPlans").onclick = () => { haptic(); changePlansOpen = true; render(); };
+    root.querySelector("#v27AskClara").onclick = () => { haptic(); openConcierge(kbPark?.name || parkName); };
+    root.querySelector("[data-pacing-act]")?.addEventListener("click", e => {
+      haptic();
+      const act = e.currentTarget.dataset.pacingAct;
+      session.patchShared({ crisis: act, pin: null }, "ajustou ritmo", { isSim });
+    });
+
+    const openQuizFlow = () => {
       if (!orlandoParkId) return;
       if (!canAnswerQuiz && !parkProfile?.completed) return;
       openParkQuizModal({
@@ -857,22 +1301,15 @@ export function mountParkLive(ctx) {
         tripId, uid: myUid, meName, readOnly: !canAnswerQuiz, db, fs,
         onComplete: prof => {
           parkProfile = prof;
-          showToast("✨ Estratégia aplicada para todo o grupo!");
+          showToast("Estratégia aplicada para todo o grupo");
           render();
         },
         onSkip: prof => { parkProfile = prof; render(); },
       });
-    });
-    root.querySelector("#vgStartSim")?.addEventListener("click", () => { haptic(); sim.setActive(true, kb, parkName, tripPeople(), myUid); });
-    root.querySelector("#vgSimBtn2").onclick = () => { haptic(); sim.setActive(!isSim, kb, parkName, tripPeople(), myUid); };
-    root.querySelector("#vgOnlyGrp").onclick = () => { haptic(); session.setLocalPref({ showOnlyGroup: !s.showOnlyGroup }); };
-    root.querySelector("#vgGrpPill").onclick = () => { haptic(); session.setLocalPref({ showOnlyGroup: !s.showOnlyGroup }); };
-    root.querySelector("#v19ToggleLock")?.addEventListener("click", () => {
-      haptic();
-      const nextLock = !s.leaderOnly;
-      session.patchShared({ leaderOnly: nextLock }, nextLock ? "ativou trava de organizador" : "liberou edição para o grupo", { isSim: false });
-      showToast(nextLock ? "🔒 Trava ativa: só você edita a sessão" : "🔓 Edição liberada para todo o grupo");
-    });
+    };
+    root.querySelector("#vgProfileBtn")?.addEventListener("click", () => { haptic(); openQuizFlow(); });
+
+    // Lightning Lane bindings
     root.querySelector("#vgLLBtn")?.addEventListener("click", () => { haptic(); llPanelOpen = !llPanelOpen; render(); });
     root.querySelector("#v19CloseLL")?.addEventListener("click", () => { llPanelOpen = false; render(); });
     root.querySelector("#v19LLStart")?.addEventListener("change", e => {
@@ -890,90 +1327,29 @@ export function mountParkLive(ctx) {
       }
       const ll = { id: "ll-" + Date.now().toString(36), rideName, startMin, endMin, type, used: false };
       session.patchShared({ lightningLanes: [...(s.lightningLanes || []), ll], pin: null }, `adicionou LL de ${rideName}`, { isSim });
-      showToast(`⚡ Lightning Lane salva: ${rideName}`);
+      showToast(`Lightning Lane salva: ${rideName}`);
     });
     root.querySelectorAll("[data-lluse]").forEach(btn => {
       btn.onclick = () => {
         haptic(16);
-        const id = btn.dataset.lluse;
-        const nextLLs = (s.lightningLanes || []).map(ll => ll.id === id ? { ...ll, used: true } : ll);
+        const nextLLs = (s.lightningLanes || []).map(ll => ll.id === btn.dataset.lluse ? { ...ll, used: true } : ll);
         session.patchShared({ lightningLanes: nextLLs }, "usou Lightning Lane", { isSim });
       };
     });
     root.querySelectorAll("[data-lldel]").forEach(btn => {
       btn.onclick = () => {
         haptic();
-        const id = btn.dataset.lldel;
-        const nextLLs = (s.lightningLanes || []).filter(ll => ll.id !== id);
+        const nextLLs = (s.lightningLanes || []).filter(ll => ll.id !== btn.dataset.lldel);
         session.patchShared({ lightningLanes: nextLLs }, "removeu Lightning Lane", { isSim });
       };
     });
 
-    root.querySelector("#vgToggle").onclick = () => {
-      haptic();
-      if (s.crisis) session.patchShared({ crisis: null }, "encerrou alerta", { isSim });
-      else if (!isSim) refreshLive();
-    };
-    root.querySelector("#vgOpenGps").onclick = () => openMapOverlay(root, currentDay, lastPacket?.primary?.name || "");
-    root.querySelector("#vgGpsBtn2").onclick = () => openMapOverlay(root, currentDay, lastPacket?.primary?.name || "");
-    root.querySelector("#vgChatBtn").onclick = () => openConcierge(kbPark?.name || parkName);
-    root.querySelector("#vgLabBtn").onclick = () => openLab();
-    root.querySelector("#vgKids")?.addEventListener("click", () => { haptic(); session.patchShared({ kids: !s.kids }, "ajustou perfil criança", { isSim }); });
-    root.querySelector("#vgSingle")?.addEventListener("click", () => { haptic(); session.patchShared({ singleRider: !s.singleRider }, "ajustou Single Rider", { isSim }); });
-    root.querySelector("[data-done-now]")?.addEventListener("click", () => {
-      haptic(18);
-      if (!lastPacket?.primary) return;
-      const pr = lastPacket.primary;
-      const nextLLs = pr.isLightningLane && pr.llWindow
-        ? (s.lightningLanes || []).map(ll => ll.id === pr.llWindow.id ? { ...ll, used: true } : ll)
-        : s.lightningLanes;
-      avoid.clear(); previousId = null;
-      session.patchShared({
-        done: [...new Set([...s.done, pr.id])],
-        land: pr.land || s.land,
-        pin: null, step: "idle", crisis: null,
-        lightningLanes: nextLLs,
-      }, `concluiu ${pr.name}`, { isSim });
-      if (isSim) sim.advanceMinutes((pr.waitMin || 20) + (pr.durationMin || 8), kb);
-      showToast("Concluída: " + pr.name);
-    });
-    root.querySelectorAll("[data-crisis]").forEach(btn => {
-      btn.onclick = () => {
-        haptic();
-        const nextC = s.crisis === btn.dataset.crisis ? null : btn.dataset.crisis;
-        session.patchShared({ crisis: nextC, pin: null }, nextC ? "ativou pivô" : "encerrou pivô", { isSim });
-      };
-    });
-    root.querySelector("#v26TogglePlanB")?.addEventListener("click", () => {
-      haptic();
-      planBOpen = !planBOpen;
-      render();
-    });
-    root.querySelector("#v26KeepCur")?.addEventListener("click", () => {
-      haptic(8);
-      planBOpen = false;
-      render();
-    });
-    root.querySelector("[data-use-planb]")?.addEventListener("click", e => {
-      haptic(16);
-      const bid = e.currentTarget.dataset.usePlanb;
-      if (!bid || !meta.canEdit) return;
-      planBOpen = false;
-      session.patchShared({ active: true, pin: bid, step: "idle" }, "trocou para Plano B", { isSim });
-      showToast("⇄ Trocado para o Plano B (use Desfazer para voltar)");
-    });
-    root.querySelector("#v26UndoPin")?.addEventListener("click", () => {
-      haptic(12);
-      avoid.clear();
-      previousId = null;
-      session.patchShared({ pin: null, step: "idle" }, "voltou para sugestão da Clara", { isSim });
-      showToast("↺ Voltando à sugestão principal da Clara");
-    });
+    // Roteiro drawer actions
     root.querySelectorAll("[data-pin]").forEach(btn => {
       btn.onclick = () => {
         haptic();
-        planBOpen = false;
-        session.patchShared({ active: true, pin: btn.dataset.pin, step: "idle" }, "fixou destino", { isSim });
+        planBOpen = false; mapSheetOpen = false;
+        session.patchShared({ active: true, pin: btn.dataset.pin, prevPin: p?.id || null, step: "idle" }, "escolheu destino", { isSim });
       };
     });
     root.querySelectorAll("[data-toggle]").forEach(btn => {
@@ -984,33 +1360,112 @@ export function mountParkLive(ctx) {
         if (done.includes(id)) done = done.filter(x => x !== id);
         else if (skip.includes(id)) skip = skip.filter(x => x !== id);
         else skip.push(id);
-        session.patchShared({ done, skip, pin: s.pin === id ? null : s.pin }, "atualizou lista do dia", { isSim });
+        session.patchShared({ done, skip, pin: s.pin === id ? null : s.pin }, "atualizou roteiro do parque", { isSim });
       };
     });
-    root.querySelector("#vgClaraCard").onclick = e => {
-      const act = e.target.closest("[data-act]")?.dataset.act;
-      if (!act) return;
-      haptic();
-      if (act === "chat") openConcierge(kbPark?.name || parkName);
-      else if (act === "other") {
-        if (!meta.canEdit) return showToast("🔒 Somente o organizador pode trocar a rota agora.");
-        if (lastPacket?.primary) avoid.add(lastPacket.primary.id);
-        previousId = null; sim?.clearWalk?.();
-        session.patchShared({ pin: null, step: "idle" }, "pediu nova opção", { isSim });
-        showToast("Clara recalculou uma nova opção");
-      } else if (act === "go" && lastPacket?.primary) {
-        session.setLocalPref({ walkMode: true });
-        if (meta.canEdit) {
-          session.patchShared({ pin: lastPacket.primary.id, step: "going" }, `indo para ${lastPacket.primary.name}`, { isSim });
-          if (isSim) sim.startWalk(kbPark, currentLand, lastPacket.primary);
-          else {
-            const liveItem = matchLive(lastPacket.primary.name);
-            const fallbackCoords = PARK_GPS_ANCHORS[kbPark?.id]?.lands?.[lastPacket.primary.land];
-            startRealWalkGps(liveItem?.lat ?? fallbackCoords?.[0], liveItem?.lng ?? fallbackCoords?.[1], lastPacket.primary.name, false);
-          }
-        }
+    root.querySelector("[data-done-now]")?.addEventListener("click", () => {
+      haptic(18);
+      if (!p) return;
+      const nextLLs = p.isLightningLane && p.llWindow
+        ? (s.lightningLanes || []).map(ll => ll.id === p.llWindow.id ? { ...ll, used: true } : ll)
+        : s.lightningLanes;
+      avoid.clear(); previousId = null;
+      session.patchShared({
+        done: [...new Set([...s.done, p.id])],
+        land: p.land || s.land,
+        pin: null, prevPin: null, step: "idle", crisis: null,
+        lightningLanes: nextLLs,
+      }, `concluiu ${p.name}`, { isSim });
+      if (isSim) sim.advanceMinutes((p.waitMin || 20) + (p.durationMin || 8), kb);
+      showToast(`Concluída: ${p.name}`);
+    });
+
+    // Modal: Mudar planos
+    root.querySelector("#v27PlansBd")?.addEventListener("click", e => {
+      if (e.target.id === "v27PlansBd" || e.target.closest("[data-close-plans]")) {
+        changePlansOpen = false; render();
       }
-    };
+    });
+    root.querySelectorAll("[data-plan-act]").forEach(btn => {
+      btn.onclick = () => {
+        haptic(14);
+        const act = btn.dataset.planAct;
+        changePlansOpen = false;
+        if (act === "ride_closed") {
+          if (p) {
+            avoid.add(p.id);
+            previousId = null;
+            session.patchShared({ pin: null, prevPin: null, step: "idle", crisis: "ride_down" }, `pulou ${p.name} (fechada)`, { isSim });
+            showToast(`${p.name} pulada — recalculando próxima opção`);
+          }
+          return;
+        }
+        const nextC = s.crisis === act ? null : act;
+        session.patchShared({ crisis: nextC, pin: null, step: "idle" }, nextC ? "mudou planos" : "voltou ao plano normal", { isSim });
+      };
+    });
+    root.querySelector("#v27PlanKids")?.addEventListener("click", () => {
+      haptic();
+      session.patchShared({ kids: !s.kids }, "ajustou filtro infantil", { isSim });
+    });
+    root.querySelector("#v27PlanSingle")?.addEventListener("click", () => {
+      haptic();
+      session.patchShared({ singleRider: !s.singleRider }, "ajustou Single Rider", { isSim });
+    });
+    root.querySelector("#v27PlanGroup")?.addEventListener("click", () => {
+      haptic();
+      changePlansOpen = false;
+      if (mapPreset) {
+        session.setLocalPref({ showOnlyGroup: true });
+        mapSheetOpen = true;
+        render();
+      } else {
+        openMapOverlay(root, currentDay, p?.name || "");
+      }
+    });
+    root.querySelector("#v27ClearCrisis")?.addEventListener("click", () => {
+      haptic();
+      changePlansOpen = false;
+      session.patchShared({ crisis: null, pin: null }, "voltou ao plano normal", { isSim });
+    });
+
+    // Modal: Ajustes do parque
+    root.querySelector("#v27SettingsBd")?.addEventListener("click", e => {
+      if (e.target.id === "v27SettingsBd" || e.target.closest("[data-close-settings]")) {
+        settingsOpen = false; render();
+      }
+    });
+    root.querySelector("#v27SetQuiz")?.addEventListener("click", () => {
+      haptic(); settingsOpen = false; render(); openQuizFlow();
+    });
+    root.querySelector("#v27SetLock")?.addEventListener("click", () => {
+      haptic();
+      const nextLock = !s.leaderOnly;
+      session.patchShared({ leaderOnly: nextLock }, nextLock ? "ativou trava de organizador" : "liberou edição para o grupo", { isSim: false });
+      showToast(nextLock ? "Somente o organizador edita" : "Todos do grupo podem editar");
+    });
+    root.querySelector("#v27SetSim")?.addEventListener("click", () => {
+      haptic(); settingsOpen = false;
+      sim.setActive(!isSim, kb, parkName, tripPeople(), myUid);
+    });
+    root.querySelector("#v27SetLab")?.addEventListener("click", () => {
+      haptic(); settingsOpen = false; openLab();
+    });
+
+    // Modal: Mapa sob demanda
+    root.querySelector("#v27MapBd")?.addEventListener("click", e => {
+      if (e.target.id === "v27MapBd" || e.target.closest("[data-close-map]")) {
+        mapSheetOpen = false; render();
+      }
+    });
+    root.querySelector("#v27OpenRealGps")?.addEventListener("click", () => {
+      haptic(); mapSheetOpen = false; render();
+      openMapOverlay(root, currentDay, p?.name || "");
+    });
+    root.querySelector("#v27MapOnlyGrp")?.addEventListener("click", () => {
+      haptic();
+      session.setLocalPref({ showOnlyGroup: !s.showOnlyGroup });
+    });
   }
 
   async function refreshLive() {
@@ -1035,6 +1490,9 @@ export function mountParkLive(ctx) {
 
   render();
   if (isToday() && !sim?.isActive?.()) refreshLive();
+  else if (!sim?.isActive?.() && getClosingMin) {
+    getClosingMin(parkName, currentDay.id).then(m => { if (alive() && Number.isFinite(m)) { realClosingMin = m; render(); } }).catch(() => {});
+  }
 
   if (orlandoParkId && !quizAutoPrompted) {
     quizAutoPrompted = true;
@@ -1052,8 +1510,8 @@ export function mountParkLive(ctx) {
         parkProfile = cloudProf;
         render();
       }
-      // Em grupo, SOMENTE o organizador/comprador recebe o questionário para responder
-      if (canAnswerQuiz && (!parkProfile || (!parkProfile.completed && !parkProfile.skipped))) {
+      // P2: Só abre o questionário automaticamente ANTES da visita — nunca interrompe quem já está no parque!
+      if (!isToday() && canAnswerQuiz && (!parkProfile || (!parkProfile.completed && !parkProfile.skipped))) {
         openParkQuizModal({
           parkId: orlandoParkId,
           existingProfile: parkProfile,
@@ -1061,7 +1519,7 @@ export function mountParkLive(ctx) {
           tripId, uid: myUid, meName, readOnly: false, db, fs,
           onComplete: prof => {
             parkProfile = prof;
-            showToast("✨ Estratégia aplicada para todo o grupo!");
+            showToast("Estratégia aplicada para todo o grupo");
             render();
           },
           onSkip: prof => {
@@ -1071,8 +1529,5 @@ export function mountParkLive(ctx) {
         });
       }
     });
-  }
-  else if (!sim?.isActive?.() && getClosingMin) {
-    getClosingMin(parkName, currentDay.id).then(m => { if (alive() && Number.isFinite(m)) { realClosingMin = m; render(); } }).catch(() => {});
   }
 }

@@ -11,6 +11,7 @@ export const DEFAULT_SHARED_STATE = {
   skip: [],
   active: true,
   pin: null,
+  prevPin: null,
   land: null,
   step: "idle", // idle | going | arrived | queued
   queueStartAt: 0,
@@ -38,6 +39,7 @@ function sanitizeShared(raw = {}) {
     skip: Array.isArray(raw.skip) ? [...new Set(raw.skip.filter(Boolean))] : [],
     active: raw.active !== false,
     pin: raw.pin || null,
+    prevPin: raw.prevPin || null,
     land: raw.land || null,
     step: ["idle", "going", "arrived", "queued"].includes(raw.step) ? raw.step : "idle",
     queueStartAt: Number(raw.queueStartAt) || 0,

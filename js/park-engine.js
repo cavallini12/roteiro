@@ -1,9 +1,9 @@
 /* =========================================================
-   VOYA DECISION ENGINE 3.0 — Determinístico + Auditável (IA: 0)
-   - Suporte a Disney Lightning Lane (Multi Pass / Single Pass)
-   - Proteção de reservas da agenda real e fechamento do parque
-   - Detecção de próximos shows ao vivo e sugestão de pausa/almoço
-   - 100% compatível com chamadas anteriores (Simulador v2 / Mapa)
+   VOYA DECISION ENGINE 4.0 (v27.0.0) — Determinístico e Honesto
+   - Classificação estrita: separa atrações de refeições, reservas e logística
+   - Transparência de fonte: "live" | "estimate" | "unknown" (nunca inventa saída exata sem fila)
+   - Relógio do próximo compromisso: calcula walkToAnchor, chegada e folga exata
+   - Suporte a Disney Lightning Lane (Multi/Single Pass), fechamento e perfil Voya
    ========================================================= */
 export const normParkText = s =>
   String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -33,7 +33,30 @@ export function findKbRide(kbPark, rideName) {
   ) || null;
 }
 
-export function walkMinutes(kbPark, fromLand, toLand, fallbackSame = 4, fallbackOther = 10) {
+/**
+ * Separa atrações reais de refeições, reservas, logística e espetáculos genéricos.
+ * Garante que "Pausa para almoço" ou "Saída do parque" NUNCA sejam recomendadas como atração.
+ */
+export function classifyParkActivity(txt = "", kbPark = null) {
+  if (!txt || !String(txt).trim()) return "logistics";
+  if (kbPark && findKbRide(kbPark, txt)) return "ride";
+  const plain = String(txt).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  if (/\b(almoco|jantar|lanche|cafe da manha|pausa para almoco|pausa|descanso|restaurante|refeicao|comer|table service|dining|lounge|cantina)\b/.test(plain)) {
+    return "dining";
+  }
+  if (/\b(chegada|entrada|saida|retorno|estacionamento|transporte|uber|onibus|monorail|ferry|hotel|check-?in|check-?out|voo|aeroporto|encontro|reuniao)\b/.test(plain)) {
+    return "logistics";
+  }
+  if (/\b(espetaculo noturno|fogos|fireworks|parada|desfile|happily ever after|fantasmic|luminous|cinesational|starlight)\b/.test(plain)) {
+    return "show";
+  }
+  if (/^(world showcase|celestial park|seuss landing|trilhas de animais)$/i.test(plain.trim())) {
+    return "area";
+  }
+  return "ride";
+}
+
+export function walkMinutes(kbPark, fromLand, toLand, fallbackSame = 4, fallbackOther = 9) {
   if (!fromLand || !toLand) return null;
   if (fromLand === toLand) return kbPark?.walkMatrix?.[fromLand]?.[toLand] ?? fallbackSame;
   const m = kbPark?.walkMatrix?.[fromLand]?.[toLand];
@@ -45,6 +68,7 @@ export function typicalWaitForHour(kbRide, nowMin) {
   const hr = Math.max(8, Math.min(21, Math.floor(nowMin / 60)));
   if (Number.isFinite(kbRide.waitCurve[String(hr)])) return kbRide.waitCurve[String(hr)];
   const keys = Object.keys(kbRide.waitCurve).map(Number).sort((a, b) => a - b);
+  if (!keys.length) return null;
   const nearest = keys.reduce((best, k) => Math.abs(k - hr) < Math.abs(best - hr) ? k : best, keys[0]);
   return kbRide.waitCurve[String(nearest)] ?? null;
 }
@@ -63,8 +87,8 @@ export function parseHHMM(str) {
 }
 
 /**
- * Extrai compromissos com horário da agenda real do dia (ex.: Almoço 12:30, Reserva 19:00)
- * Ignora itens já marcados como done ou muito no passado.
+ * Extrai o próximo compromisso com horário marcado da agenda real do dia
+ * (ex.: 10:15 Space Mountain, 12:30 Almoço reservado, 15:00 Encontro do grupo).
  */
 export function extractNextAgendaAnchor(agenda = [], nowMin = 600, kbPark = null) {
   if (!Array.isArray(agenda) || !agenda.length) return null;
@@ -74,11 +98,14 @@ export function extractNextAgendaAnchor(agenda = [], nowMin = 600, kbPark = null
       const min = parseHHMM(x.t);
       const kbRide = kbPark ? findKbRide(kbPark, x.txt) : null;
       const landMatch = (kbPark?.lands || []).find(l => normParkText(x.txt).includes(normParkText(l)));
+      const kind = classifyParkActivity(x.txt, kbPark);
       return {
         min,
+        timeText: fmtMinutes(min),
         label: x.txt || "Compromisso agendado",
         land: kbRide?.land || landMatch || null,
-        isMeal: /almo[cç]o|jantar|caf[eé]|restaurante|reserva|table|dining/i.test(x.txt || ""),
+        kind,
+        isMeal: kind === "dining" || /almo[cç]o|jantar|caf[eé]|restaurante|reserva|table|dining/i.test(x.txt || ""),
       };
     })
     .filter(x => Number.isFinite(x.min) && x.min >= nowMin - 5)
@@ -110,7 +137,10 @@ export function evaluateParkDecision({
     weather === "alert" ? "safety_alert" :
     crisis || (weather === "rain" ? "rain_storm" : weather === "heat" ? "high_heat" : null);
 
-  // Próximo show relevante (10 a 60 min à frente) — informativo sem travar a decisão
+  const anchorInfo = Number.isFinite(anchorMin)
+    ? { min: anchorMin, timeText: fmtMinutes(anchorMin), label: anchorLabel, land: anchorLand || null }
+    : null;
+
   const upcomingShow = (shows || [])
     .filter(sh => sh && Number.isFinite(sh.startMin) && sh.startMin > nowMin + 8 && sh.startMin <= nowMin + 60)
     .sort((a, b) => a.startMin - b.startMin)[0] || null;
@@ -125,8 +155,8 @@ export function evaluateParkDecision({
   if (weather === "alert") {
     return {
       status: "SAFETY_STOP", urgency: "URGENT", crisis: "safety_alert",
-      primary: null, backup: null, excluded: [], upcomingShow: showMeta, pacingHint: null,
-      reasons: ["Alerta oficial de segurança ativo — siga a orientação dos funcionários do parque."],
+      primary: null, backup: null, excluded: [], upcomingShow: showMeta, pacingHint: null, anchorInfo,
+      reasons: ["Alerta oficial de segurança ativo — procure abrigo e siga os funcionários do parque."],
       ragTags: [`park:${kbPark?.id || "generic"}`, "crisis:safety", "official:alert"],
     };
   }
@@ -134,18 +164,17 @@ export function evaluateParkDecision({
   if (Number.isFinite(closingMin) && nowMin >= closingMin) {
     return {
       status: "PARK_CLOSED", urgency: "NORMAL", crisis: null,
-      primary: null, backup: null, excluded: [], upcomingShow: showMeta, pacingHint: null,
-      reasons: [`O parque encerrou o expediente às ${fmtMinutes(closingMin)}. Hora de planejar a saída sem tumulto.`],
+      primary: null, backup: null, excluded: [], upcomingShow: showMeta, pacingHint: null, anchorInfo,
+      closingMin,
+      reasons: [`O parque encerrou às ${fmtMinutes(closingMin)}. Hora de planejar a saída com calma.`],
       ragTags: [`park:${kbPark?.id || "generic"}`, "timing:closing"],
     };
   }
 
-  // Normaliza janelas de Lightning Lane válidas (não usadas e ainda não vencidas)
   const validLLs = (lightningLanes || [])
     .filter(ll => ll && !ll.used && Number.isFinite(ll.startMin) && Number.isFinite(ll.endMin) && ll.endMin > nowMin + 5)
     .sort((a, b) => a.startMin - b.startMin);
 
-  // LL futura próxima (abre em > 10 min e <= 65 min): atua como âncora protetora
   const upcomingLL = validLLs.find(ll => ll.startMin > nowMin + 10 && ll.startMin <= nowMin + 65) || null;
   const upcomingLLRide = upcomingLL ? findKbRide(kbPark, upcomingLL.rideName) : null;
   const upcomingLLLand = upcomingLLRide?.land || null;
@@ -159,14 +188,17 @@ export function evaluateParkDecision({
         status: "ANCHOR_SOON", urgency: "URGENT", crisis: "anchor_soon",
         primary: {
           id: "anchor", name: anchorLabel, land: anchorLand || currentLand || "Parque",
-          walkMin: walkAnchor, waitMin: 0, durationMin: 45,
+          walkMin: walkAnchor, waitMin: 0, waitSource: "live", durationMin: 45,
           arrivalTime: fmtMinutes(nowMin + walkAnchor),
+          finishTime: fmtMinutes(nowMin + walkAnchor + 45),
+          walkToAnchor: 0,
+          anchorArrivalTime: fmtMinutes(nowMin + walkAnchor),
           marginToAnchorMin: Math.max(0, minsLeft - walkAnchor),
         },
-        backup: null, excluded: [], upcomingShow: showMeta, pacingHint: null,
+        backup: null, excluded: [], upcomingShow: showMeta, pacingHint: null, anchorInfo,
         reasons: [
           `Faltam ${Math.max(0, minsLeft)} min para ${anchorLabel} (${fmtMinutes(anchorMin)}).`,
-          `Deslocamento estimado de ${walkAnchor} min preservando margem de segurança.`,
+          `Caminhada estimada de ${walkAnchor} min preservando margem de segurança.`,
         ],
         ragTags: [`park:${kbPark?.id || "generic"}`, "anchor:protect"],
       };
@@ -176,35 +208,47 @@ export function evaluateParkDecision({
   if (effectiveCrisis === "hungry_now" && kbPark?.diningSpots) {
     const spot = kbPark.diningSpots[currentLand] || Object.values(kbPark.diningSpots)[0];
     if (spot) {
+      const waitEst = spot.mobileOrder ? 10 : 20;
+      const walkEst = 4;
+      const durEst = 35;
+      const walkToAnchor = Number.isFinite(anchorMin) ? (walkMinutes(kbPark, currentLand, anchorLand || currentLand) ?? 6) : null;
+      const totalEat = walkEst + waitEst + durEst;
       return {
         status: "DINING_PIVOT", urgency: "NORMAL", crisis: "hungry_now",
         primary: {
           id: "dining_now", name: spot.name,
           land: currentLand || Object.keys(kbPark.diningSpots)[0],
-          walkMin: 4, waitMin: spot.mobileOrder ? 10 : 20, durationMin: 35,
+          walkMin: walkEst, waitMin: waitEst, waitSource: "estimate", durationMin: durEst,
           indoor: !!spot.ac, mobileOrder: !!spot.mobileOrder, diningTip: spot.tip,
+          arrivalTime: fmtMinutes(nowMin + walkEst),
+          finishTime: fmtMinutes(nowMin + totalEat),
+          walkToAnchor,
+          anchorArrivalTime: Number.isFinite(anchorMin) ? fmtMinutes(nowMin + totalEat + (walkToAnchor || 0)) : null,
+          marginToAnchorMin: Number.isFinite(anchorMin) ? anchorMin - (nowMin + totalEat + (walkToAnchor || 0)) : null,
         },
-        backup: null, excluded: [], upcomingShow: showMeta, pacingHint: null,
+        backup: null, excluded: [], upcomingShow: showMeta, pacingHint: null, anchorInfo,
         reasons: [
-          spot.mobileOrder ? "Aceita Mobile Order para evitar fila de caixa." : "Opção rápida na área atual.",
-          spot.ac ? "Ambiente interno climatizado." : "Área arborizada próxima.",
+          spot.mobileOrder ? "Aceita Mobile Order para evitar fila de caixa." : "Opção rápida na sua área atual.",
+          spot.ac ? "Ambiente interno climatizado para descansar." : "Área arborizada próxima.",
         ],
         ragTags: [`park:${kbPark.id}`, "crisis:hungry", "dining:mobile_order"],
       };
     }
   }
 
-  // Garante que qualquer LL ativa/próxima entre na lista de candidatos mesmo se não estava no plano inicial
+  // Garante que qualquer Lightning Lane ativa/próxima entre como candidata
   const workingItems = [...items];
   for (const ll of validLLs) {
     const exists = workingItems.some(it => normParkText(it.name) === normParkText(ll.rideName));
     if (!exists) {
       const kbRide = findKbRide(kbPark, ll.rideName);
+      const typ = typicalWaitForHour(kbRide, nowMin);
       workingItems.push({
         id: "ll-item-" + ll.id,
         name: kbRide?.name || ll.rideName,
         land: kbRide?.land || currentLand || "Parque",
-        wait: typicalWaitForHour(kbRide, nowMin) ?? 45,
+        wait: typ,
+        waitSource: Number.isFinite(typ) ? "estimate" : "unknown",
         status: "OPERATING",
         durationMin: kbRide?.durationMin ?? 8,
         priority: true,
@@ -224,8 +268,13 @@ export function evaluateParkDecision({
 
   for (const raw of workingItems) {
     if (raw.done || raw.skip || raw.avoid) continue;
+
+    // P0: Nunca avaliar refeição, pausa ou logística como atração!
+    const kind = raw.kind || classifyParkActivity(raw.name, kbPark);
+    if (kind === "dining" || kind === "logistics") continue;
+
     const kbRide = raw.kbRide || findKbRide(kbPark, raw.name);
-    const land = raw.land || kbRide?.land || currentLand || "Parque";
+    const land = raw.land || kbRide?.land || null;
     const indoor = raw.indoor ?? kbRide?.indoor ?? false;
     const weatherSensitive = raw.weatherSensitive ?? kbRide?.weatherSensitive ?? !indoor;
     const wet = raw.wet ?? kbRide?.wet ?? false;
@@ -233,79 +282,96 @@ export function evaluateParkDecision({
     const heightCm = raw.heightCm ?? kbRide?.heightCm ?? 0;
     const durationMin = raw.durationMin ?? kbRide?.durationMin ?? 8;
     const status = raw.status || "OPERATING";
-    const standbyWait = Number.isFinite(raw.wait) ? raw.wait : typicalWaitForHour(kbRide, nowMin);
-    const walkMin = walkMinutes(kbPark, currentLand || land, land) ?? 6;
 
-    // Verifica se há Lightning Lane ativa ou abrindo durante a caminhada
+    const typical = typicalWaitForHour(kbRide, nowMin);
+    const hasRawWait = Number.isFinite(raw.wait);
+    const standbyWait = hasRawWait ? raw.wait : typical;
+    const standbySource = hasRawWait
+      ? (raw.waitSource || "live")
+      : (Number.isFinite(typical) ? "estimate" : "unknown");
+
+    const walkMin = (currentLand && land)
+      ? (walkMinutes(kbPark, currentLand, land) ?? 6)
+      : (kbRide ? 6 : null);
+
     const activeLL = validLLs.find(ll =>
       normParkText(ll.rideName) === normParkText(raw.name) &&
-      (nowMin + walkMin >= ll.startMin - 5 || ll.startMin <= nowMin + 10) &&
-      nowMin + walkMin <= ll.endMin - 5
+      (nowMin + (walkMin ?? 6) >= ll.startMin - 5 || ll.startMin <= nowMin + 10) &&
+      nowMin + (walkMin ?? 6) <= ll.endMin - 5
     ) || null;
 
     if (status === "DOWN" || status === "CLOSED" || status === "REFURBISHMENT") {
       if (activeLL) {
-        llAlerts.push(`⚡ Sua Lightning Lane de ${raw.name} pode virar Multi Experience Pass por parada temporária.`);
+        llAlerts.push(`Sua Lightning Lane de ${raw.name} pode virar Multi Experience Pass por parada temporária.`);
       }
-      excluded.push({ name: raw.name, why: status === "DOWN" ? "Parada temporariamente (DOWN)" : "Fechada" });
+      excluded.push({ id: raw.id, name: raw.name, why: status === "DOWN" ? "Parada temporariamente" : "Fechada no momento" });
       continue;
     }
     if ((weather === "rain" || effectiveCrisis === "rain_storm") && weatherSensitive) {
       if (activeLL) {
-        llAlerts.push(`⛈ ${raw.name} (LL) é externa e pausa com raios — na Disney vira Multi Experience Pass se fechar na janela.`);
+        llAlerts.push(`${raw.name} (LL) é externa e pausa com raios — na Disney vira Multi Experience Pass.`);
       }
-      excluded.push({ name: raw.name, why: "Externa — sujeita a parada por chuva/raios" });
+      excluded.push({ id: raw.id, name: raw.name, why: "Externa — pausa em caso de chuva ou raios" });
       continue;
     }
+
     const vpHints = profile.voyaProfile?.strategy?.engineHints || null;
     const effAvoidWet = !!(profile.avoidWet || vpHints?.avoidWet);
     const effAvoidThrill = !!(profile.avoidThrill || vpHints?.avoidThrill);
 
     if (effAvoidWet && wet && !activeLL && raw.id !== pinnedId) {
-      excluded.push({ name: raw.name, why: "Perfil Voya: prefere ficar seco" });
+      excluded.push({ id: raw.id, name: raw.name, why: "Preferência do grupo: evitar se molhar" });
       continue;
     }
     if (effAvoidThrill && thrill >= 3 && !activeLL && raw.id !== pinnedId) {
-      excluded.push({ name: raw.name, why: "Perfil Voya: prefere emoção sem radicais extremas" });
+      excluded.push({ id: raw.id, name: raw.name, why: "Preferência do grupo: evitar radicais extremas" });
       continue;
     }
 
-    const effectiveWait = activeLL ? Math.min(standbyWait ?? 15, 10) : standbyWait;
+    const effectiveWait = activeLL ? Math.min(standbyWait ?? 12, 10) : standbyWait;
+    const waitSource = activeLL ? "ll" : standbySource;
+    const hasReliableWait = activeLL || (Number.isFinite(effectiveWait) && waitSource !== "unknown");
 
     if (!activeLL && Number.isFinite(effectiveWait) && effectiveWait > maxWait && raw.id !== pinnedId) {
-      excluded.push({ name: raw.name, why: `Fila (${effectiveWait} min) acima do limite (${maxWait} min)` });
+      excluded.push({ id: raw.id, name: raw.name, why: `Fila (${effectiveWait} min) acima do limite (${maxWait} min)` });
       continue;
     }
 
-    const walkToAnchor = Number.isFinite(anchorMin) ? (walkMinutes(kbPark, land, anchorLand || land) ?? 8) : 0;
-    const totalMin = walkMin + (effectiveWait ?? 25) + durationMin;
+    const calcWalk = walkMin ?? 6;
+    const walkToAnchor = Number.isFinite(anchorMin)
+      ? (walkMinutes(kbPark, land || currentLand, anchorLand || land || currentLand) ?? 7)
+      : null;
+
+    // Para ordenação interna e proteção de horário quando fila é desconhecida, usa margem conservadora de 25 min sem exibir como dado exato
+    const internalWait = hasReliableWait ? effectiveWait : 25;
+    const internalTotal = calcWalk + internalWait + durationMin;
+
     const rawDeadline = raw.deadlineMin ?? kbRide?.deadlineMin ?? 1439;
     const deadline = Number.isFinite(closingMin) ? Math.min(rawDeadline, closingMin - 5) : rawDeadline;
 
-    if (nowMin + walkMin + (effectiveWait ?? 25) > deadline) {
-      excluded.push({ name: raw.name, why: `Não cabe antes do fechamento (${fmtMinutes(deadline)})` });
+    if (nowMin + calcWalk + internalWait > deadline) {
+      excluded.push({ id: raw.id, name: raw.name, why: `Não cabe antes do fechamento (${fmtMinutes(deadline)})` });
       continue;
     }
-    if (Number.isFinite(anchorMin) && nowMin + totalMin + walkToAnchor + bufferMin > anchorMin) {
-      excluded.push({ name: raw.name, why: `Sem folga para ${anchorLabel} (${fmtMinutes(anchorMin)})` });
+    if (Number.isFinite(anchorMin) && nowMin + internalTotal + (walkToAnchor || 0) + bufferMin > anchorMin && raw.id !== pinnedId) {
+      excluded.push({ id: raw.id, name: raw.name, why: `Sem folga suficiente antes de ${anchorLabel} (${fmtMinutes(anchorMin)})` });
       continue;
     }
-    // Protege uma LL futura para não arriscar perder a janela de retorno
     if (!activeLL && upcomingLL) {
-      const walkToLL = walkMinutes(kbPark, land, upcomingLLLand || land) ?? 8;
-      if (nowMin + totalMin + walkToLL + 10 > upcomingLL.endMin) {
-        excluded.push({ name: raw.name, why: `Risco de perder Lightning Lane de ${upcomingLL.rideName} (${fmtMinutes(upcomingLL.startMin)}–${fmtMinutes(upcomingLL.endMin)})` });
+      const walkToLL = walkMinutes(kbPark, land || currentLand, upcomingLLLand || land || currentLand) ?? 8;
+      if (nowMin + internalTotal + walkToLL + 10 > upcomingLL.endMin) {
+        excluded.push({ id: raw.id, name: raw.name, why: `Risco de perder Lightning Lane de ${upcomingLL.rideName} (${fmtMinutes(upcomingLL.startMin)}–${fmtMinutes(upcomingLL.endMin)})` });
         continue;
       }
     }
 
-    const typical = typicalWaitForHour(kbRide, nowMin);
-    const waitDelta = (Number.isFinite(standbyWait) && Number.isFinite(typical) && typical > 0)
+    const waitDelta = (waitSource === "live" && Number.isFinite(standbyWait) && Number.isFinite(typical) && typical > 0)
       ? Math.round(((standbyWait - typical) / typical) * 100)
       : null;
-    const saveVsTypical = (Number.isFinite(standbyWait) && Number.isFinite(typical)) ? (typical - standbyWait) : 0;
+    const saveVsTypical = (waitSource === "live" && Number.isFinite(standbyWait) && Number.isFinite(typical)) ? (typical - standbyWait) : 0;
 
-    let score = walkMin * 1.4 + (effectiveWait ?? 25) + durationMin * 0.5;
+    let score = calcWalk * 1.4 + internalWait + durationMin * 0.5;
+    if (!hasReliableWait) score += 12; // prefere opções com tempo conhecido quando disponíveis
     const reasons = [];
 
     if (activeLL) {
@@ -313,64 +379,93 @@ export function evaluateParkDecision({
       score -= 130;
       if (minsToExpire <= 25) score -= 60;
       const llTag = activeLL.type === "single" ? "Single Pass" : "Multi Pass";
-      reasons.push(`⚡ Lightning Lane (${llTag}) ${fmtMinutes(activeLL.startMin)}–${fmtMinutes(activeLL.endMin)} · fila rápida (~${effectiveWait} min, vence em ${minsToExpire} min)`);
+      reasons.push(`Lightning Lane (${llTag}) aberta até ${fmtMinutes(activeLL.endMin)} — vence em ${minsToExpire} min.`);
     }
-    if (raw.priority && !activeLL) { score -= 22; reasons.push("prioridade do grupo"); }
+    if (raw.priority && !activeLL) { score -= 22; reasons.push("Marcada como prioridade do grupo."); }
     if (vpHints && !activeLL) {
       const rn = String(raw.name || "").toLowerCase();
       if ((vpHints.boostKeywords || []).some(kw => rn.includes(kw))) {
         score -= 18;
-        reasons.push("combina com seu perfil Voya");
+        reasons.push("Alinhada com a estratégia escolhida para o grupo.");
       } else if ((vpHints.deprioritizeKeywords || []).some(kw => rn.includes(kw))) {
         score += 18;
       }
-      if (vpHints.preferIndoorShows && indoor && durationMin >= 12) {
-        score -= 8;
-      }
-      if (vpHints.paceMode === "relaxed" && walkMin >= 10) {
-        score += 6;
-      }
+      if (vpHints.preferIndoorShows && indoor && durationMin >= 12) score -= 8;
+      if (vpHints.paceMode === "relaxed" && calcWalk >= 10) score += 6;
     }
     if (!activeLL && saveVsTypical >= 15 && waitDelta !== null && waitDelta <= -25) {
       score -= Math.min(28, saveVsTypical * 0.7);
-      reasons.push(`fila ${Math.abs(waitDelta)}% abaixo da média deste horário (${typical} min)`);
+      reasons.push(`Fila ${Math.abs(waitDelta)}% abaixo do normal para este horário (média ${typical} min).`);
     }
-    if (currentLand && land === currentLand) { score -= 8; reasons.push(`na sua área atual (${land})`); }
+    if (currentLand && land && land === currentLand) {
+      score -= 8;
+      reasons.push(`Já fica em ${land}, evitando atravessar o parque.`);
+    }
+    if (anchorLand && land && land === anchorLand && Number.isFinite(anchorMin)) {
+      score -= 10;
+      reasons.push(`Fica em ${land}, perto do seu compromisso às ${fmtMinutes(anchorMin)}.`);
+    }
     if (!activeLL && upcomingLL && upcomingLLLand && land === upcomingLLLand) {
       score -= 14;
-      reasons.push(`fica em ${land}, já perto da sua Lightning Lane às ${fmtMinutes(upcomingLL.startMin)}`);
+      reasons.push(`Fica em ${land}, perto da sua Lightning Lane às ${fmtMinutes(upcomingLL.startMin)}.`);
     }
     if ((effectiveCrisis === "high_heat" || effectiveCrisis === "tired_group" || fatigue >= 6) && indoor) {
-      score -= 18; reasons.push("ambiente interno climatizado para recuperar energia");
+      score -= 18; reasons.push("Ambiente interno climatizado para recuperar energia.");
     }
     if ((effectiveCrisis === "tired_group" || fatigue >= 6) && durationMin >= 14 && thrill === 1) {
-      score -= 12; reasons.push("experiência sentada para descanso");
+      score -= 12; reasons.push("Experiência sentada para descansar as pernas.");
     }
     if (profile.kidsUnder120 && heightCm > 120) {
-      if (kbRide?.childSwap) { score += 6; reasons.push("usar Rider Switch / Child Swap (<1,20m)"); }
+      if (kbRide?.childSwap) { score += 6; reasons.push("Altura acima de 1,20 m — use Rider Switch / Child Swap."); }
       else score += 35;
     }
     if (Number.isFinite(closingMin) && closingMin - nowMin <= 60) {
-      reasons.push(`última janela antes do fechamento (${fmtMinutes(closingMin)})`);
+      reasons.push(`Última janela antes do fechamento (${fmtMinutes(closingMin)}).`);
     } else if (deadline < 1439 && deadline - nowMin < 120) {
-      score -= 25; reasons.push(`fecha cedo (${fmtMinutes(deadline)})`);
+      score -= 25; reasons.push(`Encerra mais cedo (${fmtMinutes(deadline)}).`);
     }
-    if (!reasons.length) reasons.push(`bom equilíbrio: ${walkMin} min a pé + ${effectiveWait ?? "?"} min de fila`);
+    if (!reasons.length) {
+      reasons.push(hasReliableWait
+        ? `Bom equilíbrio entre caminhada (${calcWalk} min) e fila (${effectiveWait} min).`
+        : `Opção disponível na região de ${land || "parque"} (tempo de fila ainda sem confirmação).`);
+    }
+
+    const totalReliable = hasReliableWait ? (calcWalk + effectiveWait + durationMin) : null;
+    const finishTime = totalReliable !== null ? fmtMinutes(nowMin + totalReliable) : null;
+    const anchorArrivalTime = (totalReliable !== null && Number.isFinite(anchorMin))
+      ? fmtMinutes(nowMin + totalReliable + (walkToAnchor || 0))
+      : null;
+    const marginToAnchorMin = (totalReliable !== null && Number.isFinite(anchorMin))
+      ? (anchorMin - (nowMin + totalReliable + (walkToAnchor || 0)))
+      : null;
 
     scored.push({
       item: {
-        id: raw.id, name: raw.name, land, walkMin,
-        waitMin: effectiveWait,
+        id: raw.id,
+        name: raw.name,
+        land: land || "",
+        walkMin,
+        walkEstimated: walkMin === null,
+        waitMin: hasReliableWait ? effectiveWait : null,
+        waitSource, // "live" | "estimate" | "ll" | "unknown"
         standbyWaitMin: standbyWait,
-        typicalWaitMin: typical, waitDeltaPct: waitDelta, durationMin,
-        indoor, heightCm, singleRider: !!kbRide?.singleRider,
-        childSwap: !!kbRide?.childSwap, lockers: kbRide?.lockers || "none",
+        typicalWaitMin: typical,
+        waitDeltaPct: waitDelta,
+        durationMin,
+        indoor,
+        heightCm,
+        singleRider: !!kbRide?.singleRider,
+        childSwap: !!kbRide?.childSwap,
+        lockers: kbRide?.lockers || "none",
         isLightningLane: !!activeLL,
         llWindow: activeLL ? { id: activeLL.id, startMin: activeLL.startMin, endMin: activeLL.endMin, type: activeLL.type } : null,
         llMinsLeft: activeLL ? Math.max(0, activeLL.endMin - nowMin) : null,
-        arrivalTime: fmtMinutes(nowMin + walkMin),
-        finishTime: fmtMinutes(nowMin + totalMin),
-        marginToAnchorMin: Number.isFinite(anchorMin) ? anchorMin - (nowMin + totalMin + walkToAnchor) : null,
+        arrivalTime: Number.isFinite(walkMin) ? fmtMinutes(nowMin + walkMin) : null,
+        finishTime,
+        totalMin: totalReliable,
+        walkToAnchor,
+        anchorArrivalTime,
+        marginToAnchorMin,
         kbRide,
       },
       score: Math.round(score * 10) / 10,
@@ -382,9 +477,16 @@ export function evaluateParkDecision({
 
   let picked = scored[0] || null;
   let hysteresisHeld = false;
+  let pinnedMissingReason = null;
+
   if (pinnedId) {
     const pinEntry = scored.find(s => s.item.id === pinnedId);
-    if (pinEntry) picked = pinEntry;
+    if (pinEntry) {
+      picked = pinEntry;
+    } else {
+      const ex = excluded.find(e => e.id === pinnedId);
+      pinnedMissingReason = ex ? `${ex.name}: ${ex.why}` : null;
+    }
   } else if (previousId && picked && picked.item.id !== previousId && !picked.item.isLightningLane) {
     const prevEntry = scored.find(s => s.item.id === previousId);
     if (prevEntry && (prevEntry.score - picked.score) < hysteresisPts) {
@@ -396,8 +498,9 @@ export function evaluateParkDecision({
   if (!picked) {
     return {
       status: "NO_OPTION", urgency: "NORMAL", crisis: effectiveCrisis,
-      primary: null, backup: null, excluded, upcomingShow: showMeta, pacingHint: null, llAlerts,
-      reasons: ["Nenhuma atração pendente cabe na janela atual com as restrições ativas."],
+      primary: null, backup: null, excluded, upcomingShow: showMeta, pacingHint: null, llAlerts, anchorInfo,
+      pinnedMissingReason,
+      reasons: ["Nenhuma atração pendente cabe agora com os filtros ativos."],
       ragTags: [`park:${kbPark?.id || "generic"}`, ...(effectiveCrisis ? [`crisis:${effectiveCrisis}`] : [])],
     };
   }
@@ -406,7 +509,6 @@ export function evaluateParkDecision({
   const isOpportunity = picked.item.isLightningLane || (picked.item.waitDeltaPct !== null && picked.item.waitDeltaPct <= -25);
   const llUrgent = picked.item.isLightningLane && picked.item.llMinsLeft <= 25;
 
-  // Sugestão proativa de pausa ou almoço (sem bloquear a recomendação principal)
   let pacingHint = null;
   if (!effectiveCrisis && !picked.item.isLightningLane) {
     if (nowMin >= 705 && nowMin <= 810 && doneCount >= 2 && !Number.isFinite(anchorMin)) {
@@ -415,14 +517,14 @@ export function evaluateParkDecision({
         kind: "meal",
         crisisAction: "hungry_now",
         text: diningSpot
-          ? `Janela de almoço: que tal pedir Mobile Order no ${diningSpot.name} antes do pico?`
-          : "Horário de almoço chegando — bom momento para uma pausa com ar-condicionado.",
+          ? `Janela de almoço: peça Mobile Order no ${diningSpot.name} antes do pico.`
+          : "Horário de almoço chegando — boa janela para uma pausa climatizada.",
       };
     } else if (doneCount >= 4 && doneCount % 4 === 0) {
       pacingHint = {
         kind: "rest",
         crisisAction: "tired_group",
-        text: `Vocês já fizeram ${doneCount} atrações seguidas — bom momento para água e uma atração sentada climatizada.`,
+        text: `${doneCount} atrações seguidas — bom momento para água e uma atração sentada.`,
       };
     }
   }
@@ -447,6 +549,8 @@ export function evaluateParkDecision({
     excluded,
     upcomingShow: showMeta,
     pacingHint,
+    anchorInfo,
+    pinnedMissingReason,
     upcomingLL: upcomingLL ? { ...upcomingLL, land: upcomingLLLand } : null,
     closingMin: Number.isFinite(closingMin) ? closingMin : null,
     rankedCount: scored.length,
