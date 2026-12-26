@@ -134,7 +134,7 @@ export function mountParkLive(ctx) {
     savedPlan = [], classicPlan = [], storageKey, prefs,
     liveOf, loadParkMapData, loadMapLibre, mapStyles, getWeatherOfDay, getClosingMin, openMapOverlay, openConcierge, openLab,
     onSelectDay, onSelectPark, onOpenRoteiro,
-    getToken, onUsage, setParkContext, showToast, shortDate, parkList,
+    getToken, onUsage, setParkContext, showToast, shortDate, parkList, butlerSvg,
     presence, sim, session, tripPeople, myUid, db, fs, tripId, tripOwner, user, meName,
   } = ctx;
 
@@ -383,7 +383,7 @@ export function mountParkLive(ctx) {
           <div class="v27-sheet-head">
             <div>
               <h3>Mudar planos</h3>
-              <small>A Clara recalcula o roteiro na hora respeitando sua próxima reserva</small>
+              <small>O Concierge recalcula o roteiro na hora respeitando sua próxima reserva</small>
             </div>
             <button type="button" class="v27-x" data-close-plans aria-label="Fechar">✕</button>
           </div>
@@ -435,7 +435,7 @@ export function mountParkLive(ctx) {
                 <span class="v27-so-ic">✨</span>
                 <span class="v27-so-tx">
                   <b>${parkProfile?.completed ? (canAnswerQuiz ? "Ver ou editar estratégia do grupo" : "Ver estratégia do grupo") : "Personalizar estratégia do parque"}</b>
-                  <small>${parkProfile?.completed ? esc((parkProfile.strategy?.tags || []).slice(0, 3).join(" · ")) : "5–6 escolhas rápidas para calibrar a Clara"}</small>
+                  <small>${parkProfile?.completed ? esc((parkProfile.strategy?.tags || []).slice(0, 3).join(" · ")) : "5–6 escolhas rápidas para calibrar o Concierge"}</small>
                 </span>
                 <span class="v27-so-st">›</span>
               </button>` : ""}
@@ -766,7 +766,7 @@ export function mountParkLive(ctx) {
             </button>
             <div class="v27-wsub-acts three">
               <button type="button" class="v27-wsub" id="vwMap">🗺 Mapa</button>
-              <button type="button" class="v27-wsub" id="vwChat">💬 Clara</button>
+              <button type="button" class="v27-wsub" id="vwChat">💬 Concierge</button>
               <button type="button" class="v27-wsub" id="vwCancel">${queuedOn ? "Sair da fila" : "Cancelar"}</button>
             </div>
           </footer>
@@ -1091,7 +1091,7 @@ export function mountParkLive(ctx) {
                         ` : ""}
                       </div>
                     </div>
-                    ${insight ? `<p class="v27-cmp-note"><b>Clara:</b> ${esc(insight)}</p>` : ""}
+                    ${insight ? `<p class="v27-cmp-note"><b>Concierge:</b> ${esc(insight)}</p>` : ""}
                     <div class="v27-cmp-acts">
                       <button type="button" class="v27-btn-sec" id="v27KeepCur">Manter atual</button>
                       <button type="button" class="v27-btn-pri sm" data-use-planb="${esc(b.id)}" ${meta.canEdit ? "" : "disabled"}>Usar plano B</button>
@@ -1101,9 +1101,9 @@ export function mountParkLive(ctx) {
               })() : ""}
 
               <div class="v27-clara-note">
-                <img src="./assets/clara-avatar.jpg" alt="Clara" onerror="this.onerror=null;this.src='./assets/clara-avatar.svg'">
+                <span class="v27-cg-av" aria-hidden="true">${butlerSvg || "✦"}</span>
                 <div>
-                  <b>Clara</b>
+                  <b>Concierge</b>
                   <p>${esc(lastText)}</p>
                 </div>
               </div>
@@ -1126,7 +1126,7 @@ export function mountParkLive(ctx) {
         <div class="v27-utils" aria-label="Ações do parque">
           <button type="button" class="v27-util" id="v27OpenMap">🗺 Ver mapa</button>
           <button type="button" class="v27-util ${s.crisis ? "on" : ""}" id="v27OpenPlans">⇄ Mudar planos</button>
-          <button type="button" class="v27-util" id="v27AskClara">💬 Clara</button>
+          <button type="button" class="v27-util" id="v27AskClara">💬 Concierge</button>
         </div>
 
         ${isDisney ? `

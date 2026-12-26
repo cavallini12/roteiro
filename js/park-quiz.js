@@ -1391,7 +1391,7 @@ export function openParkQuizModal({
         ? existingProfile
         : buildParkProfile({ parkId, answers, carryover, skipped: false, answeredByUid: uid, answeredByName: meName });
       const st = prof.strategy;
-      const byLbl = prof.answeredByName ? `Definida por ${prof.answeredByName} para o grupo` : "Estratégia pronta e conectada à Clara e às filas ao vivo";
+      const byLbl = prof.answeredByName ? `Definida por ${prof.answeredByName} para o grupo` : "Estratégia pronta e conectada ao Concierge e às filas ao vivo";
       overlay.innerHTML = `
         <div class="v23-quiz-card result" style="--qa:${esc(quiz.accent)}">
           <div class="v23-q-top">

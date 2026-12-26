@@ -193,7 +193,7 @@ export function createLiveSimulator() {
     const hit = kbPark.rides.find(r => r.name === currentRideName) || kbPark.rides[0];
     overrides.set(hit.id, { wait: 0, status: "DOWN" });
     walkSim = null;
-    lastBanner = `🔧 ${hit.name} parou temporariamente (DOWN). Clara recalculou a rota.`;
+    lastBanner = `🔧 ${hit.name} parou temporariamente (DOWN). O Concierge recalculou a rota.`;
     emit();
     return hit;
   }

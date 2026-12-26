@@ -163,7 +163,7 @@ export async function renderMapaLiveV18(ctx) {
       <section class="vm16-sheet">
         <h3>A Caminho: ${esc(sel.name)} • ${sel.wait} min</h3>
         <div class="vm16-sheet-meta">🚶 ${walk} min a pé · Área: ${esc(sel.land)} · ${sel.indoor ? "Coberta" : "Externa"}</div>
-        <div class="vm16-sheet-clara">Clara IA: “${esc(sel.tips?.[0] || kbPark.ropeDropStrategy)}”</div>
+        <div class="vm16-sheet-clara">Concierge: “${esc(sel.tips?.[0] || kbPark.ropeDropStrategy)}”</div>
         <div class="vm16-sheet-btns">
           <button type="button" class="v16-cta" id="vm16Go">→ Iniciar Live Walk</button>
           <button type="button" class="vm16-btn-sec" id="vm16Ask">💬 Perguntar</button>

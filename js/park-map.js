@@ -444,7 +444,7 @@ export async function openPremiumParkMap({
     const walkMin = Number.isFinite(distM) ? Math.max(1, Math.ceil(distM / 65)) : null;
 
     const catLabel = poi.cat === "ride"
-      ? (isPrim ? "★ Sugestão da Clara" : isBkp ? "Plano B" : "Atração")
+      ? (isPrim ? "★ Sugestão do Concierge" : isBkp ? "Plano B" : "Atração")
       : poi.cat === "food"
         ? "Alimentação"
         : poi.cat === "show"

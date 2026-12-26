@@ -50,7 +50,7 @@ export function renderExploreHubHtml({
       </button>
       <button type="button" class="v21-hact pri ${conciergeOpen ? "on" : ""}" data-hub="ask" aria-pressed="${conciergeOpen}">
         <span class="v25-ha-ic">💬</span>
-        <b class="v25-ha-lbl">Perguntar à Clara</b>
+        <b class="v25-ha-lbl">Perguntar ao Concierge</b>
       </button>
     </div>
   `;

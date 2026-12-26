@@ -1,5 +1,5 @@
-/* Roteiro / Voya v28.1.0 — service worker: offline-first + no-store + safe MIME fallback */
-const V = "roteiro-v28.1.0";
+/* Roteiro / Voya v28.4.0 — service worker: offline-first + no-store + safe MIME fallback */
+const V = "roteiro-v28.4.0";
 const API = "roteiro-api";
 const CORE = [
   "./",
@@ -28,10 +28,8 @@ const CORE = [
   "./data/trends-feed.json",
   "./assets/map-ioa.jpg",
   "./assets/map-mk.jpg",
-  "./assets/clara-avatar.jpg",
   "./assets/map-ioa.svg",
   "./assets/map-mk.svg",
-  "./assets/clara-avatar.svg",
   "./Voya_Park_Simulator_v2.html",
   "./manifest.json",
   "./icon-192.png",
