@@ -15,7 +15,7 @@ import { renderCityLive } from "./js/city-live.js";
 import { getGoogleMapsKey, saveGoogleMapsKeyLocal, ensureGoogleMap, renderGoogleMapData, panGoogleMapTo, setGoogleMapDark, destroyGoogleMap, isGoogleMapsActive } from "./js/gmaps-view.js";
 import { renderTrendsPanel } from "./js/trends-feed.js";
 import { initInstagramClipboardWatcher, extractInstagramUrl, getClipboardPermState } from "./js/ig-clipboard.js";
-const APP_VERSION = "27.1.0";
+const APP_VERSION = "28.1.0";
 const FIREBASE_CONFIG = {
   apiKey: "AIzaSyAWgv7yMRXnpURGJ-m6kpI-iajEYYdvD90",
   authDomain: "roteiro-eua.firebaseapp.com",
@@ -102,6 +102,7 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt
 const enc = encodeURIComponent;
 const dt = id => new Date(id + "T12:00:00");
 const weekday = id => dt(id).toLocaleDateString("pt-BR",{weekday:"long"});
+const weekdayShort = id => dt(id).toLocaleDateString("pt-BR",{weekday:"short"}).replace(".","");
 const mon = id => dt(id).toLocaleDateString("pt-BR",{month:"short"}).replace(".","");
 const shortDate = id => dt(id).toLocaleDateString("pt-BR",{day:"2-digit",month:"short"}).replace(".","").replace(" de "," ");
 const SIM_DAY = new URLSearchParams(location.search).get("hoje");
@@ -195,8 +196,21 @@ async function boot(){
     const [appM, fsM, auM] = await Promise.all([import(`${FB_CDN}/firebase-app.js`), import(`${FB_CDN}/firebase-firestore.js`), import(`${FB_CDN}/firebase-auth.js`)]);
     fs = fsM; AU = auM;
     fbApp = appM.initializeApp(FIREBASE_CONFIG);
-    try{ db = fs.initializeFirestore(fbApp, { localCache: fs.persistentLocalCache({ tabManager: fs.persistentMultipleTabManager() }) }); }
-    catch(err){ console.warn("Cache offline indisponível", err); db = fs.getFirestore(fbApp); }
+    const forceMem = sessionStorage.getItem("voya-fs-mem") === "1";
+    if(forceMem) sessionStorage.removeItem("voya-fs-mem");
+    try{
+      const tabMgr = fs.persistentSingleTabManager ? fs.persistentSingleTabManager({ forceOwnership: true }) : undefined;
+      db = fs.initializeFirestore(fbApp, {
+        experimentalAutoDetectLongPolling: true,
+        localCache: forceMem
+          ? (fs.memoryLocalCache ? fs.memoryLocalCache() : undefined)
+          : fs.persistentLocalCache(tabMgr ? { tabManager: tabMgr } : {}),
+      });
+    }catch(err){
+      console.warn("Cache offline Firestore indisponível, usando memória", err);
+      try{ db = fs.initializeFirestore(fbApp, { experimentalAutoDetectLongPolling: true }); }
+      catch{ db = fs.getFirestore(fbApp); }
+    }
     auth = AU.getAuth(fbApp);
     try{await AU.setPersistence(auth, AU.browserLocalPersistence);}catch(err){console.warn("Persistência de login",err.code);}
     AU.getRedirectResult?.(auth).catch(showAuthErr);
@@ -227,7 +241,7 @@ $("#logoutBtn").onclick = async () => { if(await askConfirm({ title:"Sair da con
 const acct = () => ({ name:user.displayName || user.email || "Sem nome", email:user.email || "", photo:user.photoURL || "" });
 const firstName = () => (user?.displayName || user?.email || "Eu").split(/[ @]/)[0];
 async function afterLogin(){
-  $("#userPill").innerHTML = `${user.photoURL ? `<img src="${esc(user.photoURL)}" alt="">` : "👤"} ${esc(user.displayName || user.email || "")}`;
+  $("#userPill").innerHTML = `${user.photoURL ? `<img src="${esc(user.photoURL)}" alt="">` : "👤"} ${esc(user.displayName || user.email || "")}`; $("#userPill").title = user.email || "";
   fs.onSnapshot(fs.doc(db, "appConfig", "ia"), s => { const d = s.data() || {}, had = !!aiCfg.siteKey; aiCfg = { siteKey: d.siteKey || "", models: d.models || null, mapsApiKey: d.mapsApiKey || "" }; if(Array.isArray(d.models) && d.models.length){ AI_PLANS.splice(0, AI_PLANS.length, ...d.models); } if(!had && aiCfg.siteKey) setTimeout(aiWarmup, 1500); }, err => console.warn("appConfig", err));
   watchTrips(); watchGift();
   const inv = sessionStorage.getItem("convite");
@@ -379,12 +393,37 @@ let claimAsked = false;
 const sortDays = arr => arr.sort((a,b) => a.id.localeCompare(b.id));
 const TC = (...p) => fs.doc(db, "trips", tripId, ...p);
 function closeTrip(){ if(typeof cgClose==="function" && cgIsOpen) cgClose(); unsubs.forEach(u => { try{ u(); }catch{} }); unsubs = []; trip = null; tripId = null; [...openSheets].forEach(id => sheet(id,false)); editing = draft = null; }
+function v281TripCacheKey(tid){ return `voya-trip-mirror-${user?.uid||"anon"}-${tid}`; }
+function v281SaveTripMirror(tid, tObj, dArr){
+  if(!tid || !tObj) return;
+  try{
+    localStorage.setItem(v281TripCacheKey(tid), JSON.stringify({ trip: tObj, days: Array.isArray(dArr) ? dArr : [], at: Date.now() }));
+  }catch{}
+}
+function v281ReadTripMirror(tid){
+  try{
+    const raw = JSON.parse(localStorage.getItem(v281TripCacheKey(tid)) || "null");
+    if(raw && raw.trip && raw.trip.id === tid) return raw;
+  }catch{}
+  return null;
+}
 function openTrip(tid){
   closeTrip();
   tripId = tid; localStorage.setItem("lastTrip", tid);
   days = []; notes = []; docs = []; items = []; expenses = []; coverPhoto = ""; pubs = []; tips = []; cg = []; cgSig = ""; cgPopId = null; cgLoaded = false; docRaw = {}; whoSubPid = null; migrDone = false; focusDay = null; focusTab = "prog"; filter = "Todas"; claimAsked = false;
-  $("#list").innerHTML = `<div class="skel"></div><div class="skel"></div>`; $("#focus").innerHTML = "";
-  showView("trip"); showTab("Roteiro"); setSync("demo", "Conectando…");
+  const mirrored = v281ReadTripMirror(tid);
+  if(mirrored){
+    trip = mirrored.trip;
+    days = sortDays([...(mirrored.days || [])]);
+  }
+  showView("trip"); showTab("Roteiro");
+  if(trip && days.length){
+    setSync("demo", "Espelho local");
+    renderAll();
+  } else {
+    $("#list").innerHTML = `<div class="skel"></div><div class="skel"></div>`; $("#focus").innerHTML = "";
+    setSync("demo", "Conectando…");
+  }
   unsubs.push(fs.onSnapshot(fs.doc(db, "trips", tid), {includeMetadataChanges:true}, s => {
     if(!s.exists()){ if(s.metadata.fromCache){setSync("err","Aguardando servidor");return;} toast("Viagem não encontrada no servidor"); goTrips(); return; }
     trip = { id:s.id, ...s.data() };
@@ -392,6 +431,7 @@ function openTrip(tid){
     if(!trip.members?.includes(user.uid)){
       if(trip.owner===user.uid && navigator.onLine && !healTried.has("open-"+tid)){ healTried.add("open-"+tid); fs.updateDoc(fs.doc(db, "trips", tid), { members: fs.arrayUnion(user.uid) }).then(() => openTrip(tid)).catch(err => console.warn(err)); return; }
       toast("Você não participa mais desta viagem"); goTrips(); return; }
+    v281SaveTripMirror(tid, trip, days);
     setSync(s.metadata.fromCache?"demo":"live", s.metadata.fromCache?"Cache local":"Ao vivo");
     renderCover();
     if(!editing) renderAll(); else { renderHero(); renderStats(); }
@@ -400,9 +440,9 @@ function openTrip(tid){
     if(!meP() && !claimAsked){ claimAsked = true; openClaim(); }
     if(meP() && trip.uidMap?.[user.uid] !== meId()) api.updateTrip({ ["uidMap."+user.uid]: meId() }).catch(err => console.warn("uidMap", err));
     ensureWhoSub();
-  }, err => { console.error(err); if(err.code==="permission-denied"){ toast("Você não tem acesso a essa viagem"); goTrips(); } else setSync("err", "Sem conexão"); }));
+  }, err => { console.error(err); if(err.code==="permission-denied"){ toast("Você não tem acesso a essa viagem"); goTrips(); } else setSync("err", trip ? "Offline (salvo)" : "Sem conexão"); }));
   const sub = (name, cb) => unsubs.push(fs.onSnapshot(fs.collection(db, "trips", tid, name), snap => cb(snap.docs.map(d => d.data())), err => console.warn(name, err)));
-  sub("dias", arr => { days = sortDays(arr); if(!trip) return; if(cgLoaded) cgSched(); if(!editing) renderAll(); else { renderHero(); renderStats(); } });
+  sub("dias", arr => { if(arr.length || !days.length) days = sortDays(arr); if(!trip) return; v281SaveTripMirror(tid, trip, days); if(cgLoaded) cgSched(); if(!editing) renderAll(); else { renderHero(); renderStats(); } });
   sub("notas", arr => { notes = arr; if(!trip) return; if(!editing) renderList(); drawNotes(); });
   sub("despesas", arr => { expenses = arr; if(trip && !eDraft) renderContas(); });
   subDocs(tid);
@@ -644,7 +684,7 @@ function renderFocus(){
       <div class="fc-navs">${cgFocusAlert(d)}<button class="fc-nav" data-fnav="-1" ${i?"":"disabled"} aria-label="Dia anterior">${ic("chevl")}</button><button class="fc-nav" data-fnav="1" ${i<days.length-1?"":"disabled"} aria-label="Próximo dia">${ic("chev")}</button></div>
     </div>
     <div class="fc-head">
-      <div class="fc-date"><b>${d.id.slice(8)}</b><span>${mon(d.id)}</span></div>
+      <div class="fc-date"><em class="fc-dw">${weekdayShort(d.id)}</em><b>${d.id.slice(8)}</b><span>${mon(d.id)}</span></div>
       <div style="min-width:0"><div class="fc-wd">${weekday(d.id)}</div><div class="fc-city">${r ? routeHtml(r) : esc(d.city)}</div>
         ${d.types.length ? `<div class="fc-tags">${d.types.map(k => TYPES[k] ? typeTag(d, k) : "").join("")}</div>` : ""}</div>
       ${weatherHtml(d)}
@@ -708,7 +748,7 @@ function togglePanel(btn){
 Object.keys(PANELS).forEach(b => $("#"+b).addEventListener("click", () => togglePanel(b)));
 $$("[data-closepanel]").forEach(b => b.addEventListener("click", closePanels));
 const selLabel = (txt, ph) => txt ? `<span>${txt}</span>` : `<span class="ph">${ph}</span>`;
-let agEditPlace = "", agEditTip = null;
+let agEditPlace = "", agEditTip = null, agEditingId = null;
 function openEditor(id){
   editing = days.find(d => d.id===id);
   if(!editing) return;
@@ -719,7 +759,7 @@ function openEditor(id){
   $("#sSub").textContent = weekday(id) + (routeOf(editing) ? " • " + routeTxt(routeOf(editing)) : "");
   $("#sDetail").value = draft.detail || "";
   $("#sCityOther").value = cityNames().includes(draft.city) ? "" : draft.city;
-  $("#sNoteTxt").value = ""; $("#agT").value = ""; $("#agTxt").value = ""; $("#parkQ").value = ""; agEditPlace = ""; agEditTip = null;
+  $("#sNoteTxt").value = ""; $("#agT").value = ""; $("#agTxt").value = ""; $("#parkQ").value = ""; agEditPlace = ""; agEditTip = null; agEditingId = null;
   closePanels();
   drawEditor(); drawAgenda(); drawNotes(); resetDocForm(false); drawDocs();
   $("#sheet").scrollTop = 0;
@@ -729,7 +769,7 @@ function openEditor(id){
 closers.sheet = closeEditor;
 function closeEditor(){
   if(dBusy) return toast("Aguarde o envio do documento terminar");
-  closeAI(); sheet("sheet", false); editing = draft = null; renderList();
+  agEditingId = null; closeAI(); sheet("sheet", false); editing = draft = null; renderList();
 }
 function drawEditor(){
   const known = cityNames().includes(draft.city);
@@ -765,24 +805,90 @@ $("#sParks").addEventListener("click", e => {
   draft.parks = draft.parks.includes(p) ? draft.parks.filter(x=>x!==p) : [...draft.parks, p];
   drawEditor();
 });
+function commitInlineAgendaEdit(){
+  if(!agEditingId || !draft) return false;
+  const row = $("#sAgenda")?.querySelector(`.ag-row.editing[data-ag="${agEditingId}"]`);
+  if(!row) return false;
+  const tInp = row.querySelector(".ag-ed-t");
+  const txtInp = row.querySelector(".ag-ed-txt");
+  const nextTxt = (txtInp?.value || "").trim();
+  const nextT = tInp?.value || "";
+  if(!nextTxt){ txtInp?.focus(); return false; }
+  draft.agenda = (draft.agenda || []).map(x => x.id === agEditingId ? { ...x, t: nextT, txt: nextTxt } : x);
+  agEditingId = null;
+  return true;
+}
+function nudgeAgendaItem(id, dir){
+  if(!draft?.agenda?.length) return;
+  const a = agOrder(draft.agenda), timed = a.filter(x => x.t), free = a.filter(x => !x.t);
+  const ti = timed.findIndex(x => x.id === id);
+  if(ti >= 0){
+    const ni = ti + dir;
+    if(ni < 0 || ni >= timed.length) return;
+    const tA = timed[ti].t, tB = timed[ni].t;
+    draft.agenda = draft.agenda.map(x => x.id === timed[ti].id ? { ...x, t: tB } : x.id === timed[ni].id ? { ...x, t: tA } : x);
+    drawAgenda();
+    toast("Ordem e horários trocados ✓");
+    return;
+  }
+  const fi = free.findIndex(x => x.id === id);
+  if(fi >= 0){
+    const ni = fi + dir;
+    if(ni < 0 || ni >= free.length) return;
+    const copy = [...free];
+    const [moved] = copy.splice(fi, 1);
+    copy.splice(ni, 0, moved);
+    draft.agenda = [...timed, ...copy];
+    drawAgenda();
+  }
+}
 function drawAgenda(){
   const a = agOrder(draft.agenda), timed = a.filter(x=>x.t), free = a.filter(x=>!x.t);
-  const row = (x, isFree) => `<div class="ag-row ${isFree?"free":""}" data-ag="${esc(x.id)}">
-      ${isFree?`<span class="hdl" title="Arraste para ordenar">⠿</span>`:""}
-      <span class="t ${x.t?"":"nt"}">${x.t?esc(x.t):"sem hora"}</span>
-      <span class="grow" data-agedit title="Tocar para editar">${esc(x.txt)}</span>
+  if(agEditingId && !a.some(x => x.id === agEditingId)) agEditingId = null;
+  const row = (x, isFree, idx, total) => {
+    const isEd = agEditingId === x.id;
+    if(isEd){
+      return `<div class="ag-row ${isFree?"free":"timed"} editing" data-ag="${esc(x.id)}">
+        <div class="ag-ed-fields">
+          <input type="time" class="ag-ed-t" value="${esc(x.t || "")}" aria-label="Horário">
+          <input type="text" class="ag-ed-txt" value="${esc(x.txt || "")}" placeholder="Nome da atividade" aria-label="Atividade">
+        </div>
+        <div class="ag-ed-acts">
+          <div class="ag-ed-move">
+            <button type="button" class="ag-mv" data-agmv="-1" ${idx === 0 ? "disabled" : ""} aria-label="Subir" title="Subir">↑</button>
+            <button type="button" class="ag-mv" data-agmv="1" ${idx >= total - 1 ? "disabled" : ""} aria-label="Descer" title="Descer">↓</button>
+          </div>
+          <div class="ag-ed-btns">
+            <button type="button" class="ag-ed-del" data-agdel="${esc(x.id)}">Remover</button>
+            <button type="button" class="ag-ed-can" data-agcan>Cancelar</button>
+            <button type="button" class="ag-ed-ok" data-agok>Salvar</button>
+          </div>
+        </div>
+      </div>`;
+    }
+    return `<div class="ag-row ${isFree?"free":"timed"}" data-ag="${esc(x.id)}">
+      <span class="hdl" title="Segure e arraste para ordenar" aria-label="Arraste para ordenar">⠿</span>
+      <button type="button" class="ag-main" data-agedit title="Tocar para editar">
+        <span class="t ${x.t?"":"nt"}">${x.t?esc(x.t):"s/ hora"}</span>
+        <span class="grow">${esc(x.txt)}</span>
+      </button>
       ${x.tip ? `<a class="src" href="${esc(x.url||"#")}" target="_blank" rel="noopener" title="Ver o reel de origem">dica</a>` : ""}
       ${pin(placeQ(x, draft.city))}
-      <button class="x" data-agdel="${esc(x.id)}" title="Remover">×</button></div>`;
+    </div>`;
+  };
   $("#sAgenda").innerHTML = !a.length
     ? ""
-    : timed.map(x=>row(x,false)).join("") + (free.length ? (timed.length?`<div class="ag-sep">Sem horário</div>`:"") + free.map(x=>row(x,true)).join("") : "");
+    : `<div class="ag-hint">Arraste <b>⠿</b> para reordenar · Toque no item para editar</div>`
+      + timed.map((x, idx) => row(x, false, idx, timed.length)).join("")
+      + (free.length || timed.length ? `<div class="ag-sep" data-ag-sep>Sem horário${!free.length ? " (arraste aqui para tirar a hora)" : ""}</div>` : "")
+      + free.map((x, idx) => row(x, true, idx, free.length)).join("");
   const ru = dayRouteUrl(draft);
   $("#sRoute").innerHTML = ru ? `<a class="route-link" href="${ru}" target="_blank" rel="noopener">🗺️ Abrir rota do dia no Google Maps</a>` : "";
 }
 function addAgenda(){
   const txt = $("#agTxt").value.trim(), t = $("#agT").value;
   if(!txt){ $("#agTxt").focus(); return; }
+  if(agEditingId) commitInlineAgendaEdit();
   draft.agenda = [...(draft.agenda||[]), { id:uid("h"), t, txt, ...(agEditPlace?{place:agEditPlace}:{}), ...(agEditTip||{}) }];
   agEditPlace = ""; agEditTip = null; $("#agTxt").value = ""; $("#agT").value = "";
   drawAgenda();
@@ -794,37 +900,122 @@ $$("[data-quick]").forEach(b => b.onclick = () => {
   $("#agT").value = t; $("#agTxt").value = txt + " — "; $("#agTxt").focus();
   toast("Complete com o nome do lugar e toque em +");
 });
+$("#sAgenda").addEventListener("keydown", e => {
+  if(e.key === "Enter" && e.target.closest(".ag-row.editing")){
+    e.preventDefault();
+    if(commitInlineAgendaEdit()) drawAgenda();
+  } else if(e.key === "Escape" && agEditingId){
+    agEditingId = null;
+    drawAgenda();
+  }
+});
 $("#sAgenda").addEventListener("click", e => {
   const del = e.target.closest("[data-agdel]");
-  if(del){ draft.agenda = draft.agenda.filter(x => x.id!==del.dataset.agdel); drawAgenda(); return; }
+  if(del){
+    const id = del.dataset.agdel;
+    draft.agenda = draft.agenda.filter(x => x.id !== id);
+    if(agEditingId === id) agEditingId = null;
+    drawAgenda();
+    toast("Item removido");
+    return;
+  }
+  const okBtn = e.target.closest("[data-agok]");
+  if(okBtn){
+    if(commitInlineAgendaEdit()) drawAgenda();
+    return;
+  }
+  const canBtn = e.target.closest("[data-agcan]");
+  if(canBtn){
+    agEditingId = null;
+    drawAgenda();
+    return;
+  }
+  const mvBtn = e.target.closest("[data-agmv]");
+  if(mvBtn){
+    const id = mvBtn.closest(".ag-row")?.dataset.ag;
+    if(id){
+      commitInlineAgendaEdit();
+      agEditingId = id;
+      nudgeAgendaItem(id, Number(mvBtn.dataset.agmv) || 0);
+    }
+    return;
+  }
   const ed = e.target.closest("[data-agedit]");
   if(ed){
-    const id = ed.closest(".ag-row").dataset.ag, x = draft.agenda.find(i=>i.id===id); if(!x) return;
-    draft.agenda = draft.agenda.filter(i=>i.id!==id);
-    $("#agT").value = x.t || ""; $("#agTxt").value = x.txt; agEditPlace = x.place || ""; agEditTip = x.tip ? { tip:x.tip, tipP:x.tipP, url:x.url||"" } : null;
-    drawAgenda(); $("#agTxt").focus(); toast("Editando — ajuste e toque em +");
+    const id = ed.closest(".ag-row")?.dataset.ag;
+    if(!id) return;
+    if(agEditingId && agEditingId !== id) commitInlineAgendaEdit();
+    agEditingId = id;
+    drawAgenda();
+    const inp = $("#sAgenda")?.querySelector(`.ag-row.editing[data-ag="${id}"] .ag-ed-txt`);
+    if(inp){ inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
   }
 });
 $("#sAgenda").addEventListener("pointerdown", e => {
   const h = e.target.closest(".hdl"); if(!h) return;
   e.preventDefault();
-  const box = $("#sAgenda"), row = h.closest(".ag-row");
+  if(agEditingId){ commitInlineAgendaEdit(); drawAgenda(); }
+  const box = $("#sAgenda");
+  const row = h.closest(".ag-row");
+  if(!row) return;
+  const draggedId = row.dataset.ag;
+  const wasTimed = row.classList.contains("timed");
+  try{ navigator.vibrate?.(12); }catch{}
   row.classList.add("dragging");
   const move = ev => {
-    const rows = [...box.querySelectorAll(".ag-row.free")].filter(r => r!==row);
+    const targets = [...box.querySelectorAll(".ag-row, .ag-sep")].filter(r => r !== row);
     let before = null;
-    for(const r of rows){ const b = r.getBoundingClientRect(); if(ev.clientY < b.top + b.height/2){ before = r; break; } }
-    if(before) before.before(row); else if(rows.length) rows[rows.length-1].after(row);
+    for(const r of targets){
+      const b = r.getBoundingClientRect();
+      if(ev.clientY < b.top + b.height / 2){ before = r; break; }
+    }
+    if(before) before.before(row);
+    else if(targets.length) targets[targets.length - 1].after(row);
   };
   const up = () => {
-    window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); window.removeEventListener("pointercancel", up);
+    window.removeEventListener("pointermove", move);
+    window.removeEventListener("pointerup", up);
+    window.removeEventListener("pointercancel", up);
     row.classList.remove("dragging");
-    const order = [...box.querySelectorAll(".ag-row.free")].map(r => r.dataset.ag);
-    const byId = Object.fromEntries(draft.agenda.map(x => [x.id, x]));
-    draft.agenda = [...draft.agenda.filter(x => x.t), ...order.map(id => byId[id]).filter(Boolean)];
-    drawAgenda();
+
+    const byId = Object.fromEntries((draft.agenda || []).map(x => [x.id, x]));
+    const sep = box.querySelector("[data-ag-sep]");
+    const children = [...box.children];
+    const sepIdx = sep ? children.indexOf(sep) : children.length;
+
+    const aboveIds = children.slice(0, sepIdx).filter(el => el.classList?.contains("ag-row")).map(el => el.dataset.ag).filter(id => byId[id]);
+    const belowIds = children.slice(sepIdx + 1).filter(el => el.classList?.contains("ag-row")).map(el => el.dataset.ag).filter(id => byId[id]);
+
+    const existingTimes = aboveIds.map(id => byId[id].t).filter(Boolean).sort((a, b) => a.localeCompare(b));
+    let openedForTime = false;
+    const nextTimed = aboveIds.map((id, idx) => {
+      const item = { ...byId[id] };
+      if(item.t && existingTimes[idx]){
+        item.t = existingTimes[idx];
+      } else if(!item.t){
+        item.t = existingTimes[idx] || existingTimes[idx - 1] || "10:00";
+        openedForTime = true;
+      }
+      return item;
+    });
+    const nextFree = belowIds.map(id => ({ ...byId[id], t: "" }));
+    draft.agenda = [...nextTimed, ...nextFree];
+
+    if(openedForTime){
+      agEditingId = draggedId;
+      drawAgenda();
+      const tInp = $("#sAgenda")?.querySelector(`.ag-row.editing[data-ag="${draggedId}"] .ag-ed-t`);
+      tInp?.focus();
+      toast("Ajuste o horário e toque em Salvar");
+    } else {
+      drawAgenda();
+      if(wasTimed && belowIds.includes(draggedId)) toast("Horário removido — movido para Sem horário");
+      else if(wasTimed && nextTimed.length > 1) toast("Ordem atualizada ✓");
+    }
   };
-  window.addEventListener("pointermove", move); window.addEventListener("pointerup", up); window.addEventListener("pointercancel", up);
+  window.addEventListener("pointermove", move);
+  window.addEventListener("pointerup", up);
+  window.addEventListener("pointercancel", up);
 });
 $("#sCities").addEventListener("click", e => {
   const b = e.target.closest("[data-city]"); if(!b) return;
@@ -861,6 +1052,7 @@ $("#sTypes").addEventListener("click", e => {
 $("#cancelBtn").onclick = closeEditor;
 $("#saveBtn").onclick = async () => {
   if(dBusy) return toast("Aguarde o envio do documento terminar");
+  if(agEditingId) commitInlineAgendaEdit();
   if($("#agTxt").value.trim()) addAgenda();
   const updated = {
     id: draft.id, city: draft.city || "Outra", types: draft.types, detail: $("#sDetail").value.trim(),
@@ -1267,10 +1459,19 @@ const wxIcon = (code, rain, min) => {
   if(code!=null){ if(code===0) return "☀️"; if(code<=2) return "🌤️"; if(code===3) return "☁️"; if(code<=48) return "🌫️"; if(code>=71 && code<=77 || code===85 || code===86) return "❄️"; if(code>=95) return "⛈️"; return "🌧️"; }
   if(rain>=50) return min<=0 ? "🌨️" : "🌧️"; if(rain>=25) return "🌦️"; return min<=2 ? "🥶" : "⛅";
 };
+function parseSunsetMin(iso){
+  const m = String(iso || "").match(/T(\d{2}):(\d{2})/);
+  return m ? (+m[1] * 60 + +m[2]) : null;
+}
+function fmtSunsetMin(mins){
+  if(!Number.isFinite(mins)) return "";
+  const r = Math.round(mins);
+  return String(Math.floor(r / 60)).padStart(2, "0") + ":" + String(r % 60).padStart(2, "0");
+}
 function weatherHtml(d){
   const w = weather[norm(d.city)]?.[d.id]; if(!w) return "";
-  const title = w.kind==="prev" ? `Previsão: chuva ${w.rain}%` : `Média ${w.years}: chuva em ${w.rain}% dos anos`;
-  return `<span class="wx ${w.kind==="prev"?"prev":""}" title="${title}">${wxIcon(w.code,w.rain,w.min)} ${Math.round(w.max)}° / ${Math.round(w.min)}° <em>💧${w.rain}%</em></span>`;
+  const title = (w.kind==="prev" ? `Previsão: chuva ${w.rain}%` : `Média ${w.years}: chuva em ${w.rain}% dos anos`) + (w.sunset ? ` · Pôr do sol às ${w.sunset}` : "");
+  return `<span class="wx ${w.kind==="prev"?"prev":""}" title="${title}"><span class="wx-main">${wxIcon(w.code,w.rain,w.min)} ${Math.round(w.max)}° / ${Math.round(w.min)}° <em>💧${w.rain}%</em></span>${w.sunset ? `<span class="wx-sun">🌇 ${esc(w.sunset)}</span>` : ""}</span>`;
 }
 async function coordsOf(city){
   const ci = cityInfo(city); if(ci?.lat!=null) return [ci.lat, ci.lon];
@@ -1281,31 +1482,36 @@ async function loadCityWeather(city, ids){
   const [lat, lon] = ll, out = {}, today = todayId(), limit = addDays(today, FORECAST_DAYS-1);
   const near = ids.filter(id => id>=today && id<=limit), far = ids.filter(id => !near.includes(id));
   if(near.length){
-    const k = `wx-prev-${lat.toFixed(2)},${lon.toFixed(2)}`; let v = cacheGet(k, 3*36e5);
+    const k = `wx-prev2-${lat.toFixed(2)},${lon.toFixed(2)}`; let v = cacheGet(k, 3*36e5);
     if(!v){
-      const j = await getJSON(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=${FORECAST_DAYS}`);
-      v = {}; j.daily.time.forEach((t,i) => v[t] = { kind:"prev", code:j.daily.weather_code[i], max:j.daily.temperature_2m_max[i], min:j.daily.temperature_2m_min[i], rain:j.daily.precipitation_probability_max[i] ?? 0 });
+      const j = await getJSON(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunset&timezone=auto&forecast_days=${FORECAST_DAYS}`);
+      v = {}; j.daily.time.forEach((t,i) => {
+        const sm = parseSunsetMin(j.daily.sunset?.[i]);
+        v[t] = { kind:"prev", code:j.daily.weather_code[i], max:j.daily.temperature_2m_max[i], min:j.daily.temperature_2m_min[i], rain:j.daily.precipitation_probability_max[i] ?? 0, sunset: fmtSunsetMin(sm) };
+      });
       cacheSet(k, v);
     }
     near.forEach(id => { if(v[id]) out[id] = v[id]; });
   }
   if(far.length) try{
     const yNow = +today.slice(0,4), years = [yNow-3, yNow-2, yNow-1], S = far[0], E = far[far.length-1];
-    const k = `wx-clima-${lat.toFixed(2)},${lon.toFixed(2)}-${S}-${E}-${years[0]}`; let v = cacheGet(k, 30*864e5);
+    const k = `wx-clima2-${lat.toFixed(2)},${lon.toFixed(2)}-${S}-${E}-${years[0]}`; let v = cacheGet(k, 30*864e5);
     if(!v){
       v = {};
       const startMD = S.slice(5), endMD = E.slice(5), cross = endMD < startMD;
       for(const y of years){
-        const j = await getJSON(`https://archive-api.open-meteo.com/v1/archive?latitude=${lat}&longitude=${lon}&start_date=${y}-${startMD}&end_date=${cross?y+1:y}-${endMD}&daily=temperature_2m_max,temperature_2m_min,precipitation_sum&timezone=auto`);
+        const j = await getJSON(`https://archive-api.open-meteo.com/v1/archive?latitude=${lat}&longitude=${lon}&start_date=${y}-${startMD}&end_date=${cross?y+1:y}-${endMD}&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,sunset&timezone=auto`);
         j.daily.time.forEach((t,i) => {
-          const md = t.slice(5), a = v[md] ||= { max:0, min:0, wet:0, n:0 };
+          const md = t.slice(5), a = v[md] ||= { max:0, min:0, wet:0, n:0, sun:0, sn:0 };
           if(j.daily.temperature_2m_max[i]==null) return;
           a.max += j.daily.temperature_2m_max[i]; a.min += j.daily.temperature_2m_min[i]; a.wet += (j.daily.precipitation_sum[i] ?? 0) >= 1 ? 1 : 0; a.n++;
+          const sm = parseSunsetMin(j.daily.sunset?.[i]);
+          if(sm != null){ a.sun += sm; a.sn++; }
         });
       }
       cacheSet(k, v);
     }
-    far.forEach(id => { const a = v[id.slice(5)]; if(a?.n) out[id] = { kind:"clima", code:null, max:a.max/a.n, min:a.min/a.n, rain:Math.round(100*a.wet/a.n), years:`${years[0]}–${years[2]}` }; });
+    far.forEach(id => { const a = v[id.slice(5)]; if(a?.n) out[id] = { kind:"clima", code:null, max:a.max/a.n, min:a.min/a.n, rain:Math.round(100*a.wet/a.n), sunset: a.sn ? fmtSunsetMin(a.sun / a.sn) : "", years:`${years[0]}–${years[2]}` }; });
   }catch(err){ console.warn("Clima histórico", city, err); }
   weather[norm(city)] = { ...(weather[norm(city)]||{}), ...out };
 }
@@ -6318,27 +6524,80 @@ const pxHCSS=document.createElement('style');pxHCSS.textContent=`
 const pxICSS=document.createElement('style');pxICSS.textContent=`.pxIMode{padding:18px;border-radius:20px;background:var(--card);border:1px solid #8878b855}.pxIMode small{font-size:10px;letter-spacing:.12em;color:var(--muted)}.pxIMode h3{margin:8px 0;font-size:22px}.pxIMode p{font-size:13px;line-height:1.5}.pxIMode button{width:100%;border:0;border-radius:12px;padding:12px;background:var(--px);color:white;font-weight:700}.pxIMode #pxIRefresh{background:transparent;color:inherit;font-weight:500}.pxIActive .pxIMode{padding:12px 16px}.pxIActive .pxIMode h3{font-size:18px}#pxMapOverlay:not([hidden]){padding:0;overflow:hidden;background:var(--card,#fff)}#pxMapOverlay .pxMapTop{position:absolute;z-index:5;top:10px;left:12px;right:12px;padding:8px 12px;border-radius:16px;background:var(--card,#fff);box-shadow:0 3px 15px #0002}#pxMap{position:absolute;inset:0}#pxMap #p31body{position:absolute;inset:0;padding:0;margin:0;border:0;overflow:hidden}#pxMap #p31map{position:absolute;inset:0;height:100%!important;border-radius:0!important}#pxMap #p31status{position:absolute;z-index:3;top:65px;left:12px;right:12px;margin:0;font-size:11px;pointer-events:none;background:var(--card,#fff);padding:5px;border-radius:8px}#pxMap #p31controls:not([hidden]){position:absolute;z-index:4;bottom:0;left:0;right:0;background:var(--card,#fff);color:var(--ink,#222);border-radius:22px 22px 0 0;padding:10px 18px calc(14px + env(safe-area-inset-bottom));box-shadow:0 -5px 30px #0003;max-height:65%;overflow:auto}#pxMap #p31controls:not(.expanded) label,#pxMap #p31controls:not(.expanded) small,#pxMap #p31controls:not(.expanded) #p31center{display:none}#pxIHandle{display:block;margin:0 auto;border:0;background:transparent;color:inherit;min-width:60px;min-height:32px}#pxIDestination{margin:0;font-size:20px}#pxIQueue{margin:6px 0;font-size:13px}.pxIMapDot{width:11px;height:11px;border-radius:50%;background:#7254b8;border:2px solid white;padding:0;box-shadow:0 1px 4px #0005}.pxIMapDot.selected{width:34px;height:34px;background:#6742ce;border:4px solid white;box-shadow:0 0 0 5px #6742ce55;z-index:2}.pxIMapDot.selected:after{content:'●';color:white;font-size:14px}#pxMap .mapboxgl-ctrl-top-right{top:100px}#pxMap [hidden]{display:none!important}`;document.head.append(pxICSS);
 
 
-/* 13.31J: read-only server reconciliation; no legacy migration. */
+/* 28.1.0: Resilient server reconciliation + localStorage mirror + IndexedDB anti-freeze. */
 let jEpoch=0,jOwner=null,jState='Aguardando sincronização',jBusy=false,jConfirmed=false;
+const v281TripsMirrorKey = uid => `voya-trips-mirror-v1-${uid}`;
+function v281LoadTripsMirror(uid){
+  if(!uid) return [];
+  try{
+    const raw = JSON.parse(localStorage.getItem(v281TripsMirrorKey(uid)) || "[]");
+    return Array.isArray(raw) ? raw.filter(t => t && t.id && !t.deletedAt) : [];
+  }catch{ return []; }
+}
+function v281SaveTripsMirror(uid, list){
+  if(!uid || !Array.isArray(list)) return;
+  try{
+    const slim = list.map(t => ({
+      id: t.id, name: t.name, owner: t.owner, members: t.members,
+      start: t.start, end: t.end, cities: t.cities, people: t.people,
+      currency: t.currency, home: t.home, migratedFrom: t.migratedFrom
+    }));
+    localStorage.setItem(v281TripsMirrorKey(uid), JSON.stringify(slim));
+  }catch{}
+}
+async function v281ResetLocalDb(){
+  if(!await askConfirm({
+    title: "Destravar cache local?",
+    text: "Limpa o cache travado do navegador neste aparelho e recarrega suas viagens da nuvem. Nenhuma viagem é apagada.",
+    ok: "Destravar agora"
+  })) return;
+  try{
+    sessionStorage.setItem("voya-fs-mem", "1");
+    if(typeof indexedDB !== "undefined"){
+      const dbs = (await indexedDB.databases?.().catch(() => [])) || [];
+      for(const d of dbs){
+        if(d?.name && /firestore/i.test(d.name)){
+          try{ indexedDB.deleteDatabase(d.name); }catch{}
+        }
+      }
+    }
+    if(navigator.serviceWorker){
+      const regs = await navigator.serviceWorker.getRegistrations().catch(() => []);
+      for(const r of regs) await r.update().catch(() => {});
+    }
+  }catch{}
+  location.reload();
+}
+
 const jRenderBase=renderTrips;
 renderTrips=function(){
   if(!user)return;
   jRenderBase();
   const box=$('#importBox');
   box.innerHTML='';
-  const isError=!jBusy&&!jConfirmed&&/falha|incompleta|parcial/i.test(jState);
+  const isError=!jBusy&&!jConfirmed&&/falha|incompleta|parcial|esgotado/i.test(jState);
   if(isError){
     const errWrap=document.createElement('div');
     errWrap.className='v251-sync-err';
     errWrap.setAttribute('role','status');
-    errWrap.innerHTML=`<span>${esc(jState)}</span><button type="button" class="mini">Tentar de novo</button>`;
-    errWrap.querySelector('button').onclick=()=>watchTrips();
+    errWrap.innerHTML=`<span>${esc(jState)}</span><div style="display:flex;gap:6px;flex:0 0 auto"><button type="button" class="mini" data-jretry>Tentar</button><button type="button" class="mini" data-jreset>Destravar</button></div>`;
+    errWrap.querySelector('[data-jretry]').onclick=()=>watchTrips();
+    errWrap.querySelector('[data-jreset]').onclick=()=>v281ResetLocalDb();
     box.append(errWrap);
   }
   const tools=$('#tripsSyncTools');
   if(tools){
     tools.innerHTML='';
-    for(const [label,fn] of [['Reparar sincronização',()=>watchTrips()],['Abrir viagem pelo ID',jRecover]]){
+    const diag=document.createElement('p');
+    diag.className='hint';
+    diag.style.margin='0 0 4px';
+    diag.textContent=`Conta: ${user.email || user.uid} · ${jState}`;
+    tools.append(diag);
+    for(const [label,fn] of [
+      ['Reparar sincronização',()=>watchTrips()],
+      ['Destravar cache local do navegador',v281ResetLocalDb],
+      ['Abrir viagem pelo ID',jRecover]
+    ]){
       const b=document.createElement('button');
       b.type='button';b.className='btn ghost';b.textContent=label;b.disabled=jBusy;b.onclick=fn;
       tools.append(b);
@@ -6346,22 +6605,99 @@ renderTrips=function(){
   }
   if(!trips.length){
     if(jBusy)$('#tripList').innerHTML='<div class="empty-box">Carregando suas viagens…</div>';
-    else if(!jConfirmed)$('#tripList').innerHTML='<div class="empty-box">Não foi possível confirmar suas viagens agora.<br>Use <b>Tentar de novo</b> abaixo.</div>';
+    else if(!jConfirmed)$('#tripList').innerHTML='<div class="empty-box">Conexão lenta ou cache travado no navegador.<br>Toque em <b>Tentar</b> ou <b>Destravar</b> abaixo.</div>';
   }
 };
 function jDeadline(p){let t;return Promise.race([p,new Promise((_,rej)=>t=setTimeout(()=>rej(Error('tempo-esgotado')),15000))]).finally(()=>clearTimeout(t));}
 watchTrips=function(){
- const id=user?.uid;if(!id)return;const epoch=++jEpoch;tripsUnsub?.();tripsOwnUnsub?.();if(jOwner!==id){trips=[];tripsTrash=[];jOwner=id;}jBusy=true;jConfirmed=false;jState='Consultando servidor…';renderTrips();
- const C=fs.collection(db,'trips'), qs=[fs.query(C,fs.where('members','array-contains',id)),fs.query(C,fs.where('owner','==',id))];const slots=[null,null],server=[false,false];const valid=()=>epoch===jEpoch&&user?.uid===id;
- const merge=()=>{if(!valid())return;const map=new Map();if(!server.every(Boolean))for(const t of [...trips,...tripsTrash])map.set(t.id,t);for(const arr of slots)for(const t of arr||[])map.set(t.id,t);const all=[...map.values()];trips=all.filter(t=>!t.deletedAt&&(t.owner===id||t.members?.includes(id))).sort((a,b)=>(a.start||'').localeCompare(b.start||''));tripsTrash=all.filter(t=>t.deletedAt&&t.owner===id).sort((a,b)=>(b.deletedAt||0)-(a.deletedAt||0));jConfirmed=server.every(Boolean);jState=jConfirmed?'Viagens confirmadas pelo servidor.':'Lista parcial ou em cache. Tente sincronizar.';renderTrips();};
- const accept=(i,snap)=>{if(!valid())return;if(snap.metadata.fromCache&&server[i])return;slots[i]=snap.docs.map(d=>({...d.data(),id:d.id}));server[i]=!snap.metadata.fromCache;merge();};
- const listen=i=>fs.onSnapshot(qs[i],{includeMetadataChanges:true},s=>accept(i,s),err=>{if(valid()){server[i]=false;jConfirmed=false;jState='Falha de sincronização: '+(err.code||'conexão');renderTrips();}});
+ const id=user?.uid;if(!id)return;
+ const epoch=++jEpoch;
+ tripsUnsub?.();tripsOwnUnsub?.();
+ if(jOwner!==id){
+   trips=v281LoadTripsMirror(id);
+   tripsTrash=[];
+   jOwner=id;
+ } else if(!trips.length){
+   trips=v281LoadTripsMirror(id);
+ }
+ jBusy=true;jConfirmed=false;jState='Consultando servidor…';renderTrips();
+ const C=fs.collection(db,'trips');
+ const qs=[fs.query(C,fs.where('members','array-contains',id)),fs.query(C,fs.where('owner','==',id))];
+ const slots=[null,null],server=[false,false],failed=[false,false];
+ const valid=()=>epoch===jEpoch&&user?.uid===id;
+ const merge=()=>{
+   if(!valid())return;
+   const anyServer=server.some(Boolean);
+   const allServer=server.every(Boolean);
+   const map=new Map();
+   if(!allServer)for(const t of [...trips,...tripsTrash])map.set(t.id,t);
+   for(const arr of slots)for(const t of arr||[])map.set(t.id,t);
+   const all=[...map.values()];
+   trips=all.filter(t=>!t.deletedAt&&(t.owner===id||t.members?.includes(id))).sort((a,b)=>(a.start||'').localeCompare(b.start||''));
+   tripsTrash=all.filter(t=>t.deletedAt&&t.owner===id).sort((a,b)=>(b.deletedAt||0)-(a.deletedAt||0));
+   if(anyServer && (trips.length || allServer)) v281SaveTripsMirror(id, trips);
+   jConfirmed=allServer || (anyServer && (trips.length > 0 || failed.some(Boolean)));
+   jState=allServer
+     ? 'Viagens confirmadas pelo servidor.'
+     : anyServer
+       ? 'Sincronizado (lista principal confirmada).'
+       : (trips.length ? 'Exibindo espelho salvo no aparelho.' : 'Consultando servidor…');
+   renderTrips();
+ };
+ const accept=(i,snap)=>{
+   if(!valid())return;
+   if(snap.metadata.fromCache&&server[i])return;
+   slots[i]=snap.docs.map(d=>({...d.data(),id:d.id}));
+   if(!snap.metadata.fromCache) server[i]=true;
+   merge();
+ };
+ const listen=i=>fs.onSnapshot(qs[i],{includeMetadataChanges:true},s=>accept(i,s),err=>{
+   if(!valid())return;
+   failed[i]=true;
+   if(!server.some(Boolean)){
+     jConfirmed=false;
+     jState='Falha de sincronização: '+(err.code||'conexão');
+     renderTrips();
+   } else {
+     merge();
+   }
+ });
  tripsUnsub=listen(0);tripsOwnUnsub=listen(1);
- Promise.allSettled(qs.map((q,i)=>jDeadline(fs.getDocsFromServer(q)).then(s=>accept(i,s)))).then(r=>{if(!valid())return;jBusy=false;if(!jConfirmed)jState='Sincronização incompleta. Nenhuma viagem foi recriada. '+r.filter(x=>x.status==='rejected').map(x=>x.reason?.code||x.reason?.message||'erro').join(' / ');renderTrips();});
+ Promise.allSettled(qs.map((q,i)=>jDeadline(fs.getDocsFromServer(q)).then(s=>accept(i,s)))).then(r=>{
+   if(!valid())return;
+   jBusy=false;
+   const errs=r.filter(x=>x.status==='rejected').map(x=>x.reason?.code||x.reason?.message||'erro');
+   if(!server.some(Boolean)){
+     jConfirmed=false;
+     jState='Sincronização incompleta ('+errs.join(' / ')+').';
+   } else if(trips.length || server.every(Boolean)){
+     jConfirmed=true;
+     v281SaveTripsMirror(id, trips);
+   }
+   renderTrips();
+ });
 };
-async function jRecover(){const id=prompt('Informe o ID da viagem existente no Firestore:');if(!id||! /^[A-Za-z0-9_-]{1,128}$/.test(id))return;const account=user?.uid;try{const snap=await jDeadline(fs.getDocFromServer(fs.doc(db,'trips',id)));if(account!==user?.uid)return;const t=snap.data();if(!snap.exists()||t.deletedAt||!(t.members?.includes(account)||t.owner===account))return toast('Viagem não disponível para esta conta.');openTrip(id);}catch(err){toast('Não foi possível consultar a viagem: '+(err.code||err.message));}}
-window.addEventListener('online',()=>{if(user)watchTrips()});
-let jHidden=0;document.addEventListener('visibilitychange',()=>{if(document.hidden)jHidden=Date.now();else if(user&&jHidden&&Date.now()-jHidden>60000){jHidden=0;watchTrips();}});
+async function jRecover(){
+  const raw=prompt('Informe o ID da viagem existente no Firestore (código que aparece no topo do documento, ex.: t...):');
+  const id=(raw||'').trim();
+  if(!id)return;
+  if(!/^[A-Za-z0-9_-]{1,128}$/.test(id))return toast('ID inválido — copie apenas o código da viagem sem espaços.');
+  const account=user?.uid;
+  try{
+    const snap=await jDeadline(fs.getDocFromServer(fs.doc(db,'trips',id)));
+    if(account!==user?.uid)return;
+    if(!snap.exists())return toast('Nenhuma viagem encontrada com este ID ('+id+'). Confira o código no topo do documento.');
+    const t=snap.data();
+    if(t.deletedAt)return toast('Esta viagem está na lixeira (deletedAt ativo).');
+    if(!(t.members?.includes(account)||t.owner===account))return toast('A conta atual ('+(user.email||account)+') não está na lista de participantes desta viagem.');
+    openTrip(id);
+  }catch(err){
+    if(err?.code==='permission-denied')return toast('Sem permissão nesta conta ('+(user.email||account)+') ou o ID não pertence a ela.');
+    toast('Não foi possível consultar a viagem: '+(err.code||err.message));
+  }
+}
+window.addEventListener('online',()=>{if(user && !jConfirmed)watchTrips()});
+// v28.1.0: removido o reinício forçado em visibilitychange que derrubava listeners no mobile
 
 /* =========================================================
    v15.0.0 — Voya Park Live Guide (Clara + Engine v3 + Hybrid RAG)
@@ -6868,30 +7204,7 @@ showTab = function(v) {
   return res;
 };
 
-// Monta o cartão sob demanda de Transporte Público dentro do Cartão do Dia
-const v20RenderFocusBase = renderFocus;
-renderFocus = function() {
-  v20RenderFocusBase();
-  if (focusTab !== "prog") return;
-  const d = days.find(x => x.id === focusDay);
-  const body = $("#focus .fc-body");
-  if (!d || !body) return;
-  mountDayTransitCard({
-    host: body,
-    day: d,
-    isToday: d.id === todayId(),
-    nowHM: nowHM(),
-    agenda: agOrder(d.agenda),
-    placeQ,
-    parkList,
-    onSelectStop: stop => {
-      const targetNorm = String(stop?.label || "").trim().toLowerCase();
-      body.querySelectorAll(".v25-ag-row").forEach(row => {
-        row.classList.toggle("active-stop", String(row.dataset.agstop || "").trim().toLowerCase() === targetNorm);
-      });
-    },
-  });
-};
+// v28.0.0: Janelinha "Próxima atração" removida do Cartão do Dia (execução em tempo real fica exclusiva na aba Agora)
 
 /* =========================================================
    v21.0.0 — LIVE UNIVERSAL + PARQUES CONDICIONAL + GOOGLE MAPS
@@ -7031,16 +7344,7 @@ nearHtml = function(d) {
 };
 
 $("#focus")?.addEventListener("click", e => {
-  // Clicar em um item da agenda seleciona ele direto na janelinha "Próxima atração"
-  const agRow = e.target.closest(".v25-ag-row");
-  if (agRow && !e.target.closest("a, button")) {
-    const d = days.find(x => x.id === focusDay);
-    if (d) {
-      v17Haptic(8);
-      selectDayTransitStop("focus", d.id, agRow.dataset.agstop);
-    }
-    return;
-  }
+  // v28.0.0: sem janelinha "Próxima atração" no Cartão do Dia
 
   // Botões abre/fecha do Explorar (Raio-X do Dia, Reels por perto, Perto daqui)
   const tog = e.target.closest("[data-hub-toggle]");
@@ -7614,6 +7918,26 @@ $("#mpDays")?.addEventListener("click", e => {
     v27SyncActiveDay(dd.dataset.mpd);
   }
 });
+
+/* =========================================================
+   v28.0.0 — BARRA SIMÉTRICA 50/50: REELS + EM ALTA
+   ========================================================= */
+(function setupV28ReelsTrendsDuo() {
+  const duo = $("#duoBtns");
+  const reelsBtn = $("#tipMuralBtn");
+  if (!duo || !reelsBtn || $("#trendsMuralBtn")) return;
+  const tb = document.createElement("button");
+  tb.type = "button";
+  tb.className = "plan-btn v28-trends-btn";
+  tb.id = "trendsMuralBtn";
+  tb.innerHTML = `<span class="pi">🔥</span><span><b>Em Alta</b></span>`;
+  tb.title = "Vídeos e novidades de Orlando em português";
+  tb.onclick = () => {
+    v17Haptic(12);
+    openTipMural("trends");
+  };
+  reelsBtn.after(tb);
+})();
 
 boot();
 setTimeout(checkUpdate, 4000);

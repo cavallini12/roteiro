@@ -833,6 +833,7 @@ export function mountParkLive(ctx) {
     // =========================================================
     const wx = getWeatherOfDay?.(currentDay);
     const tempText = wx && Number.isFinite(wx.max) ? `${Math.round(wx.max)}°C` : null;
+    const sunsetText = wx?.sunset || null;
 
     // Fonte honesta de dados
     const liveAgeMin = fetched ? Math.max(0, Math.round((Date.now() - fetched) / 60000)) : null;
@@ -964,6 +965,7 @@ export function mountParkLive(ctx) {
                 }).join("")}
               </select>
               ${tempText ? `<span class="v27-meta-chip">${esc(tempText)}</span>` : ""}
+              ${sunsetText ? `<span class="v27-meta-chip">🌇 ${esc(sunsetText)}</span>` : ""}
               ${closingMin ? `<span class="v27-meta-chip">Fecha ${fmtMinutes(closingMin)}</span>` : ""}
             </div>
           </div>
