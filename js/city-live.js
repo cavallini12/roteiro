@@ -93,10 +93,10 @@ export function renderCityLive({
       </section>
 
       <section class="v21-live-grid">
-        <button type="button" class="v21-lbtn" id="v21LiveClara"><span>💬</span><b>Concierge</b><small>Tirar dúvida do dia</small></button>
-        <button type="button" class="v21-lbtn" id="v21LiveMap"><span>🗺</span><b>Mapa & Grupo</b><small>Ver pinos e radar</small></button>
-        <button type="button" class="v21-lbtn" id="v21LiveReels"><span>🎬</span><b>Dicas dos Reels</b><small>${reels.length ? reels.length + " salva(s) aqui" : "Importar do Instagram"}</small></button>
-        <button type="button" class="v21-lbtn" id="v21LiveEdit"><span>✏️</span><b>Editar dia</b><small>Ajustar horários</small></button>
+        <button type="button" class="v21-lbtn" id="v21LiveClara"><span class="v285-lbtn-ic t-pro"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5c-1.3 0-2.5-.3-3.6-.9L4 19.5l1.4-4.5A7.4 7.4 0 0 1 4.5 11.5a7.5 7.5 0 1 1 15.5 0z"/></svg></span><b>Concierge</b><small>Tirar dúvida do dia</small></button>
+        <button type="button" class="v21-lbtn" id="v21LiveMap"><span class="v285-lbtn-ic t-near"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg></span><b>Mapa & Grupo</b><small>Ver pinos e radar</small></button>
+        <button type="button" class="v21-lbtn" id="v21LiveReels"><span class="v285-lbtn-ic t-reels"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4.5"/><path d="M10 9.2v5.6l4.8-2.8z"/></svg></span><b>Dicas dos Reels</b><small>${reels.length ? reels.length + " salva(s) aqui" : "Importar do Instagram"}</small></button>
+        <button type="button" class="v21-lbtn" id="v21LiveEdit"><span class="v285-lbtn-ic t-ai"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L18.5 9.5a2.1 2.1 0 0 0-3-3L5 17v3z"/><path d="m13.5 6.5 3 3"/></svg></span><b>Editar dia</b><small>Ajustar horários</small></button>
       </section>
 
       ${ag.length ? `

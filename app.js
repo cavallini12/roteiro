@@ -15,7 +15,7 @@ import { renderCityLive } from "./js/city-live.js";
 import { getGoogleMapsKey, saveGoogleMapsKeyLocal, ensureGoogleMap, renderGoogleMapData, panGoogleMapTo, setGoogleMapDark, destroyGoogleMap, isGoogleMapsActive } from "./js/gmaps-view.js";
 import { renderTrendsPanel } from "./js/trends-feed.js";
 import { initInstagramClipboardWatcher, extractInstagramUrl, getClipboardPermState } from "./js/ig-clipboard.js";
-const APP_VERSION = "28.4.0";
+const APP_VERSION = "28.5.0";
 const FIREBASE_CONFIG = {
   apiKey: "AIzaSyAWgv7yMRXnpURGJ-m6kpI-iajEYYdvD90",
   authDomain: "roteiro-eua.firebaseapp.com",
@@ -85,6 +85,18 @@ const ICON_PATHS = {
   file:'<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/>',
   install:'<path d="M12 3v12M7 10l5 5 5-5M4 19h16"/>',
   logout:'<path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/>',
+  searchCheck:'<circle cx="10.5" cy="10.5" r="6.8"/><path d="m20.5 20.5-4.7-4.7M8 10.7l1.7 1.7 3.5-3.6"/>',
+  scan:'<path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3.2"/>',
+  compass:'<circle cx="12" cy="12" r="9"/><path d="m15.6 8.4-1.8 5.4-5.4 1.8 1.8-5.4z"/>',
+  trending:'<path d="m3 17 6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
+  chat:'<path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5c-1.3 0-2.5-.3-3.6-.9L4 19.5l1.4-4.5A7.4 7.4 0 0 1 4.5 11.5a7.5 7.5 0 1 1 15.5 0z"/>',
+  swap:'<path d="M7 7h11m0 0-3-3m3 3-3 3M17 17H6m0 0 3-3m-3 3 3 3"/>',
+  menu:'<path d="M4 7h16M4 12h16M4 17h16"/>',
+  refresh:'<path d="M20 11a8 8 0 0 0-14.3-4.9L4 8m0-4v4h4M4 13a8 8 0 0 0 14.3 4.9L20 16m0 4v-4h-4"/>',
+  coffee:'<path d="M4 8h12v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V8z"/><path d="M16 9h2a2.5 2.5 0 0 1 0 5h-2M6 21h10"/>',
+  cart:'<circle cx="9" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/><path d="M3 4h2.2l2.3 11h10.8l2-8H6.5"/>',
+  med:'<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/>',
+  zap:'<path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z"/>',
 };
 const ic = (n, cls="ic") => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICON_PATHS[n]||""}</svg>`;
 const TYPE_ICON = { parque:"ride", compras:"bag", restaurante:"fork", passeio:"camera", livre:"leaf", voo:"plane", outros:"spark" };
@@ -702,7 +714,7 @@ function focusProgHtml(d, isToday, i){
   return `${ag.length ? `<div class="fc-ag">${ag.map(x => `<div class="v25-ag-row ${isToday && x.t && x.t < now ? "past" : ""}" data-agstop="${esc(x.txt)}"><span class="t">${x.t?esc(x.t):"•"}</span><span style="flex:1">${x.done?"✓ ":""}${esc(x.txt)}</span>${fnoLink(x.txt)}${pin(placeQ(x,d.city))}</div>`).join("")}</div>`
       : `<div class="fc-empty">${d.detail ? esc(d.detail) : "Sem programação ainda."}</div>`}
     ${notesHtml(d.id,false)}
-    <div class="fc-btns">${docsOf(d.id).length ? `<button class="fc-btn sec" data-dclip="${d.id}" aria-label="Documentos do dia">${ic("clip")}${docsOf(d.id).length}</button>` : ""}<button class="fc-btn v25-edit-btn" data-open="${d.id}">${ic("pencil")}Editar</button></div>`;
+    <div class="fc-btns">${ag.length ? `<button type="button" class="fc-btn sec v285-chk-link" data-go-checkup="${d.id}" title="Ir para Conferir o dia em Explorar">${ic("searchCheck")}Conferir o dia</button>` : ""}${docsOf(d.id).length ? `<button class="fc-btn sec" data-dclip="${d.id}" aria-label="Documentos do dia">${ic("clip")}${docsOf(d.id).length}</button>` : ""}<button class="fc-btn v25-edit-btn" data-open="${d.id}">${ic("pencil")}Editar</button></div>`;
 }
 // documentos com as pessoas — só no cartão do dia
 function focusDocsBlock(d){
@@ -1959,7 +1971,7 @@ $("#aiAdd").onclick = () => {
    - Atalhos do Google Maps (mostram lotação e horários de pico)
    ========================================================= */
 let nearGeoPos = null;
-const NEAR_CATS = [["🍽️","Restaurantes","restaurantes"],["☕","Cafés","cafés"],["📸","Atrações","atrações turísticas"],["🛍️","Compras","lojas"],["🛒","Mercado","supermercado"],["💊","Farmácia","farmácia"]];
+const NEAR_CATS = [["fork","Restaurantes","restaurantes"],["coffee","Cafés","cafés"],["camera","Atrações","atrações turísticas"],["bag","Compras","lojas"],["cart","Mercado","supermercado"],["med","Farmácia","farmácia"]];
 function nearAnchor(d){
   if(nearGeoPos) return { label:"sua localização", lat:nearGeoPos.lat, lon:nearGeoPos.lon };
   const last = agOrder(d.agenda).filter(x=>x.place || x.txt).pop();
@@ -1993,7 +2005,7 @@ function nearAiHtml(c){
   const lines = c.text.split("\n").map(s => s.trim()).filter(Boolean);
   const li = lines.filter(s => /^[-•*]\s/.test(s)).map(s => s.replace(/^[-•*]\s+/, ""));
   const body = (li.length ? `<ul>${li.map(s => `<li>${esc(s).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>")}</li>`).join("")}</ul>` : `<div>${esc(c.text).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\n/g,"<br>")}</div>`);
-  return `<div class="near-box"><div class="v21-hub-rhead"><h4>🔭 Raio-X do Dia</h4><button type="button" class="v21-hub-rbtn" data-near-ai>↻ Atualizar</button></div>${body}
+  return `<div class="near-box"><div class="v21-hub-rhead"><h4><span class="v285-h-ic">${ic("scan")}</span>Raio-X do Dia</h4><button type="button" class="v21-hub-rbtn" data-near-ai>${ic("refresh")} Atualizar</button></div>${body}
     ${c.sources?.length ? `<div class="near-src">${c.sources.slice(0,6).map(s => `<a href="${esc(s.uri)}" target="_blank" rel="noopener">${esc(s.title || "fonte")}</a>`).join("")}</div>` : ""}
     ${c.entry ? `<div class="near-gs" data-gs></div>` : ""}
     <div class="near-meta">Gerado ${ago(c.t)} pela IA • confira horários e eventos antes de ir</div></div>`;
@@ -5931,7 +5943,7 @@ function rowTopicsHtml(d){
   }
   return `<div class="drow-topics">${ordered.slice(0, 3).map((k, idx) => {
     const t = TYPES[k];
-    return `<span class="drow-topic ${idx === 0 ? "pri" : ""}" style="--tc:${t.color}"><i>${t.emoji}</i>${esc(t.label)}</span>`;
+    return `<span class="drow-topic ${idx === 0 ? "pri" : ""}" style="--tc:${t.color}"><i class="v285-t-ic">${ic(TYPE_ICON[k] || "spark")}</i>${esc(t.label)}</span>`;
   }).join("")}</div>`;
 }
 function rowDetailLine(d){
@@ -6501,7 +6513,7 @@ async function cv27Transcribe(){
           <b id="cgBoxTitle">Concierge</b>
         </div>
         <div class="cgb-hacts">
-          <button type="button" class="cgb-menu" id="cgBoxMenu" title="Abrir menu do Concierge (Histórico, Planejar e alertas)">☰ Menu</button>
+          <button type="button" class="cgb-menu" id="cgBoxMenu" title="Abrir menu do Concierge (Histórico, Planejar e alertas)">${ic("menu")}<span>Menu</span></button>
           <button type="button" class="cgb-close" id="cgBoxClose" aria-label="Fechar">✕</button>
         </div>
       </header>
@@ -7216,7 +7228,7 @@ renderFocus = function() {
   if (btns) {
     // Botão luminoso Guia Live em dias de parque (à esquerda; Editar fica sempre deslocado à direita)
     if ((d.types.includes("parque") || parkList(d).length) && parkEligible282() && !btns.querySelector(".v17-live")) {
-      btns.insertAdjacentHTML("afterbegin", `<button type="button" class="fc-btn v17-live" data-v17live="${esc(d.id)}">🎢 Guia do parque</button>`);
+      btns.insertAdjacentHTML("afterbegin", `<button type="button" class="fc-btn v17-live" data-v17live="${esc(d.id)}">${ic("ride")}Guia do parque</button>`);
     }
   }
 };
@@ -7663,6 +7675,7 @@ function v21DrawLiveView() {
 }
 
 // 2. Hub do Concierge na aba "Explorar" do Cartão do Dia — Toggle abre/fecha por dia
+let v285HighlightCheckupDay = null;
 const v25ExploreOpen = new Map(); // dayId -> { ai: bool, reels: bool, near: bool }
 function v25ExpState(dayId) {
   if (!v25ExploreOpen.has(dayId)) v25ExploreOpen.set(dayId, { ai: false, reels: false, near: false });
@@ -7683,7 +7696,8 @@ nearHtml = function(d) {
     cachedAi: cached,
     nearAiHtml,
     openPanels: v25ExpState(d.id),
-    conciergeOpen: typeof cgIsOpen !== "undefined" && !!cgIsOpen,
+    highlightCheckup: v285HighlightCheckupDay === d.id,
+    hasAgenda: (d.agenda || []).length > 0,
     opportunities: ops,
     reelsTips: dic,
     parkName: parks[0] || "",
@@ -7718,12 +7732,31 @@ $("#focus")?.addEventListener("click", e => {
     return;
   }
 
+  const goChk = e.target.closest("[data-go-checkup]");
+  if (goChk) {
+    v17Haptic(12);
+    const tidDay = goChk.dataset.goCheckup || focusDay;
+    focusTab = "perto";
+    v285HighlightCheckupDay = tidDay;
+    renderFocus();
+    setTimeout(() => {
+      if (v285HighlightCheckupDay === tidDay) {
+        v285HighlightCheckupDay = null;
+        $("#focus [data-hub='checkup']")?.classList.remove("v285-pulse");
+      }
+    }, 2400);
+    return;
+  }
+
   const hubBtn = e.target.closest("[data-hub]");
   if (!hubBtn) return;
   v17Haptic(12);
   const act = hubBtn.dataset.hub;
   const d = days.find(x => x.id === focusDay) || days[0];
-  if (act === "ask") {
+  if (act === "checkup") {
+    v285HighlightCheckupDay = null;
+    if (d) cgBoxRunCheckup(d, false);
+  } else if (act === "ask") {
     if (cgBoxIsOpen) {
       cgBoxClose();
     } else if (typeof cgIsOpen !== "undefined" && cgIsOpen) {
@@ -8284,7 +8317,7 @@ $("#mpDays")?.addEventListener("click", e => {
   tb.type = "button";
   tb.className = "plan-btn v28-trends-btn";
   tb.id = "trendsMuralBtn";
-  tb.innerHTML = `<span class="pi">🔥</span><span><b>Em Alta</b></span>`;
+  tb.innerHTML = `<span class="pi">${ic("trending")}</span><span><b>Em Alta</b></span>`;
   tb.title = "Vídeos e novidades de Orlando em português";
   tb.onclick = () => {
     v17Haptic(12);
@@ -8292,6 +8325,191 @@ $("#mpDays")?.addEventListener("click", e => {
   };
   reelsBtn.after(tb);
 })();
+
+/* =========================================================
+   v28.5.0 — CONFERIR O DIA (CHECK-UP DO CONCIERGE NO CHATBOX)
+   ========================================================= */
+const v285CheckupCache = new Map();
+
+function v285HaversineKm(a, b) {
+  if (!a || !b) return null;
+  const rad = x => x * Math.PI / 180;
+  const dLat = rad(b[1] - a[1]), dLon = rad(b[0] - a[0]);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a[1])) * Math.cos(rad(b[1])) * Math.sin(dLon / 2) ** 2;
+  return 6371 * 2 * Math.asin(Math.sqrt(Math.min(1, h)));
+}
+
+function v285DaySignature(d) {
+  const ag = agOrder(d?.agenda || []).map(x => `${x.t || ""}|${x.txt || ""}|${x.place || ""}|${x.done ? 1 : 0}`).join(";");
+  return `${tripId}|${d?.id}|${d?.city}|${parkList(d).join(",")}|${ag}`;
+}
+
+function v285BuildDistancesSummary(d) {
+  try {
+    const stops = mpStops(d).filter(s => s.kind === "item" && s.ll);
+    if (stops.length < 2) return "Coordenadas insuficientes para medir distâncias exatas.";
+    const legs = [];
+    for (let i = 0; i < stops.length - 1; i++) {
+      const km = v285HaversineKm(stops[i].ll, stops[i + 1].ll);
+      if (!Number.isFinite(km)) continue;
+      const distTxt = km < 1 ? `${Math.round(km * 1000)} m` : `${km.toFixed(1).replace(".", ",")} km`;
+      legs.push(`${stops[i].t || "s/h"} ${stops[i].label} → ${stops[i + 1].t || "s/h"} ${stops[i + 1].label}: ~${distTxt} em linha reta`);
+    }
+    return legs.length ? legs.join("\n") : "Sem pares consecutivos geocodificados.";
+  } catch {
+    return "Distâncias não disponíveis.";
+  }
+}
+
+function v285CheckupPrompt(d) {
+  const ag = agOrder(d.agenda || []);
+  const w = weather[norm(d.city)]?.[d.id];
+  const r = routeOf(d);
+  const parks = parkList(d);
+  const agendaLines = ag.map((x, idx) => `${idx + 1}. ${x.t || "sem horário"} — ${x.txt}${x.place && x.place !== x.txt ? ` (local: ${x.place})` : ""}`).join("\n");
+  const wxLine = w
+    ? `${Math.round(w.max)}°C / ${Math.round(w.min)}°C, chuva ${w.rain}% (${w.kind === "prev" ? "previsão" : "média histórica"})${w.sunset ? `, pôr do sol às ${w.sunset}` : ""}`
+    : "sem dados de clima";
+  const distLines = v285BuildDistancesSummary(d);
+
+  return `Você é o Concierge de viagens do Voya fazendo um CHECK-UP RÁPIDO do roteiro de UM único dia para um grupo de ${Math.max(people().length, 1)} pessoa(s).
+Responda em português do Brasil, direto ao ponto, sem rodeios e sem repetir a lista toda.
+
+DADOS DO DIA:
+- Data: ${d.id} (${weekday(d.id)})
+- Cidade: ${cityHint(d.city) || d.city}${r ? ` | Trajeto: ${routeTxt(r)}` : ""}${parks.length ? ` | Parque(s): ${parks.join(" + ")}` : ""}
+- Tópicos: ${(d.types || []).map(k => TYPES[k]?.label).filter(Boolean).join(", ") || "nenhum"}
+- Clima e luz do dia: ${wxLine}
+${d.detail ? `- Observações: ${d.detail}` : ""}
+- Programação do dia:
+${agendaLines}
+
+DISTÂNCIAS CONHECIDAS ENTRE PARADAS:
+${distLines}
+
+AVALIE OBJETIVAMENTE:
+1. Horários e folgas (conflitos, intervalos curtos demais, dias sobrecarregados ou falta de pausa/refeição).
+2. Horários típicos de abertura/fechamento dos locais neste dia da semana (sinalize "confirmar na semana" quando for estimativa típica, sem inventar).
+3. Proximidade e logística (se há atividades longe uma da outra com pouco tempo ou zigue-zague desnecessário).
+4. Clima, chuva e horário do pôr do sol (ex.: atividade ao ar livre após escurecer).
+
+FORMATO OBRIGATÓRIO (enxuto, no máximo ~12 linhas no total):
+**Veredito:** [Viável | Apertado | Precisa ajustar] — uma frase resumida.
+**Pontos de atenção:**
+- **Horários:** ...
+- **Deslocamentos:** ...
+- **Ritmo / Clima:** ... (adicione até mais 1 ponto apenas se relevante)
+**Melhor ajuste:** uma sugestão prática e específica para deixar o dia mais fluido.`;
+}
+
+async function cgBoxRunCheckup(d, force = false) {
+  if (!d || !trip) return;
+  const ag = agOrder(d.agenda || []);
+  if (!ag.length) {
+    toast("Adicione atividades na programação do dia para conferir com o Concierge.");
+    return;
+  }
+  if (chatBusy) {
+    toast("Aguarde a resposta atual do Concierge terminar.");
+    return;
+  }
+  if (!aiCfg.siteKey) {
+    cgBoxOpen();
+    chatMsgs.push({ r: "e", t: "A IA ainda não foi configurada." });
+    cgBoxRender();
+    return;
+  }
+
+  const sig = v285DaySignature(d);
+  const labelTitle = `Check-up · ${shortDate(d.id)} (${weekdayShort(d.id)})`;
+
+  cgBoxOpen();
+  const titleEl = $("#cgBoxTitle");
+  if (titleEl) titleEl.textContent = labelTitle;
+
+  const cached = !force ? v285CheckupCache.get(sig) : null;
+  if (cached) {
+    chatMsgs.push({ r: "a", t: cached.text, checkupDayId: d.id, checkupCached: true });
+    chatSave();
+    cgBoxRender();
+    if (titleEl && cgBoxIsOpen) titleEl.textContent = labelTitle;
+    return;
+  }
+
+  if (chatUsed() >= CHAT_LIM) {
+    toast("Limite de perguntas de hoje atingido");
+    return;
+  }
+  if (!navigator.onLine) {
+    toast("Sem internet — conecte-se para conferir o dia");
+    return;
+  }
+
+  const reqTrip = tripId, reqUser = user?.uid;
+  chatBusy = true;
+  cgBoxRender();
+  if (titleEl && cgBoxIsOpen) titleEl.textContent = labelTitle;
+  const msgsEl = $("#cgBoxMsgs");
+  if (msgsEl) {
+    const busyEl = msgsEl.querySelector(".cg-msg.a:last-child");
+    if (busyEl) busyEl.innerHTML = `<span class="spin"></span>Conferindo horários, deslocamentos e ritmo…`;
+  }
+
+  const prompt = v285CheckupPrompt(d);
+  let txt = "", lastErr = null;
+  for (const plan of aiPlanOrder()) {
+    try {
+      const model = await getAIModel(plan.model, { generationConfig: { temperature: 0.3, maxOutputTokens: 900 } });
+      txt = ((await model.generateContent(prompt)).response.text() || "").trim();
+      if (txt) break;
+    } catch (err) {
+      lastErr = err;
+      console.warn("Concierge/checkup", plan.key, err);
+      const s = errText(err);
+      if (isAppCheckErr(s) || isNetErr(s) || isQuotaErr(s)) break;
+    }
+  }
+  if (reqTrip !== tripId || reqUser !== user?.uid) return;
+  chatBusy = false;
+
+  if (txt) {
+    v285CheckupCache.set(sig, { text: txt, at: Date.now() });
+    chatMsgs.push({ r: "a", t: txt, checkupDayId: d.id });
+    try { localStorage.setItem(qKey(), String(chatUsed() + 1)); } catch {}
+  } else {
+    const errMsg = isQuotaErr(errText(lastErr))
+      ? "O Concierge atingiu o limite temporário. Tente novamente em alguns minutos."
+      : aiErrMsg(lastErr).split("<small>")[0].replace(/<[^>]+>/g, "").trim();
+    chatMsgs.push({ r: "e", t: errMsg });
+  }
+  chatSave();
+  cgBoxRender();
+  if (titleEl && cgBoxIsOpen) titleEl.textContent = labelTitle;
+}
+
+const v285BoxRenderBase = cgBoxRender;
+cgBoxRender = function() {
+  v285BoxRenderBase();
+  const msgsEl = $("#cgBoxMsgs");
+  if (!msgsEl || !cgBoxIsOpen) return;
+  const sessionMsgs = chatMsgs.slice(cgBoxSince);
+  const last = sessionMsgs[sessionMsgs.length - 1];
+  if (last?.checkupDayId && !chatBusy) {
+    const lastDom = msgsEl.querySelector(".cg-msg.a:last-of-type");
+    if (lastDom && !lastDom.querySelector("[data-recheck]")) {
+      lastDom.insertAdjacentHTML(
+        "beforeend",
+        `<div class="v285-chk-foot"><button type="button" class="v285-rechk" data-recheck="${esc(last.checkupDayId)}">${ic("refresh")} Reanalisar</button></div>`
+      );
+    }
+  }
+};
+$("#cgBoxMsgs")?.addEventListener("click", e => {
+  const b = e.target.closest("[data-recheck]");
+  if (!b) return;
+  const d = days.find(x => x.id === b.dataset.recheck);
+  if (d) cgBoxRunCheckup(d, true);
+});
 
 boot();
 setTimeout(checkUpdate, 4000);

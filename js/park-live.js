@@ -765,8 +765,8 @@ export function mountParkLive(ctx) {
               ${esc(primaryStepBtn.label)}
             </button>
             <div class="v27-wsub-acts three">
-              <button type="button" class="v27-wsub" id="vwMap">🗺 Mapa</button>
-              <button type="button" class="v27-wsub" id="vwChat">💬 Concierge</button>
+              <button type="button" class="v27-wsub" id="vwMap"><svg class="ic v285-u-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg> Mapa</button>
+              <button type="button" class="v27-wsub" id="vwChat"><svg class="ic v285-u-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5c-1.3 0-2.5-.3-3.6-.9L4 19.5l1.4-4.5A7.4 7.4 0 0 1 4.5 11.5a7.5 7.5 0 1 1 15.5 0z"/></svg> Concierge</button>
               <button type="button" class="v27-wsub" id="vwCancel">${queuedOn ? "Sair da fila" : "Cancelar"}</button>
             </div>
           </footer>
@@ -1124,9 +1124,9 @@ export function mountParkLive(ctx) {
 
         <!-- AÇÕES SECUNDÁRIAS LIMPAS (SEM SOBREPOSIÇÃO DE FABS) -->
         <div class="v27-utils" aria-label="Ações do parque">
-          <button type="button" class="v27-util" id="v27OpenMap">🗺 Ver mapa</button>
-          <button type="button" class="v27-util ${s.crisis ? "on" : ""}" id="v27OpenPlans">⇄ Mudar planos</button>
-          <button type="button" class="v27-util" id="v27AskClara">💬 Concierge</button>
+          <button type="button" class="v27-util" id="v27OpenMap"><svg class="ic v285-u-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg> Ver mapa</button>
+          <button type="button" class="v27-util ${s.crisis ? "on" : ""}" id="v27OpenPlans"><svg class="ic v285-u-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h11m0 0-3-3m3 3-3 3M17 17H6m0 0 3-3m-3 3 3 3"/></svg> Mudar planos</button>
+          <button type="button" class="v27-util" id="v27AskClara"><svg class="ic v285-u-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5c-1.3 0-2.5-.3-3.6-.9L4 19.5l1.4-4.5A7.4 7.4 0 0 1 4.5 11.5a7.5 7.5 0 1 1 15.5 0z"/></svg> Concierge</button>
         </div>
 
         ${isDisney ? `
