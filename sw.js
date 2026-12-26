@@ -1,5 +1,5 @@
-/* Roteiro / Voya v28.5.0 — service worker: offline-first + no-store + safe MIME fallback */
-const V = "roteiro-v28.5.0";
+/* Roteiro / Voya v28.6.0 — service worker: offline-first + no-store + safe MIME fallback */
+const V = "roteiro-v28.6.0";
 const API = "roteiro-api";
 const CORE = [
   "./",

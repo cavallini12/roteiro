@@ -34,8 +34,8 @@ export function renderExploreHubHtml({
   const quickActions = `
     <div class="v21-hub-acts" aria-label="Opções do Explorar">
       <button type="button" class="v21-hact toggle ${aiOn ? "on" : ""}" data-hub-toggle="ai" aria-pressed="${aiOn}">
-        <span class="v285-ic t-ai" aria-hidden="true">${ic("scan")}</span>
-        <b class="v25-ha-lbl">Raio-X do Dia</b>
+        <span class="v285-ic t-ai" aria-hidden="true">${ic("spark")}</span>
+        <b class="v25-ha-lbl">Surpreenda</b>
         <i class="v25-ha-st" aria-hidden="true">${aiOn ? "✓" : "▾"}</i>
       </button>
       <button type="button" class="v21-hact toggle reels ${reelsOn ? "on" : ""}" data-hub-toggle="reels" aria-pressed="${reelsOn}">

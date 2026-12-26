@@ -15,7 +15,7 @@ import { renderCityLive } from "./js/city-live.js";
 import { getGoogleMapsKey, saveGoogleMapsKeyLocal, ensureGoogleMap, renderGoogleMapData, panGoogleMapTo, setGoogleMapDark, destroyGoogleMap, isGoogleMapsActive } from "./js/gmaps-view.js";
 import { renderTrendsPanel } from "./js/trends-feed.js";
 import { initInstagramClipboardWatcher, extractInstagramUrl, getClipboardPermState } from "./js/ig-clipboard.js";
-const APP_VERSION = "28.5.0";
+const APP_VERSION = "28.6.0";
 const FIREBASE_CONFIG = {
   apiKey: "AIzaSyAWgv7yMRXnpURGJ-m6kpI-iajEYYdvD90",
   authDomain: "roteiro-eua.firebaseapp.com",
@@ -2005,7 +2005,7 @@ function nearAiHtml(c){
   const lines = c.text.split("\n").map(s => s.trim()).filter(Boolean);
   const li = lines.filter(s => /^[-•*]\s/.test(s)).map(s => s.replace(/^[-•*]\s+/, ""));
   const body = (li.length ? `<ul>${li.map(s => `<li>${esc(s).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>")}</li>`).join("")}</ul>` : `<div>${esc(c.text).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\n/g,"<br>")}</div>`);
-  return `<div class="near-box"><div class="v21-hub-rhead"><h4><span class="v285-h-ic">${ic("scan")}</span>Raio-X do Dia</h4><button type="button" class="v21-hub-rbtn" data-near-ai>${ic("refresh")} Atualizar</button></div>${body}
+  return `<div class="near-box"><div class="v21-hub-rhead"><h4><span class="v285-h-ic">${ic("spark")}</span>Surpreenda</h4><button type="button" class="v21-hub-rbtn" data-near-ai>${ic("refresh")} Atualizar</button></div>${body}
     ${c.sources?.length ? `<div class="near-src">${c.sources.slice(0,6).map(s => `<a href="${esc(s.uri)}" target="_blank" rel="noopener">${esc(s.title || "fonte")}</a>`).join("")}</div>` : ""}
     ${c.entry ? `<div class="near-gs" data-gs></div>` : ""}
     <div class="near-meta">Gerado ${ago(c.t)} pela IA • confira horários e eventos antes de ir</div></div>`;
@@ -2051,10 +2051,10 @@ async function nearAI(d){
   const a = nearAnchor(d), isToday = d.id===todayId();
   box.innerHTML = `<div class="near-box"><span class="spin"></span>Pensando…<div class="skel"></div></div>`;
   const prompt = `Data: ${d.id} (${isToday ? "hoje, agora são " + nowHM() : "data futura do roteiro"}). Cidade: ${cityHint(d.city) || d.city}.${parkList(d).length ? " Parque do dia: " + parkList(d).join(", ") + "." : ""} Referência: ${a.lat!=null ? `coordenadas ${a.lat},${a.lon}` : a.q}.
-Com base no que você sabe sobre o lugar, responda em português do Brasil, bem curto:
-- eventos ou feriados que costumam acontecer nessa época na região (diga "confirmar" se não tiver certeza);
-- lugares e atrações que costumam lotar nesse dia/horário e o melhor horário para ir;
-- 3 sugestões perto da referência que valem a pena.
+Surpreenda um grupo de viajantes com achados fora do óbvio em português do Brasil, bem direto:
+- 1 evento sazonal, show especial ou detalhe pouco conhecido dessa época na região (diga "confirmar" se incerto);
+- 1 pulo do gato de horário para fugir de fila ou pegar o melhor clima/luz nesse dia;
+- 3 achados inesperados (comida, mirante, loja ou experiência) perto da referência que a maioria dos turistas deixa passar.
 Formato: uma linha por item começando com "- ", título em **negrito**, " — " e uma frase. No máximo 8 linhas. Sem introdução nem conclusão.`;
   let lastErr = null;
   for(const model of ["gemini-3.5-flash-lite"]){
