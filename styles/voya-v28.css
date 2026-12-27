@@ -5431,3 +5431,127 @@ body.vpm-open {
     font-size: 11.8px !important;
   }
 }
+
+
+/* =========================================================
+   VOYA v28.7.0 — EM ALTA MULTI-CIDADE (ABAS POR CIDADE)
+   ========================================================= */
+.v22-mur-tabs button svg.ic {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 auto;
+}
+.v22-tr-bacts {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+.v22-tr-ref {
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  padding: 0;
+}
+.v22-tr-ref svg.ic {
+  width: 14px;
+  height: 14px;
+}
+
+/* Barra de abas das cidades da viagem dentro do Em Alta */
+.v22-tr-cities {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 2px 1px 4px;
+}
+.v22-tr-cities::-webkit-scrollbar {
+  display: none;
+}
+.v22-tr-city {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 11px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--soft);
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  flex: 0 0 auto;
+  transition: background .16s ease, border-color .16s ease, box-shadow .16s ease, opacity .16s ease;
+}
+.v22-tr-city.muted:not(.on) {
+  opacity: .66;
+}
+.v22-tr-city .v22-tr-cdot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--cp, var(--blue));
+  flex: 0 0 auto;
+}
+.v22-tr-city em {
+  font-style: normal;
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, .18);
+  color: var(--muted);
+}
+.v22-tr-city.on {
+  background: color-mix(in srgb, var(--cp, var(--blue)) 18%, var(--card));
+  border-color: color-mix(in srgb, var(--cp, var(--blue)) 55%, var(--line));
+  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--cp, var(--blue)) 30%, transparent);
+  color: var(--ink);
+}
+.v22-tr-city.on em {
+  background: var(--cp, var(--blue));
+  color: #ffffff;
+}
+[data-theme="dark"] .v22-tr-city.on {
+  background: color-mix(in srgb, var(--cp, #818cf8) 24%, #101b33);
+  border-color: color-mix(in srgb, var(--cp, #818cf8) 65%, rgba(255, 255, 255, .15));
+  color: #f8fafc;
+}
+
+/* Chips de tipo de conteúdo com ícones SVG unificados */
+.v287-tr-chip {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+}
+.v287-tr-chip svg.ic {
+  width: 13.5px !important;
+  height: 13.5px !important;
+  flex: 0 0 auto;
+}
+.v287-tr-chip i {
+  font-style: normal;
+  font-size: 10.5px;
+  font-weight: 800;
+  opacity: .75;
+}
+.v22-tr-src {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+}
+.v22-tr-src svg.ic {
+  width: 12px !important;
+  height: 12px !important;
+  flex: 0 0 auto;
+}

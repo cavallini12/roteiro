@@ -15,7 +15,7 @@ import { renderCityLive } from "./js/city-live.js";
 import { getGoogleMapsKey, saveGoogleMapsKeyLocal, ensureGoogleMap, renderGoogleMapData, panGoogleMapTo, setGoogleMapDark, destroyGoogleMap, isGoogleMapsActive } from "./js/gmaps-view.js";
 import { renderTrendsPanel } from "./js/trends-feed.js";
 import { initInstagramClipboardWatcher, extractInstagramUrl, getClipboardPermState } from "./js/ig-clipboard.js";
-const APP_VERSION = "28.6.0";
+const APP_VERSION = "28.7.0";
 const FIREBASE_CONFIG = {
   apiKey: "AIzaSyAWgv7yMRXnpURGJ-m6kpI-iajEYYdvD90",
   authDomain: "roteiro-eua.firebaseapp.com",
@@ -7924,8 +7924,8 @@ let v22MuralTab = "mine";
   tabs.id = "v22MurTabs";
   tabs.className = "v22-mur-tabs";
   tabs.innerHTML = `
-    <button type="button" class="on" data-v22mt="mine">🎬 Minhas Dicas</button>
-    <button type="button" data-v22mt="trends">🔥 Em Alta <span class="v22-pro-pill">PRO</span></button>
+    <button type="button" class="on" data-v22mt="mine">${ic("reel")}<span>Minhas Dicas</span></button>
+    <button type="button" data-v22mt="trends">${ic("trending")}<span>Em Alta</span><span class="v22-pro-pill">PRO</span></button>
   `;
   (h2 || sheetEl.firstElementChild).after(tabs);
 
@@ -7942,7 +7942,7 @@ let v22MuralTab = "mine";
   });
 })();
 
-function v22SetMuralTab(tab) {
+function v22SetMuralTab(tab, initialCity = "") {
   v22MuralTab = tab === "trends" ? "trends" : "mine";
   $$("#v22MurTabs button").forEach(b => b.classList.toggle("on", b.dataset.v22mt === v22MuralTab));
   const isTrends = v22MuralTab === "trends";
@@ -7960,6 +7960,9 @@ function v22SetMuralTab(tab) {
       tripParks: [...new Set(days.flatMap(d => parkList(d)))],
       days,
       focusDayId: focusDay,
+      initialCity,
+      cityColor: v17CityPastel,
+      ic,
       shortDate,
       onAddToDay: async (dayId, item) => {
         const d = days.find(x => x.id === dayId);
@@ -7983,16 +7986,17 @@ function v22SetMuralTab(tab) {
 }
 
 const v22OpenMuralBase = openTipMural;
-openTipMural = function(initialTab = "mine") {
+openTipMural = function(initialTab = "mine", initialCity = "") {
   v22OpenMuralBase();
-  v22SetMuralTab(initialTab === "trends" ? "trends" : "mine");
+  v22SetMuralTab(initialTab === "trends" ? "trends" : "mine", initialCity);
 };
 
 $("#focus")?.addEventListener("click", e => {
   const trBtn = e.target.closest('[data-hub="trends"]');
   if (trBtn) {
     v17Haptic(12);
-    openTipMural("trends");
+    const curD = days.find(x => x.id === focusDay);
+    openTipMural("trends", curD?.city || "");
   }
 });
 
@@ -8080,9 +8084,9 @@ async function v24UpdateClipboardOptIn() {
 }
 
 const v24OpenMuralBase = openTipMural;
-openTipMural = function(initialTab = "mine") {
+openTipMural = function(initialTab = "mine", initialCity = "") {
   v24IgWatcher.dismiss();
-  v24OpenMuralBase(initialTab);
+  v24OpenMuralBase(initialTab, initialCity);
   if (initialTab !== "trends") setTimeout(v24UpdateClipboardOptIn, 120);
 };
 
