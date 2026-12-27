@@ -14,8 +14,9 @@ import { renderExploreHubHtml } from "./js/explore-hub.js";
 import { renderCityLive } from "./js/city-live.js";
 import { getGoogleMapsKey, saveGoogleMapsKeyLocal, ensureGoogleMap, renderGoogleMapData, panGoogleMapTo, setGoogleMapDark, destroyGoogleMap, isGoogleMapsActive } from "./js/gmaps-view.js";
 import { renderTrendsPanel } from "./js/trends-feed.js";
+import { createOnboardingTour } from "./js/onboarding-tour.js";
 import { initInstagramClipboardWatcher, extractInstagramUrl, getClipboardPermState } from "./js/ig-clipboard.js";
-const APP_VERSION = "28.7.0";
+const APP_VERSION = "28.8.0";
 const FIREBASE_CONFIG = {
   apiKey: "AIzaSyAWgv7yMRXnpURGJ-m6kpI-iajEYYdvD90",
   authDomain: "roteiro-eua.firebaseapp.com",
@@ -1494,8 +1495,8 @@ function fmtSunsetMin(mins){
 }
 function weatherHtml(d){
   const w = weather[norm(d.city)]?.[d.id]; if(!w) return "";
-  const title = (w.kind==="prev" ? `Previsão: chuva ${w.rain}%` : `Média ${w.years}: chuva em ${w.rain}% dos anos`) + (w.sunset ? ` · Pôr do sol às ${w.sunset}` : "");
-  return `<span class="wx ${w.kind==="prev"?"prev":""}" title="${title}"><span class="wx-main">${wxIcon(w.code,w.rain,w.min)} ${Math.round(w.max)}° / ${Math.round(w.min)}° <em>💧${w.rain}%</em></span>${w.sunset ? `<span class="wx-sun">🌇 ${esc(w.sunset)}</span>` : ""}</span>`;
+  const title = (w.kind==="prev" ? `Previsão: chuva ${w.rain}%` : `Média ${w.years}: chuva em ${w.rain}% dos anos`) + (w.sunset ? ` · Anoitece (pôr do sol) às ${w.sunset}` : "");
+  return `<span class="wx ${w.kind==="prev"?"prev":""}" title="${title}"><span class="wx-main">${wxIcon(w.code,w.rain,w.min)} ${Math.round(w.max)}° / ${Math.round(w.min)}° <em>💧${w.rain}%</em></span>${w.sunset ? `<span class="wx-sun" aria-label="Anoitece às ${esc(w.sunset)}">${ic("moon")}${esc(w.sunset)}</span>` : ""}</span>`;
 }
 async function coordsOf(city){
   const ci = cityInfo(city); if(ci?.lat!=null) return [ci.lat, ci.lon];
@@ -5244,7 +5245,8 @@ const AB_FEATS = [
   ]],
 ];
 function drawAbout(){
-  $("#abBody").innerHTML = AB_FEATS.map(([g, fs_]) => `<div class="ab-grp">${g}</div>` + fs_.map(([i,c,t,s,k]) =>
+  const tourBanner = trip ? `<div class="ab-f v288-ab-tour" style="--c:#4f46e5"><span class="ic2">${ic("compass")}</span><div><b>Tour guiado rápido</b><small>Veja os 5 pontos principais do Voya com destaque na tela.</small></div><button type="button" data-abgo="tour">Iniciar</button></div>` : "";
+  $("#abBody").innerHTML = tourBanner + AB_FEATS.map(([g, fs_]) => `<div class="ab-grp">${g}</div>` + fs_.map(([i,c,t,s,k]) =>
     `<div class="ab-f" style="--c:${c}"><span class="ic2">${ic(i)}</span><div><b>${t}</b><small>${s}</small></div><button type="button" data-abgo="${k}">${k==="cg" ? "Ver" : "Testar"}</button></div>`).join("")).join("");
 }
 $("#aboutBtn").onclick = () => { drawAbout(); sheet("abSheet", true); $("#abSheet").scrollTop = 0; };
@@ -5258,6 +5260,7 @@ $("#abBody").addEventListener("click", e => {
     agora: () => { showTab("Roteiro"); focusTab = "perto"; renderFocus(); $("#focus").scrollIntoView({ behavior:"smooth", block:"start" }); },
     contas: () => { showTab("Contas"); setTimeout(() => $("#addExpBtn").click(), 150); },
     gift: () => showTab("Gift"),
+    tour: () => { setTimeout(() => v288StartTour(true), 220); },
   }[k]; go?.();
 });
 /* ---------- Filas: referência "costuma ter" ----------
@@ -8514,6 +8517,135 @@ $("#cgBoxMsgs")?.addEventListener("click", e => {
   const d = days.find(x => x.id === b.dataset.recheck);
   if (d) cgBoxRunCheckup(d, true);
 });
+
+/* =========================================================
+   v28.8.0 — TOUR GUIADO DE PRIMEIRO USO (SPOTLIGHT / COACH MARKS)
+   ========================================================= */
+const voyaTour = createOnboardingTour();
+let v288TourTimer = 0;
+
+function v288TourKey() {
+  return `voya-tour-v288-${user?.uid || "local"}`;
+}
+function v288TourDone() {
+  try { return localStorage.getItem(v288TourKey()) === "1"; } catch { return false; }
+}
+function v288MarkTourDone() {
+  try { localStorage.setItem(v288TourKey(), "1"); } catch {}
+}
+
+function v288StartTour(manual = false) {
+  if (!trip || !days.length) return false;
+  if (!manual && v288TourDone()) return false;
+  if (voyaTour.isActive()) return false;
+  if (!manual) {
+    const tripHidden = $("#tripView")?.classList.contains("hidden");
+    if (tripHidden || openSheets.size || cgIsOpen || cgBoxIsOpen || editing || voyaSim.isActive()) return false;
+  }
+
+  // Fecha overlays abertos e garante a tela Roteiro com dock visível
+  if (cgBoxIsOpen) cgBoxClose();
+  if (cgIsOpen) cgClose();
+  cg26Hide();
+  showTab("Roteiro");
+  $("#tripView")?.classList.remove("nav123-hide");
+  $("#cgFab")?.classList.remove("off", "hidden");
+
+  const steps = [
+    {
+      title: "Cartão do Dia",
+      html: "Aqui fica o foco do dia selecionado — navegue nas setas <b>‹ ›</b> e alterne entre <b>Programação</b> e <b>Explorar</b>.",
+      pad: 8,
+      radius: 26,
+      prepare: () => {
+        showTab("Roteiro");
+        if (focusTab !== "prog") { focusTab = "prog"; renderFocus(); }
+      },
+      getTarget: () => $("#focus .fcard") || $("#focus"),
+    },
+    {
+      title: "Aba Explorar",
+      html: "Descubra achados fora do óbvio em <b>Surpreenda</b>, veja <b>Reels</b> por perto e use o <b>Conferir o dia</b> para validar horários e distâncias.",
+      pad: 6,
+      radius: 14,
+      prepare: () => {
+        showTab("Roteiro");
+      },
+      getTarget: () => $("#focus .fc-tabs [data-ftab='perto']") || $("#focus .fc-tabs"),
+    },
+    {
+      title: "Reels e Radar Em Alta",
+      html: "Salve vídeos do Instagram para o grupo em <b>Reels</b> e acompanhe o radar <b>Em Alta</b> separado por cidade da viagem.",
+      pad: 8,
+      radius: 18,
+      prepare: () => {
+        showTab("Roteiro");
+      },
+      getTarget: () => $("#duoBtns"),
+    },
+    {
+      title: "Seu Concierge por texto ou voz",
+      html: "Toque aqui para perguntar por texto ou mandar áudio direto — e abra o <b>Menu</b> no topo da caixinha para histórico e planejamento.",
+      pad: 10,
+      radius: 999,
+      prepare: () => {
+        $("#tripView")?.classList.remove("nav123-hide");
+        $("#cgFab")?.classList.remove("off", "hidden");
+      },
+      getTarget: () => $("#cgFab"),
+    },
+    {
+      title: "Navegação da viagem",
+      html: "Na viagem, a aba <b>Agora</b> vira seu guia ao vivo (com filas e mapa 3D nos parques). <b>Docs</b> e <b>Contas</b> organizam reservas e gastos do grupo.",
+      pad: 6,
+      radius: 26,
+      prepare: () => {
+        $("#tripView")?.classList.remove("nav123-hide");
+      },
+      getTarget: () => $("#tripView .tabbar"),
+    },
+  ];
+
+  return voyaTour.start(steps, {
+    onFinish: () => {
+      v288MarkTourDone();
+      v17Haptic(10);
+    },
+  });
+}
+
+function v288ScheduleAutoTour(delay = 1100) {
+  clearTimeout(v288TourTimer);
+  if (v288TourDone() || voyaTour.isActive()) return;
+  v288TourTimer = setTimeout(() => {
+    v288StartTour(false);
+  }, delay);
+}
+
+const v288RenderAllBase = renderAll;
+renderAll = function() {
+  const res = v288RenderAllBase();
+  if (trip && days.length && !v288TourDone()) {
+    v288ScheduleAutoTour(1150);
+  }
+  return res;
+};
+
+const v288SheetBase = sheet;
+sheet = function(id, on) {
+  const res = v288SheetBase(id, on);
+  if (id === "clSheet" && !on && trip && days.length && !v288TourDone()) {
+    v288ScheduleAutoTour(650);
+  }
+  return res;
+};
+
+const v288CloseTripBase = closeTrip;
+closeTrip = function() {
+  clearTimeout(v288TourTimer);
+  voyaTour.stop(false);
+  return v288CloseTripBase();
+};
 
 boot();
 setTimeout(checkUpdate, 4000);

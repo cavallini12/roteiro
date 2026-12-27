@@ -5555,3 +5555,177 @@ body.vpm-open {
   height: 12px !important;
   flex: 0 0 auto;
 }
+
+
+/* =========================================================
+   VOYA v28.8.0 — ÍCONE VETORIAL LUA (ANOITECER) + TOUR SPOTLIGHT
+   ========================================================= */
+
+/* 1. Horário de anoitecer (lua crescente vetorial limpa) */
+#focus .wx .wx-sun {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  color: var(--muted) !important;
+  opacity: .92 !important;
+}
+#focus .wx .wx-sun svg.ic {
+  width: 12px !important;
+  height: 12px !important;
+  stroke-width: 2 !important;
+  color: #6366f1 !important;
+  flex: 0 0 auto;
+}
+[data-theme="dark"] #focus .wx .wx-sun svg.ic {
+  color: #a5b4fc !important;
+}
+
+/* Destaque do botão Tour guiado dentro de "O que este app faz" */
+.ab-f.v288-ab-tour {
+  margin-bottom: 10px;
+  border-color: color-mix(in srgb, #6366f1 36%, var(--line));
+  background: linear-gradient(135deg, color-mix(in srgb, #6366f1 10%, var(--card)), var(--card));
+}
+
+/* 2. Tour Interativo de Primeiro Uso (Spotlight com desfoque) */
+.v288-tour {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity .22s ease, visibility .22s ease;
+}
+.v288-tour.open {
+  opacity: 1;
+  visibility: visible;
+}
+.v288-veil {
+  position: fixed;
+  background: rgba(7, 13, 28, .66);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  pointer-events: auto;
+  transition: top .24s cubic-bezier(.2,.8,.2,1), left .24s cubic-bezier(.2,.8,.2,1), width .24s cubic-bezier(.2,.8,.2,1), height .24s cubic-bezier(.2,.8,.2,1);
+}
+.v288-shield {
+  position: fixed;
+  background: transparent;
+  pointer-events: auto;
+}
+.v288-ring {
+  position: fixed;
+  pointer-events: none;
+  border: 2px solid rgba(165, 180, 252, .92);
+  box-shadow:
+    0 0 0 4px rgba(99, 102, 241, .28),
+    0 0 28px -4px rgba(125, 211, 252, .65);
+  transition: top .24s cubic-bezier(.2,.8,.2,1), left .24s cubic-bezier(.2,.8,.2,1), width .24s cubic-bezier(.2,.8,.2,1), height .24s cubic-bezier(.2,.8,.2,1), border-radius .24s ease;
+}
+.v288-card {
+  position: fixed;
+  pointer-events: auto;
+  z-index: 2;
+  padding: 15px 16px 14px;
+  border-radius: 20px;
+  background: var(--card-solid, #ffffff);
+  color: var(--ink);
+  border: 1px solid color-mix(in srgb, #6366f1 34%, var(--line));
+  box-shadow: 0 24px 54px -16px rgba(2, 6, 23, .72);
+  transition: top .24s cubic-bezier(.2,.8,.2,1), left .24s cubic-bezier(.2,.8,.2,1);
+}
+[data-theme="dark"] .v288-card {
+  background: #101b33;
+  border-color: rgba(165, 180, 252, .36);
+}
+.v288-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.v288-kicker {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: .08em;
+  color: var(--blue);
+}
+.v288-skip {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 2px 4px;
+  cursor: pointer;
+}
+.v288-card h3 {
+  margin: 0 0 5px;
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: -.015em;
+  color: var(--ink);
+}
+.v288-card p {
+  margin: 0;
+  font-size: 13.2px;
+  line-height: 1.46;
+  color: var(--text2);
+}
+.v288-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 14px;
+}
+.v288-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.v288-dots i {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--muted) 35%, transparent);
+  transition: width .2s ease, background .2s ease;
+}
+.v288-dots i.done {
+  background: color-mix(in srgb, var(--blue) 55%, transparent);
+}
+.v288-dots i.on {
+  width: 18px;
+  background: var(--blue);
+}
+.v288-acts {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.v288-btn {
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 11px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.v288-btn[hidden] {
+  display: none !important;
+}
+.v288-btn.ghost {
+  border: 1px solid var(--line);
+  background: var(--soft);
+  color: var(--ink);
+}
+.v288-btn.pri {
+  border: 1px solid var(--v-cta-border);
+  background: var(--v-cta-grad);
+  color: var(--v-cta-ink);
+}
