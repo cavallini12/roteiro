@@ -5729,3 +5729,266 @@ body.vpm-open {
   background: var(--v-cta-grad);
   color: var(--v-cta-ink);
 }
+
+
+/* =========================================================
+   VOYA v29.0.0 — CONFIANÇA (P0/P1) + CONTRASTE AA + ALVOS DE TOQUE
+   ========================================================= */
+
+/* 1. Foco visível acessível (0 -> cobertura global) e resposta tátil :active */
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+summary:focus-visible {
+  outline: 2.5px solid var(--blue);
+  outline-offset: 2px;
+}
+button:not(:disabled):active,
+.btn:not(:disabled):active,
+.opt:not(:disabled):active,
+.chip:not(:disabled):active {
+  transform: scale(.98);
+}
+
+/* 2. Contraste AA em rótulos que mediram < 3:1 (próxima atração, legendas, datas) */
+.v25-nx-kicker,
+.v21-live-kicker {
+  color: var(--text2) !important;
+  font-size: 11.5px !important;
+}
+.crow .cd label {
+  display: block;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  margin-bottom: 4px;
+}
+
+/* 3. Alvos de toque seguros (Lei de Fitts — corrige links de mapa 17x20px e micro-botões) */
+.agenda > div {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+}
+.agenda a,
+.ag-row a,
+.tp .meta a {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  min-width: 38px !important;
+  min-height: 38px !important;
+  margin-left: auto;
+  border-radius: 10px;
+}
+.v25-nx-step button {
+  min-width: 36px !important;
+  min-height: 36px !important;
+}
+.see {
+  min-height: 34px;
+  padding: 6px 12px !important;
+  font-size: 12px !important;
+}
+
+/* 4. Piso tipográfico legível no celular (>= 11.5px em metadados críticos) */
+#focus .fc-date span,
+.date span,
+.v22-tr-src,
+.v22-tr-tag,
+.v27-meta-chip,
+.v288-kicker {
+  font-size: 11.5px !important;
+}
+.v29-moon-chip {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+}
+.v29-moon-chip svg.ic {
+  width: 12px;
+  height: 12px;
+  flex: 0 0 auto;
+}
+
+/* 5. Proteção contra toast cobrindo o botão principal no Modo Caminhada */
+body.voya-walking-mode .toast {
+  bottom: 162px !important;
+}
+
+/* 6. Contas: prévia do total interpretado + seletor de valor ambíguo */
+.v29-money-ok {
+  font-size: 12.5px;
+  color: var(--muted);
+  margin-bottom: 6px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--line);
+}
+.v29-money-ok b {
+  color: var(--ink);
+  font-size: 14px;
+}
+.v29-ambig-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+.v29-ambig-btns button {
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 11px;
+  border: 1.5px solid var(--blue);
+  background: var(--card);
+  color: var(--ink);
+  font-weight: 800;
+  font-size: 13.5px;
+  cursor: pointer;
+}
+
+/* 7. Docs: selo de disponibilidade offline por arquivo */
+.v29-off-badge {
+  display: inline-block;
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 999px;
+}
+.v29-off-badge.ok {
+  background: rgba(16, 185, 129, .15);
+  color: #047857;
+}
+.v29-off-badge.pend {
+  background: rgba(245, 158, 11, .16);
+  color: #b45309;
+}
+[data-theme="dark"] .v29-off-badge.ok { color: #6ee7b7; }
+[data-theme="dark"] .v29-off-badge.pend { color: #fcd34d; }
+
+/* 8. Nova viagem: resumo antes de criar (datas, volta, lacunas/sobreposições) */
+.v29-nt-sum {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  font-size: 13px;
+  color: var(--text2);
+}
+.v29-nt-sum b {
+  display: block;
+  font-size: 12.5px;
+  color: var(--ink);
+  margin-bottom: 4px;
+}
+.v29-nt-lines {
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1.45;
+}
+.v29-nt-meta {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 4px;
+}
+.v29-nt-warn {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+  color: #b45309;
+  line-height: 1.4;
+}
+[data-theme="dark"] .v29-nt-warn { color: #fcd34d; }
+
+/* 9. Parques: faixa Retomar caminhada + alerta de restrição de altura + atraso explícito */
+.v29-resume-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: color-mix(in srgb, #2563eb 14%, var(--card));
+  border: 1px solid color-mix(in srgb, #2563eb 42%, var(--line));
+  font-size: 13px;
+  color: var(--ink);
+}
+.v29-resume-bar button {
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 0;
+  background: #2563eb;
+  color: #ffffff;
+  font-weight: 800;
+  font-size: 12.5px;
+  cursor: pointer;
+  flex: 0 0 auto;
+}
+.v29-height-warn {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(245, 158, 11, .16);
+  border: 1px solid rgba(245, 158, 11, .45);
+  color: #92400e;
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+[data-theme="dark"] .v29-height-warn {
+  background: rgba(245, 158, 11, .18);
+  color: #fde68a;
+}
+.v27-commit.late {
+  background: rgba(220, 38, 38, .12) !important;
+  border-color: rgba(220, 38, 38, .42) !important;
+}
+.v27-commit.late .v27-cm-pill {
+  background: #dc2626 !important;
+  color: #ffffff !important;
+}
+
+/* 10. Agora Cidade: estado de dia concluído / pós-viagem */
+.v29-done-box {
+  display: grid;
+  gap: 8px;
+  padding-top: 4px;
+}
+.v29-done-box b {
+  font-size: 15px;
+  color: var(--ink);
+}
+.v29-done-box p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.45;
+}
+.v29-done-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+.v29-done-pri,
+.v29-done-sec {
+  min-height: 42px;
+  padding: 0 14px;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.v29-done-pri {
+  border: 1px solid var(--v-cta-border);
+  background: var(--v-cta-grad);
+  color: var(--v-cta-ink);
+}
+.v29-done-sec {
+  border: 1px solid var(--line);
+  background: var(--soft);
+  color: var(--ink);
+}

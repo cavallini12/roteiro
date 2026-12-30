@@ -150,7 +150,10 @@ export function buildHumanGuideSpeech(packet, rag) {
     return "O parque encerrou hoje. Boa hora para sair com calma e revisar o roteiro de amanhã.";
   }
   if (packet.status === "ANCHOR_SOON") {
-    return `Hora de ir para ${packet.primary.name}: são cerca de ${packet.primary.walkMin} min a pé para chegar sem correria.`;
+    if (packet.primary?.blockedOptionDelayMin) {
+      return `Outra parada atrasaria ${packet.primary.name} em ${packet.primary.blockedOptionDelayMin} min (chegada às ${packet.primary.blockedOptionArrival}). Siga direto em ${packet.primary.walkMin} min (${packet.primary.marginToAnchorMin} min de folga).`;
+    }
+    return `Hora de ir para ${packet.primary.name}: são cerca de ${packet.primary.walkMin} min a pé para chegar com ${packet.primary.marginToAnchorMin ?? 0} min de folga.`;
   }
   if (packet.status === "DINING_PIVOT") {
     const p = packet.primary;
@@ -179,7 +182,9 @@ export function buildHumanGuideSpeech(packet, rag) {
     if (p.marginToAnchorMin >= 15) {
       parts.push(`Cabe com ${p.marginToAnchorMin} min de folga antes de ${packet.anchorInfo.label}.`);
     } else if (p.marginToAnchorMin >= 0) {
-      parts.push(`Chega em cima da hora (${p.marginToAnchorMin} min de margem) para ${packet.anchorInfo.label}.`);
+      parts.push(`Chega em cima da hora (${p.marginToAnchorMin} min de folga) para ${packet.anchorInfo.label}.`);
+    } else {
+      parts.push(`Atenção: atrasaria ${packet.anchorInfo.label} em ${Math.abs(p.marginToAnchorMin)} min.`);
     }
   } else if (packet.anchorInfo?.land && p.land && packet.anchorInfo.land === p.land) {
     parts.push(`Fica em ${p.land}, evitando atravessar o parque de novo.`);

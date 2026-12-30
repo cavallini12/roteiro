@@ -213,6 +213,38 @@ export function evaluateParkDecision({
       const durEst = 35;
       const walkToAnchor = Number.isFinite(anchorMin) ? (walkMinutes(kbPark, currentLand, anchorLand || currentLand) ?? 6) : null;
       const totalEat = walkEst + waitEst + durEst;
+      const eatAnchorArrival = Number.isFinite(anchorMin) ? (nowMin + totalEat + (walkToAnchor || 0)) : null;
+      const eatMargin = Number.isFinite(anchorMin) ? (anchorMin - eatAnchorArrival) : null;
+
+      // P0 Guia: nunca recomendar parada para comer se ela atrasa um compromisso/reserva já marcado!
+      if (Number.isFinite(eatMargin) && eatMargin < 0) {
+        const delayMin = Math.abs(eatMargin);
+        const walkAnchor = walkMinutes(kbPark, currentLand, anchorLand) ?? 8;
+        const directMargin = Math.max(0, anchorMin - (nowMin + walkAnchor));
+        return {
+          status: "ANCHOR_SOON", urgency: "URGENT", crisis: "anchor_soon",
+          primary: {
+            id: "anchor", name: anchorLabel, land: anchorLand || currentLand || "Parque",
+            walkMin: walkAnchor, waitMin: 0, waitSource: "live", durationMin: 45,
+            arrivalTime: fmtMinutes(nowMin + walkAnchor),
+            finishTime: fmtMinutes(nowMin + walkAnchor + 45),
+            walkToAnchor: 0,
+            anchorArrivalTime: fmtMinutes(nowMin + walkAnchor),
+            marginToAnchorMin: directMargin,
+            blockedOptionDelayMin: delayMin,
+            blockedOptionArrival: fmtMinutes(eatAnchorArrival),
+          },
+          backup: null,
+          excluded: [{ id: "dining_now", name: spot.name, why: `Atrasaria ${anchorLabel} (${fmtMinutes(anchorMin)}) em ${delayMin} min (chegada às ${fmtMinutes(eatAnchorArrival)})` }],
+          upcomingShow: showMeta, pacingHint: null, anchorInfo,
+          reasons: [
+            `Outra parada para comer atrasaria ${anchorLabel} (${fmtMinutes(anchorMin)}) em ${delayMin} min (chegada às ${fmtMinutes(eatAnchorArrival)}).`,
+            `Seguindo direto são ${walkAnchor} min a pé, com ${directMargin} min de folga.`,
+          ],
+          ragTags: [`park:${kbPark.id}`, "anchor:protect", "crisis:hungry_blocked"],
+        };
+      }
+
       return {
         status: "DINING_PIVOT", urgency: "NORMAL", crisis: "hungry_now",
         primary: {
@@ -223,8 +255,8 @@ export function evaluateParkDecision({
           arrivalTime: fmtMinutes(nowMin + walkEst),
           finishTime: fmtMinutes(nowMin + totalEat),
           walkToAnchor,
-          anchorArrivalTime: Number.isFinite(anchorMin) ? fmtMinutes(nowMin + totalEat + (walkToAnchor || 0)) : null,
-          marginToAnchorMin: Number.isFinite(anchorMin) ? anchorMin - (nowMin + totalEat + (walkToAnchor || 0)) : null,
+          anchorArrivalTime: Number.isFinite(eatAnchorArrival) ? fmtMinutes(eatAnchorArrival) : null,
+          marginToAnchorMin: eatMargin,
         },
         backup: null, excluded: [], upcomingShow: showMeta, pacingHint: null, anchorInfo,
         reasons: [
@@ -415,9 +447,21 @@ export function evaluateParkDecision({
     if ((effectiveCrisis === "tired_group" || fatigue >= 6) && durationMin >= 14 && thrill === 1) {
       score -= 12; reasons.push("Experiência sentada para descansar as pernas.");
     }
+    let heightWarning = "";
     if (profile.kidsUnder120 && heightCm > 120) {
-      if (kbRide?.childSwap) { score += 6; reasons.push("Altura acima de 1,20 m — use Rider Switch / Child Swap."); }
-      else score += 35;
+      if (!kbRide?.childSwap && !activeLL && raw.id !== pinnedId) {
+        excluded.push({
+          id: raw.id,
+          name: raw.name,
+          why: `Altura mínima ${heightCm} cm — incompatível para crianças abaixo de 1,20 m (confira com o operador)`,
+        });
+        continue;
+      }
+      score += kbRide?.childSwap ? 42 : 70;
+      heightWarning = kbRide?.childSwap
+        ? `Altura mínima ${heightCm} cm — crianças abaixo de 1,20 m não entram (peça Rider Switch e confirme com o operador).`
+        : `Altura mínima ${heightCm} cm — incompatível para crianças abaixo de 1,20 m (confira com o operador).`;
+      reasons.push(heightWarning);
     }
     if (Number.isFinite(closingMin) && closingMin - nowMin <= 60) {
       reasons.push(`Última janela antes do fechamento (${fmtMinutes(closingMin)}).`);
@@ -454,6 +498,7 @@ export function evaluateParkDecision({
         durationMin,
         indoor,
         heightCm,
+        heightWarning,
         singleRider: !!kbRide?.singleRider,
         childSwap: !!kbRide?.childSwap,
         lockers: kbRide?.lockers || "none",

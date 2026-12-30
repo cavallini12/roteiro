@@ -14,9 +14,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Voya">
 <script>(function(){var t=localStorage.getItem("tema")||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");document.documentElement.dataset.theme=t;})();</script>
-<link rel="stylesheet" href="styles/tokens.css?v=28.8.0">
-<link rel="stylesheet" href="app.css?v=28.8.0">
-<link rel="stylesheet" href="styles/voya-v28.css?v=28.8.0">
+<link rel="stylesheet" href="styles/tokens.css?v=29.0.0">
+<link rel="stylesheet" href="app.css?v=29.0.0">
+<link rel="stylesheet" href="styles/voya-v28.css?v=29.0.0">
 </head>
 <body>
 <div id="bootView" class="splash" role="status" aria-live="polite">
@@ -185,6 +185,7 @@
   <div class="label">Quem vai (pode adicionar depois)</div>
   <div class="opts" id="ntPeople"></div>
   <div class="note-add"><input type="text" id="ntPerson" placeholder="Nome de quem vai junto"><button id="ntAddPerson">+</button></div>
+  <div class="v29-nt-sum hidden" id="ntSummary"></div>
   <div class="ai-status" id="ntMsg"></div>
   <div class="actions">
     <button class="btn ghost" data-close="ntSheet">Cancelar</button>
@@ -454,6 +455,6 @@
   </div>
 </aside>
 <div class="toast" id="toast"></div>
-<script type="module" src="app.js?v=28.8.0"></script>
+<script type="module" src="app.js?v=29.0.0"></script>
 </body>
 </html>

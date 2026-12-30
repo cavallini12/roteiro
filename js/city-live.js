@@ -32,27 +32,37 @@ export function renderCityLive({
   onOpenReels,
   onOpenMap,
   onEditDay,
+  onOpenContas,
+  onOpenRoteiro,
 }) {
   if (!root || !days.length) return;
   const d = days.find(x => x.id === activeDayId) || days.find(x => x.id === todayId) || days[0];
   if (!d) return;
 
   const isToday = d.id === todayId;
+  const lastDay = days[days.length - 1];
+  const isTripEnded = !!(lastDay?.id && lastDay.id < todayId);
+  const dayIdx = days.findIndex(x => x.id === d.id);
+  const nextDay = dayIdx >= 0 && dayIdx < days.length - 1 ? days[dayIdx + 1] : null;
+
   const ag = agOrder(d.agenda || []);
   const pending = ag.filter(x => !x.done);
-  const next = isToday
-    ? (pending.find(x => x.t && x.t >= nowHM) || pending[0] || null)
-    : (pending[0] || ag[0] || null);
   const doneCount = ag.filter(x => x.done).length;
+  const isDayDone = ag.length > 0 && pending.length === 0;
+  // P1 Pós-viagem: nunca promover um item já concluído como "próxima parada" com rota ativa
+  const next = pending.length
+    ? (isToday ? (pending.find(x => x.t && x.t >= nowHM) || pending[0]) : pending[0])
+    : null;
   const wx = weatherOfDay?.(d);
   const parks = parkList?.(d) || [];
   const reels = (reelsForCity?.(d.city) || []).slice(0, 3);
+  const totalCities = new Set(days.map(x => x.city).filter(Boolean)).size;
 
   root.innerHTML = `
     <div class="v21-live">
       <section class="v21-live-hero">
         <div class="v21-live-top">
-          <span class="v21-live-pill"><i></i>${isToday ? "AGORA · HOJE" : "AGORA · PRÉVIA"}</span>
+          <span class="v21-live-pill"><i></i>${isTripEnded ? "VIAGEM CONCLUÍDA" : (isToday ? "AGORA · HOJE" : "AGORA · PRÉVIA")}</span>
           ${wx ? `<span class="v21-live-wx">${Math.round(wx.max)}° / ${Math.round(wx.min)}°</span>` : ""}
         </div>
         <div class="v21-live-city-row">
@@ -76,7 +86,13 @@ export function renderCityLive({
       </section>
 
       <section class="v21-live-card">
-        <div class="v21-live-kicker">${next ? (isToday ? "PRÓXIMO PASSO AGORA" : "PRIMEIRA PARADA DO DIA") : "DIA LIVRE"}</div>
+        <div class="v21-live-kicker">${next
+          ? (isToday ? "PRÓXIMO PASSO AGORA" : "PRIMEIRA PARADA DO DIA")
+          : isTripEnded
+            ? "RESUMO DA VIAGEM"
+            : isDayDone
+              ? "DIA CONCLUÍDO"
+              : "DIA LIVRE"}</div>
         ${next ? `
           <div class="v21-live-next">
             <div class="v21-live-time">${next.t ? esc(next.t) : "•"}</div>
@@ -84,12 +100,29 @@ export function renderCityLive({
               <b>${esc(next.txt)}</b>
               ${next.place ? `<small>${esc(next.place)}</small>` : ""}
             </div>
-            ${!next.done ? `<button type="button" class="v21-live-done" data-v21done="${esc(next.id)}">✓ Feito</button>` : `<span class="v21-live-ok">✓</span>`}
+            <button type="button" class="v21-live-done" data-v21done="${esc(next.id)}">✓ Feito</button>
+          </div>
+        ` : isTripEnded ? `
+          <div class="v29-done-box">
+            <b>Esta viagem já foi concluída ✓</b>
+            <p>${totalCities} cidade${totalCities > 1 ? "s" : ""} · ${days.length} dia${days.length > 1 ? "s" : ""}${ag.length ? ` · ${doneCount}/${ag.length} concluídas neste dia` : ""}.</p>
+            <div class="v29-done-acts">
+              <button type="button" class="v29-done-pri" id="v29LiveContas">Revisar contas</button>
+              <button type="button" class="v29-done-sec" id="v29LiveRot">Ver roteiro</button>
+            </div>
+          </div>
+        ` : isDayDone ? `
+          <div class="v29-done-box">
+            <b>Todas as ${doneCount} atividades deste dia foram concluídas ✓</b>
+            <p>${nextDay ? `Próximo dia: ${esc(nextDay.city)} (${esc(shortDate(nextDay.id))}).` : "Último dia do roteiro concluído."}</p>
+            <div class="v29-done-acts">
+              ${nextDay ? `<button type="button" class="v29-done-pri" id="v29LiveNextDay">Ver ${esc(shortDate(nextDay.id))} · ${esc(nextDay.city)}</button>` : `<button type="button" class="v29-done-pri" id="v29LiveContas">Revisar contas</button>`}
+            </div>
           </div>
         ` : `
           <p class="v21-live-empty">Nenhuma atividade pendente neste dia. Peça ideias ao Concierge ou abra suas dicas dos Reels.</p>
         `}
-        <div id="v21LiveTransit"></div>
+        ${next ? `<div id="v21LiveTransit"></div>` : ""}
       </section>
 
       <section class="v21-live-grid">
@@ -115,9 +148,9 @@ export function renderCityLive({
     </div>
   `;
 
-  // Monta o cartão de Transporte Público sob demanda dentro do Live
+  // Monta o cartão de Transporte apenas quando há próxima parada pendente
   const trHost = root.querySelector("#v21LiveTransit");
-  if (trHost && ag.length) {
+  if (trHost && next && pending.length) {
     mountDayTransitCard({
       host: trHost,
       day: d,
@@ -139,6 +172,9 @@ export function renderCityLive({
   root.querySelector("#v21LiveMap")?.addEventListener("click", () => onOpenMap(d.id));
   root.querySelector("#v21LiveReels")?.addEventListener("click", () => onOpenReels());
   root.querySelector("#v21LiveEdit")?.addEventListener("click", () => onEditDay(d.id));
+  root.querySelector("#v29LiveContas")?.addEventListener("click", () => onOpenContas?.());
+  root.querySelector("#v29LiveRot")?.addEventListener("click", () => onOpenRoteiro?.());
+  root.querySelector("#v29LiveNextDay")?.addEventListener("click", () => { if (nextDay) onSelectDay(nextDay.id); });
   root.querySelectorAll("[data-v21done]").forEach(btn => {
     btn.addEventListener("click", () => onToggleDone(d.id, btn.dataset.v21done));
   });

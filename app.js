@@ -16,7 +16,7 @@ import { getGoogleMapsKey, saveGoogleMapsKeyLocal, ensureGoogleMap, renderGoogle
 import { renderTrendsPanel } from "./js/trends-feed.js";
 import { createOnboardingTour } from "./js/onboarding-tour.js";
 import { initInstagramClipboardWatcher, extractInstagramUrl, getClipboardPermState } from "./js/ig-clipboard.js";
-const APP_VERSION = "28.8.0";
+const APP_VERSION = "29.0.0";
 const FIREBASE_CONFIG = {
   apiKey: "AIzaSyAWgv7yMRXnpURGJ-m6kpI-iajEYYdvD90",
   authDomain: "roteiro-eua.firebaseapp.com",
@@ -275,7 +275,14 @@ async function afterLogin(){
 function watchTrips(){
   tripsUnsub?.();
   tripsUnsub = fs.onSnapshot(fs.query(fs.collection(db, "trips"), fs.where("members", "array-contains", user.uid)), snap => {
-    trips = snap.docs.map(d => ({ id:d.id, ...d.data() })).sort((a,b) => (a.start||"").localeCompare(b.start||""));
+    const todayStr = todayId();
+    const tripRank = t => (t.end && t.end < todayStr) ? 2 : (t.start && t.start <= todayStr) ? 0 : 1;
+    trips = snap.docs.map(d => ({ id:d.id, ...d.data() })).sort((a,b) => {
+      const ra = tripRank(a), rb = tripRank(b);
+      if (ra !== rb) return ra - rb;
+      if (ra === 2) return (b.end||"").localeCompare(a.end||""); // concluídas: mais recente primeiro
+      return (a.start||"").localeCompare(b.start||"");
+    });
     renderTrips();
   }, err => { console.error(err); $("#tripList").innerHTML = `<div class="empty-box">Não foi possível carregar suas viagens.<br><small>${esc(err.code||err.message)} — confira as Regras do Firestore.</small></div>`; });
 }
@@ -303,19 +310,50 @@ $("#backBtn").onclick = () => { closeTrip(); localStorage.removeItem("lastTrip")
 /* ---------- Nova viagem ---------- */
 let nt = null;
 function openNewTrip(){
-  nt = { cities:[{ name:"", from:"", to:"" }], currency:"USD", people:[{ name:firstName(), me:true }] };
+  nt = { cities:[{ name:"", from:"", to:"" }], currency:"USD", people:[{ name:firstName(), me:true }], pendingTid:null };
   $("#ntName").value = ""; $("#ntHome").value = "Brasil"; $("#ntBack").checked = true; $("#ntMsg").textContent = ""; $("#ntPerson").value = "";
   drawNT(); sheet("ntSheet", true);
 }
 $("#newTripBtn").onclick = openNewTrip;
+function drawNTSummary(){
+  const box = $("#ntSummary");
+  if(!box || !nt) return;
+  const ready = nt.cities.filter(c => c.name.trim() && c.from && c.to && c.to >= c.from);
+  if(!ready.length){ box.classList.add("hidden"); box.innerHTML = ""; return; }
+  const cs = [...ready].sort((a,b) => a.from.localeCompare(b.from));
+  const home = $("#ntHome")?.value.trim() || "Brasil";
+  const back = !!$("#ntBack")?.checked;
+  const notes = [];
+  for(let idx = 0; idx < cs.length - 1; idx++){
+    const a = cs[idx], b = cs[idx+1];
+    if(b.from > addDays(a.to, 1)){
+      const gapStart = addDays(a.to, 1), gapEnd = addDays(b.from, -1);
+      const gapLbl = gapStart === gapEnd ? shortDate(gapStart) : `${shortDate(gapStart)}–${shortDate(gapEnd)}`;
+      notes.push(`Sem cidade definida em ${gapLbl}: mantida em ${a.name.trim()} por padrão (você pode ajustar depois).`);
+    } else if(b.from <= a.to){
+      notes.push(`Sobreposição em ${shortDate(b.from)}: ${b.name.trim()} prevalece a partir dessa data.`);
+    }
+  }
+  const sameDayRound = back && cs.length === 1 && cs[0].from === cs[0].to;
+  if(sameDayRound) notes.push(`Ida e volta no mesmo dia (${shortDate(cs[0].from)}): os dois trechos serão registrados.`);
+  box.classList.remove("hidden");
+  box.innerHTML = `<b>Resumo antes de criar</b>
+    <div class="v29-nt-lines">${cs.map(c => `<span>${esc(c.name.trim())}: ${esc(shortDate(c.from))}${c.to !== c.from ? " – " + esc(shortDate(c.to)) : ""}</span>`).join(" · ")}</div>
+    <div class="v29-nt-meta">${nt.people.length} pessoa${nt.people.length>1?"s":""} · Moeda ${esc(CURRENCIES[nt.currency]||nt.currency)} ${esc(nt.currency)}${back ? ` · Volta para ${esc(home)}` : " · Só ida"}</div>
+    ${notes.length ? `<div class="v29-nt-warn">${notes.map(n => `<div>• ${esc(n)}</div>`).join("")}</div>` : ""}`;
+}
 function drawNT(){
-  $("#ntCities").innerHTML = nt.cities.map((c,i) => `<div class="crow" data-ci="${i}">
-    <div class="cn"><input type="text" data-cf="name" value="${esc(c.name)}" placeholder="Cidade ${i+1} (ex.: Lisboa)" autocomplete="off">${nt.cities.length>1?`<button class="x" data-cdel="${i}">×</button>`:""}</div>
+  $("#ntCities").innerHTML = nt.cities.map((c,i) => {
+    const cLabel = c.name.trim() || `Cidade ${i+1}`;
+    return `<div class="crow" data-ci="${i}">
+    <div class="cn"><input type="text" data-cf="name" value="${esc(c.name)}" placeholder="Cidade ${i+1} (ex.: Lisboa)" aria-label="Nome da cidade ${i+1}" autocomplete="off">${nt.cities.length>1?`<button type="button" class="x" data-cdel="${i}" aria-label="Remover cidade ${i+1}">×</button>`:""}</div>
     ${c.country ? `<div style="font-size:12px;color:var(--muted);margin:4px 2px 0">📍 ${esc(c.country)}</div>` : ""}
-    <div class="cd"><div><small>Chegada</small><input type="date" data-cf="from" value="${esc(c.from)}"></div><div><small>Saída</small><input type="date" data-cf="to" value="${esc(c.to)}" min="${esc(c.from)}"></div></div>
-  </div>`).join("");
-  $("#ntCur").innerHTML = Object.entries(CURRENCIES).slice(0,4).map(([k,v]) => `<button class="opt ${nt.currency===k?"on":""}" data-cur="${k}">${v} ${k}</button>`).join("");
-  $("#ntPeople").innerHTML = nt.people.map((p,i) => `<button class="opt on" style="--c:${PERSON_COLORS[i%PERSON_COLORS.length]}" data-pdel="${i}">${esc(p.name)}${p.me?" (você)":" ×"}</button>`).join("");
+    <div class="cd"><div><label for="ntFrom_${i}">Chegada</label><input id="ntFrom_${i}" type="date" data-cf="from" value="${esc(c.from)}" aria-label="Data de chegada em ${esc(cLabel)}"></div><div><label for="ntTo_${i}">Saída</label><input id="ntTo_${i}" type="date" data-cf="to" value="${esc(c.to)}" min="${esc(c.from)}" aria-label="Data de saída de ${esc(cLabel)}"></div></div>
+  </div>`;
+  }).join("");
+  $("#ntCur").innerHTML = Object.entries(CURRENCIES).map(([k,v]) => `<button type="button" class="opt ${nt.currency===k?"on":""}" data-cur="${k}">${v} ${k}</button>`).join("");
+  $("#ntPeople").innerHTML = nt.people.map((p,i) => `<button type="button" class="opt on" style="--c:${PERSON_COLORS[i%PERSON_COLORS.length]}" data-pdel="${i}">${esc(p.name)}${p.me?" (você)":" ×"}</button>`).join("");
+  drawNTSummary();
 }
 let geoTimer = null;
 $("#ntCities").addEventListener("input", e => {
@@ -323,6 +361,7 @@ $("#ntCities").addEventListener("input", e => {
   const i = +row.dataset.ci, f = e.target.dataset.cf, c = nt.cities[i];
   c[f] = e.target.value;
   if(f==="from"){ const to = row.querySelector('[data-cf="to"]'); to.min = c.from; if(!c.to || c.to < c.from){ c.to = c.from; to.value = c.from; } }
+  drawNTSummary();
   if(f==="name"){
     delete c.lat; delete c.country;
     clearTimeout(geoTimer); row.querySelector(".geo")?.remove();
@@ -368,9 +407,20 @@ function genDays(cities, home, back, by){
     out.push(d); prev = cs.find(c => c.name===city);
   }
   const last = out[out.length-1];
-  if(back && last && !last.types.includes("voo")){ last.types = ["voo"]; last.from = last.city; last.to = home; }
+  if(back && last){
+    if(!last.types.includes("voo")){
+      last.types = ["voo"]; last.from = last.city; last.to = home;
+    } else if(norm(last.city) !== norm(home)){
+      // P1 Criação: ida e volta no mesmo dia preserva os dois trechos
+      last.returnTo = home;
+      last.detail = (last.detail ? last.detail + " · " : "") + `Volta: ${last.city} → ${home}`;
+      last.agenda = [...(last.agenda||[]), { id: uid("h"), t: "", txt: `Voo de volta (${last.city} → ${home})` }];
+    }
+  }
   return out;
 }
+$("#ntHome")?.addEventListener("input", drawNTSummary);
+$("#ntBack")?.addEventListener("change", drawNTSummary);
 $("#ntCreate").onclick = async () => {
   const msg = t => { $("#ntMsg").className = "ai-status err"; $("#ntMsg").textContent = t; };
   const name = $("#ntName").value.trim();
@@ -387,14 +437,16 @@ $("#ntCreate").onclick = async () => {
     const cs = cities.map((c,i) => ({ name:c.name.trim(), from:c.from, to:c.to, lat:c.lat ?? null, lon:c.lon ?? null, country:c.country || "", color:CITY_COLORS[i % CITY_COLORS.length], emoji:CITY_EMOJI[norm(c.name)] || "📍" }));
     const home = $("#ntHome").value.trim() || "Brasil";
     const dlist = genDays(cs, home, $("#ntBack").checked, me);
-    const tid = uid("t");
+    // P1 Criação: reaproveita o mesmo ID se a tentativa anterior falhou no envio dos dias (evita duplicação)
+    const tid = nt.pendingTid || (nt.pendingTid = uid("t"));
     await fs.setDoc(fs.doc(db, "trips", tid), {
       name, owner:user.uid, members:[user.uid], accounts:{ [user.uid]:acct() }, uidMap: me ? { [user.uid]:me } : {}, people:ppl, cities:cs, home,
       currency:nt.currency, inviteCode:randCode(), start:dlist[0].id, end:dlist[dlist.length-1].id, createdAt:Date.now()
     });
     const b = fs.writeBatch(db); dlist.forEach(d => b.set(fs.doc(db, "trips", tid, "dias", d.id), d)); await b.commit();
+    nt.pendingTid = null;
     sheet("ntSheet", false); toast("Viagem criada ✓"); openTrip(tid);
-  }catch(err){ console.error(err); msg("Erro ao criar: " + (err.code || err.message)); }
+  }catch(err){ console.error(err); msg("Erro ao criar: " + (err.code || err.message) + " — tente novamente sem duplicar."); }
   $("#ntCreate").disabled = false;
 };
 /* ---------- Importar a viagem da versão anterior ---------- */
@@ -732,7 +784,7 @@ function focusDocsHtml(d){
 $("#focus").addEventListener("click", e => {
   const cgb = e.target.closest("[data-cgo]"); if(cgb){ cgOpen(cgb.dataset.cgo); return; }
   const nv = e.target.closest("[data-fnav]"); if(nv){ goFocus(+nv.dataset.fnav); return; }
-  const go = e.target.closest("[data-fgo]"); if(go){ focusDay = go.dataset.fgo; renderList(); return; }
+  const go = e.target.closest("[data-fgo]"); if(go){ if(typeof v27SyncActiveDay==="function") v27SyncActiveDay(go.dataset.fgo); else focusDay = go.dataset.fgo; renderList(); return; }
   const tb = e.target.closest("[data-ftab]"); if(tb){ focusTab = tb.dataset.ftab; renderFocus(); return; }
   const dc = e.target.closest("[data-doc]"); if(dc){ openDoc(dc.dataset.doc); return; }
   const q = e.target.closest("[data-queue]"); if(q){ openQueue(q.dataset.queue); return; }
@@ -741,7 +793,7 @@ $("#focus").addEventListener("click", e => {
   if(e.target.closest("[data-near-geo]")){ nearGeo(); return; }
 });
 $("#list").addEventListener("click", e => {
-  const see = e.target.closest("[data-see]"); if(see){ e.stopPropagation(); focusDay = see.dataset.see; focusTab = "prog"; renderList(); $("#focus").scrollIntoView({behavior:"smooth", block:"start"}); return; }
+  const see = e.target.closest("[data-see]"); if(see){ e.stopPropagation(); if(typeof v27SyncActiveDay==="function") v27SyncActiveDay(see.dataset.see); else focusDay = see.dataset.see; focusTab = "prog"; renderList(); $("#focus").scrollIntoView({behavior:"smooth", block:"start"}); return; }
   const dc = e.target.closest("[data-doc]"); if(dc){ e.stopPropagation(); openDoc(dc.dataset.doc); return; }
   const fw = e.target.closest("[data-fwho]"); if(fw){ e.stopPropagation(); onFlightChip(fw.dataset.fday, fw.dataset.fwho); return; }
   const q = e.target.closest("[data-queue]"); if(q){ e.stopPropagation(); openQueue(q.dataset.queue); return; }
@@ -776,12 +828,36 @@ function openEditor(id){
   closePanels();
   drawEditor(); drawAgenda(); drawNotes(); resetDocForm(false); drawDocs();
   $("#sheet").scrollTop = 0;
+  editorSnap = v29DraftFingerprint();
   sheet("sheet", true);
   aiWarmup(); loadTpwParks().catch(()=>{});
 }
-closers.sheet = closeEditor;
-function closeEditor(){
+let editorSnap = "";
+function v29DraftFingerprint(){
+  if(!draft) return "";
+  return JSON.stringify({
+    city: draft.city || "",
+    types: [...(draft.types || [])].sort(),
+    detail: ($("#sDetail")?.value || "").trim(),
+    parks: [...(draft.parks || [])],
+    from: draft.from || "",
+    to: draft.to || "",
+    agenda: (draft.agenda || []).map(x => [x.id, x.t || "", x.txt || "", x.place || "", !!x.done]),
+  });
+}
+closers.sheet = () => closeEditor(false);
+async function closeEditor(force = false){
   if(dBusy) return toast("Aguarde o envio do documento terminar");
+  if(!force && draft && editorSnap && v29DraftFingerprint() !== editorSnap){
+    const ok = await askConfirm({
+      title: "Descartar alterações?",
+      text: "Você fez mudanças neste dia que ainda não foram salvas.",
+      ok: "Descartar",
+      danger: true,
+    });
+    if(!ok) return;
+  }
+  editorSnap = "";
   agEditingId = null; closeAI(); sheet("sheet", false); editing = draft = null; renderList();
 }
 function drawEditor(){
@@ -1074,7 +1150,7 @@ $("#sTypes").addEventListener("click", e => {
   draft.detail = $("#sDetail").value;
   drawEditor();
 });
-$("#cancelBtn").onclick = closeEditor;
+$("#cancelBtn").onclick = () => closeEditor(false);
 $("#saveBtn").onclick = async () => {
   if(dBusy) return toast("Aguarde o envio do documento terminar");
   if(agEditingId) commitInlineAgendaEdit();
@@ -1086,7 +1162,7 @@ $("#saveBtn").onclick = async () => {
     ...(draft.types.includes("voo") ? { from: draft.from, to: draft.to } : {})
   };
   const id = updated.id;
-  closeEditor();
+  closeEditor(true);
   try{ await api.save(updated); toast("Salvo ✓"); }catch(err){ console.error(err); toast("Erro ao salvar — " + (err.code||err.message)); }
   setTimeout(() => document.querySelector(`[data-id="${id}"]`)?.classList.add("flash"), 50);
 };
@@ -1097,7 +1173,7 @@ $("#delDayBtn").onclick = async () => {
   const extra = nN||nD ? `Também serão apagados: ${nN} sugestão(ões) e ${nD} documento(s).` : "A programação e os detalhes do dia serão removidos para todos.";
   if(!await askConfirm({ title:`Excluir o dia ${shortDate(id)}?`, text:extra, ok:"Excluir dia", danger:true })) return;
   if(days.length <= 1) return toast("O roteiro precisa ter pelo menos 1 dia");
-  closeEditor();
+  closeEditor(true);
   try{ await api.delDay(id); toast("Dia excluído"); }catch(err){ console.error(err); toast("Erro ao excluir"); }
 };
 /* ---------- Adicionar dia ---------- */
@@ -1358,6 +1434,34 @@ $("#sDocs").addEventListener("click", async e => {
 });
 let docFilt = "Todos";
 const docsVisible = () => docFilt==="Todos" ? docs : docFilt==="comp" ? docs.filter(isSharedDoc) : docs.filter(a => !isSharedDoc(a));
+let v29DocOffSeq = 0;
+async function v29SyncDocsOfflineState(visFiles, seq){
+  const st = $("#docOffStatus");
+  if(!st) return;
+  if(!visFiles.length){ st.textContent = ""; return; }
+  let saved = 0;
+  const missingNames = [];
+  for(const a of visFiles){
+    const cached = await idb.get("files", a.id);
+    const hasLocal = !!(cached && cached.size > 0);
+    if(seq !== v29DocOffSeq) return; // filtro mudou durante a verificação
+    if(hasLocal) saved++;
+    else missingNames.push(a.title || "arquivo");
+    const badge = document.querySelector(`[data-offbadge="${CSS.escape(a.id)}"]`);
+    if(badge){
+      badge.className = `v29-off-badge ${hasLocal ? "ok" : "pend"}`;
+      badge.textContent = hasLocal ? "Disponível offline" : "Pendente offline";
+    }
+  }
+  if(seq !== v29DocOffSeq) return;
+  if(saved === visFiles.length){
+    st.textContent = `✓ ${saved} de ${visFiles.length} arquivo${visFiles.length>1?"s":""} verificado${visFiles.length>1?"s":""} neste aparelho (abrem sem internet).`;
+  } else if(saved === 0){
+    st.textContent = `0 de ${visFiles.length} disponíveis offline neste aparelho. Toque acima para baixar.`;
+  } else {
+    st.textContent = `⚠️ ${saved} de ${visFiles.length} disponíveis offline. Pendente: ${missingNames.slice(0,3).join(", ")}${missingNames.length>3?"…":""}.`;
+  }
+}
 function renderDocsTab(){
   if(!trip) return;
   const sub = $("#viewDocs .bal .who"); if(sub) sub.textContent = "";
@@ -1365,22 +1469,26 @@ function renderDocsTab(){
   $("#docFilter").innerHTML = [["Todos","Todos"],["meus","Meus"],["comp","Compartilhados"]].map(([k,l]) => `<button class="opt ${docFilt===k?"on":""}" data-df="${k}">${l}</button>`).join("");
   const vis = docsVisible();
   $("#docCount").textContent = vis.length;
-  const fileCount = vis.filter(a => a.parts).length;
+  const visFiles = vis.filter(a => a.parts);
+  const fileCount = visFiles.length;
   const offBtn = $("#docOffline");
   if(offBtn){
     offBtn.hidden = fileCount === 0;
     offBtn.parentElement?.classList.toggle("hidden", fileCount === 0);
     offBtn.textContent = `⬇️ Baixar ${fileCount} arquivo${fileCount > 1 ? "s" : ""} para usar offline`;
   }
-  if(fileCount === 0 && $("#docOffStatus")) $("#docOffStatus").textContent = "";
+  const st = $("#docOffStatus");
+  if(st) st.textContent = fileCount ? "Verificando arquivos no aparelho…" : "";
   const byDay = {}; vis.forEach(a => (byDay[a.day] ||= []).push(a));
   const ids = Object.keys(byDay).sort();
   $("#docList").innerHTML = ids.length ? ids.map(id => {
     const d = days.find(x=>x.id===id), r = d && routeOf(d);
     return `<div class="dgroup" data-dday="${id}"><div class="dh">${shortDate(id)} <small>${weekday(id)}${d?" • "+esc(r?routeTxt(r):d.city):""}</small></div>
       ${byDay[id].sort((a,b)=>a.at-b.at).map(a => `<div class="dcard"><button type="button" class="dcdel" data-ddel="${a.id}" title="Remover" aria-label="Remover documento">×</button><div class="docs" style="margin:0">${docChip(a)}</div>
-        <div class="s">${isSharedDoc(a) ? "Compartilhado" : whoOf(a).length===1 && whoOf(a)[0]===meId() ? "Só seu" : "De: <b>" + esc(whoOf(a).map(pName).join(", ")) + "</b>"} • anexado por <b style="color:${pColor(a.by)}">${esc(pName(a.by))}</b> • ${ago(a.at)}${a.size?" • "+fmtSize(a.size):""}</div></div>`).join("")}</div>`;
+        <div class="s">${isSharedDoc(a) ? "Compartilhado" : whoOf(a).length===1 && whoOf(a)[0]===meId() ? "Só seu" : "De: <b>" + esc(whoOf(a).map(pName).join(", ")) + "</b>"} • anexado por <b style="color:${pColor(a.by)}">${esc(pName(a.by))}</b> • ${ago(a.at)}${a.size?" • "+fmtSize(a.size):""}${a.parts?` • <span class="v29-off-badge pend" data-offbadge="${esc(a.id)}">verificando…</span>`:""}</div></div>`).join("")}</div>`;
   }).join("") : `<div class="empty-box">Nenhum documento ainda.<br>Toque em <b>Anexar documento</b>.</div>`;
+  const seq = ++v29DocOffSeq;
+  v29SyncDocsOfflineState(visFiles, seq);
 }
 $("#docList").addEventListener("click", e => { const c = e.target.closest("[data-doc]"); if(c) openDoc(c.dataset.doc); });
 $("#docFilter").addEventListener("click", e => { const b = e.target.closest("[data-df]"); if(b){ docFilt = b.dataset.df; renderDocsTab(); } });
@@ -1410,6 +1518,8 @@ $("#docOffline").onclick = async () => {
   } else {
     st.textContent = `⚠️ ${ok} de ${files.length} salvos. Falharam: ${failed.join(", ")}. Toque novamente para tentar de novo.`;
   }
+  const seqNow = ++v29DocOffSeq;
+  v29SyncDocsOfflineState(docsVisible().filter(a => a.parts), seqNow);
 };
 /* =========================================================
    LISTAS
@@ -2094,7 +2204,7 @@ function renderContas(){
     sc.innerHTML = `<div class="lbl">Sugestão de acerto</div>` + tr.map(t => `<div class="tr">${avatar(t.from,"av")}<div class="txt"><b>${esc(pName(t.from))}</b> paga <b>${esc(pName(t.to))}</b></div><div class="amt">${fmt(t.amount)}</div>${avatar(t.to,"av")}</div>`).join("");
   }
   const sBtn = $("#settleBtn");
-  if(sBtn) sBtn.hidden = !hasExp;
+  if(sBtn) sBtn.hidden = !hasExp || !tr.length;
   const pplEl = $("#people");
   if(pplEl){
     pplEl.hidden = !hasExp;
@@ -2155,21 +2265,68 @@ function drawExp(){
   $("#eSplit").innerHTML = h;
   drawPreview();
 }
+function v29MoneyErrHtml(parsed, targetSel = "#eTotal"){
+  if(parsed.error === "negative"){
+    return `<span class="err">⚠️ Digite um valor positivo (sem sinal negativo). Para devolução, use Acerto.</span>`;
+  }
+  if(parsed.error === "ambiguous"){
+    return `<div class="v29-ambig"><span class="err">⚠️ Valor ambíguo — escolha o total correto:</span>
+      <div class="v29-ambig-btns">
+        <button type="button" data-mresolve="${parsed.asThousands}" data-mtarget="${esc(targetSel)}">${fmt(parsed.asThousands)}</button>
+        <button type="button" data-mresolve="${parsed.asDecimal}" data-mtarget="${esc(targetSel)}">${fmt(parsed.asDecimal)}</button>
+      </div></div>`;
+  }
+  return `<span class="err">⚠️ Valor inválido — use apenas números, ponto ou vírgula (ex.: 1.234,56 ou 1,234.56).</span>`;
+}
+function v29CheckPartsStrict(d){
+  if(d.mode !== "consumo" && d.mode !== "exato") return { ok: true };
+  for(const p of (d.among || [])){
+    const raw = d.parts?.[p];
+    if(raw == null || String(raw).trim() === "") continue;
+    const pr = M.parseMoneyStrict(raw);
+    if(!pr.ok) return { ok: false, person: p, parsed: pr };
+  }
+  return { ok: true };
+}
 function drawPreview(){
-  const d = eDraft; d.total = M.toCents($("#eTotal").value);
+  const d = eDraft;
+  const parsedTotal = M.parseMoneyStrict($("#eTotal").value);
+  if(!parsedTotal.ok){
+    d.total = 0;
+    $("#ePreview").innerHTML = v29MoneyErrHtml(parsedTotal, "#eTotal");
+    return;
+  }
+  d.total = parsedTotal.cents;
   if(!d.total){ $("#ePreview").innerHTML = `<span style="color:var(--muted)">Informe o valor total.</span>`; return; }
-  if(d.mode==="acerto"){ $("#ePreview").innerHTML = d.to ? `➜ <b>${esc(pName(d.payer))}</b> devolve <b>${fmt(d.total)}</b> a <b>${esc(pName(d.to))}</b>` : `<span class="err">Escolha para quem.</span>`; return; }
-  if(d.gift){ $("#ePreview").innerHTML = `🎁 <b>${esc(pName(d.payer))}</b> oferece <b>${fmt(d.total)}</b>${d.giftTo.length ? " para " + d.giftTo.map(p => esc(pName(p))).join(", ") : ""}. <br><span style="color:var(--muted)">Não entra na divisão das contas.</span>`; return; }
+  const totalHead = `<div class="v29-money-ok">Total interpretado: <b>${fmt(d.total)}</b></div>`;
+  if(d.mode==="acerto"){ $("#ePreview").innerHTML = totalHead + (d.to ? `➜ <b>${esc(pName(d.payer))}</b> devolve <b>${fmt(d.total)}</b> a <b>${esc(pName(d.to))}</b>` : `<span class="err">Escolha para quem.</span>`); return; }
+  if(d.gift){ $("#ePreview").innerHTML = totalHead + `🎁 <b>${esc(pName(d.payer))}</b> oferece <b>${fmt(d.total)}</b>${d.giftTo.length ? " para " + d.giftTo.map(p => esc(pName(p))).join(", ") : ""}. <br><span style="color:var(--muted)">Não entra na divisão das contas.</span>`; return; }
+  const pCheck = v29CheckPartsStrict(d);
+  if(!pCheck.ok){
+    $("#ePreview").innerHTML = totalHead + `<div style="margin-bottom:4px"><b>${esc(pName(pCheck.person))}:</b></div>` + v29MoneyErrHtml(pCheck.parsed, `#eSplit [data-part="${pCheck.person}"]`);
+    return;
+  }
   const r = M.sharesOf(d);
   if(r.err){
     const msg = r.err==="among" ? "Escolha entre quem dividir." : r.err==="sum" ? `A soma das partes (${fmt(r.sum)}) precisa dar ${fmt(d.total)}.` : `O consumo individual (${fmt(r.sum)}) passa do total.`;
-    $("#ePreview").innerHTML = `<span class="err">⚠️ ${msg}</span>`; return;
+    $("#ePreview").innerHTML = totalHead + `<span class="err">⚠️ ${msg}</span>`; return;
   }
   const back = d.total - (r.shares[d.payer]||0);
-  $("#ePreview").innerHTML = Object.entries(r.shares).map(([p,c]) => `${esc(pName(p))}: <b>${fmt(c)}</b>`).join(" • ")
+  $("#ePreview").innerHTML = totalHead + Object.entries(r.shares).map(([p,c]) => `${esc(pName(p))}: <b>${fmt(c)}</b>`).join(" • ")
     + (r.rest ? `<br><span style="color:var(--muted)">Restante rateado: ${fmt(r.rest)}</span>` : "")
     + `<br>➜ ${esc(pName(d.payer))} recebe de volta <b>${fmt(back)}</b> no total`;
 }
+$("#ePreview").addEventListener("click", e => {
+  const b = e.target.closest("[data-mresolve]");
+  if(!b) return;
+  const cents = Number(b.dataset.mresolve);
+  const target = $(b.dataset.mtarget || "#eTotal");
+  if(target && Number.isFinite(cents)){
+    target.value = fmtIn(cents);
+    if(target.dataset?.part && eDraft) eDraft.parts[target.dataset.part] = target.value;
+    drawPreview();
+  }
+});
 $("#ePayer").addEventListener("click", e => { const b=e.target.closest("[data-payer]"); if(b){ eDraft.payer=b.dataset.payer; if(eDraft.to===eDraft.payer) eDraft.to=""; eDraft.giftTo = eDraft.giftTo.filter(p=>p!==eDraft.payer); drawExp(); } });
 $("#eTo").addEventListener("click", e => { const b=e.target.closest("[data-to]"); if(b){ eDraft.to=b.dataset.to; drawExp(); } });
 $("#eGiftTo").addEventListener("click", e => { const b=e.target.closest("[data-gto]"); if(!b) return; const p=b.dataset.gto; eDraft.giftTo = eDraft.giftTo.includes(p) ? eDraft.giftTo.filter(x=>x!==p) : [...eDraft.giftTo, p]; drawExp(); });
@@ -2189,10 +2346,20 @@ $("#eSplit").addEventListener("input", e => {
 });
 $("#eTotal").addEventListener("input", drawPreview);
 $("#eSave").onclick = async () => {
-  const d = eDraft; d.total = M.toCents($("#eTotal").value);
+  const d = eDraft;
+  const parsedTotal = M.parseMoneyStrict($("#eTotal").value);
+  if(!parsedTotal.ok){
+    drawPreview();
+    return toast(parsedTotal.error === "ambiguous" ? "Confirme o valor interpretado na prévia abaixo" : parsedTotal.error === "negative" ? "Informe um valor positivo" : "Valor inválido — confira os dígitos");
+  }
+  d.total = parsedTotal.cents;
   d.desc = $("#eDesc").value.trim() || (d.mode==="acerto" ? "Acerto" : d.gift ? "Presente" : "");
   d.date = $("#eDate").value;
   if(!d.total) return toast("Informe o valor");
+  if(!d.gift && d.mode !== "acerto"){
+    const pCheck = v29CheckPartsStrict(d);
+    if(!pCheck.ok){ drawPreview(); return toast(`Confira o valor informado para ${pName(pCheck.person)}`); }
+  }
   if(!d.gift){ const r = M.sharesOf(d); if(r.err) return toast(r.err==="to" ? "Escolha para quem" : r.err==="among" ? "Escolha entre quem dividir" : "Confira os valores das partes"); }
   const parts = {}; (d.among||[]).forEach(p => { if(d.parts[p]) parts[p] = d.parts[p]; });
   const rec = { id: d.id || uid("e"), desc:d.desc, total:d.total, payer:d.payer, mode:d.mode, among:d.mode==="acerto" ? [] : d.among, parts, rest:d.rest||"igual",
@@ -3372,12 +3539,28 @@ $("#tiList").addEventListener("click", e => {
 });
 $("#tiAdd").onclick = () => {
   if(!draft || !tipSel.size) return;
+  const existing = draft.agenda || [];
+  const seenTipP = new Set(existing.map(x => x.tipP).filter(Boolean));
+  const seenNames = new Set(existing.map(x => norm(x.txt)).filter(Boolean));
   const add = [];
-  tips.forEach(t => (t.places||[]).forEach(p => { if(tipSel.has(p.id)) add.push({ id:uid("h"), t:"", txt:p.nome, place:`${p.nome}${tipCity(t,p) ? ", " + tipCity(t,p) : ""}`, tip:t.id, tipP:p.id, url:t.url||"" }); }));
-  draft.agenda = [...(draft.agenda||[]), ...add];
+  let skipped = 0;
+  tips.forEach(t => (t.places||[]).forEach(p => {
+    if(!tipSel.has(p.id)) return;
+    const nm = norm(p.nome);
+    if(seenTipP.has(p.id) || (nm && seenNames.has(nm))){
+      skipped++;
+      return;
+    }
+    seenTipP.add(p.id);
+    if(nm) seenNames.add(nm);
+    add.push({ id:uid("h"), t:"", txt:p.nome, place:`${p.nome}${tipCity(t,p) ? ", " + tipCity(t,p) : ""}`, tip:t.id, tipP:p.id, url:t.url||"" });
+  }));
+  if(add.length) draft.agenda = [...existing, ...add];
   closeSheet("tipImpSheet"); drawAgenda(); drawTipButtons();
-  toast(`${add.length} incluída(s) — toque em Salvar`);
-  setTimeout(() => $("#sAgenda").scrollIntoView({ block:"center", behavior:"smooth" }), 100);
+  if(add.length && skipped) toast(`${add.length} incluída(s) · ${skipped} já estava(m) no dia — toque em Salvar`);
+  else if(add.length) toast(`${add.length} incluída(s) — toque em Salvar`);
+  else toast("Este(s) lugar(es) já estão na programação deste dia");
+  if(add.length) setTimeout(() => $("#sAgenda").scrollIntoView({ block:"center", behavior:"smooth" }), 100);
 };
 $("#list").addEventListener("click", e => {
   const b = e.target.closest("[data-tips]"); if(!b) return;
@@ -3804,20 +3987,31 @@ function dayProg(ag){
   return `<div class="fprog"><i style="width:${Math.round(100*done/timed.length)}%"></i></div>`;
 }
 let fAnim = false;
+let fAnimTimer = 0;
 function goFocus(dir){
   const i = days.findIndex(x => x.id===focusDay) + dir;
-  if(!days[i] || fAnim) return;
+  if(!days[i]) return;
+  const targetId = days[i].id;
+  // P0 Data: atualiza e sincroniza o dia ativo IMEDIATAMENTE (antes dos 280ms da animação)
+  if(typeof v27SyncActiveDay === "function") v27SyncActiveDay(targetId);
+  else focusDay = targetId;
+
+  clearTimeout(fAnimTimer);
   const card = $("#focus .fcard");
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if(!card || reduce){ focusDay = days[i].id; renderList(); return; }
+  if(!card || reduce || fAnim){
+    fAnim = false;
+    renderList();
+    return;
+  }
   fAnim = true;
   card.classList.add(dir > 0 ? "out-l" : "out-r");
-  setTimeout(() => {
-    focusDay = days[i].id; renderList();
+  fAnimTimer = setTimeout(() => {
+    renderList();
     const nc = $("#focus .fcard");
     if(nc){ nc.classList.add("in-up"); void nc.offsetWidth; nc.classList.remove("in-up"); nc.classList.add("shine"); }
-    setTimeout(() => { fAnim = false; }, 420);
-  }, 280);
+    fAnimTimer = setTimeout(() => { fAnim = false; }, 220);
+  }, 240);
 }
 (function injectFocusCard(){
   const css = document.createElement("style");
@@ -7674,6 +7868,8 @@ function v21DrawLiveView() {
     onOpenReels: () => openTipMural(),
     onOpenMap: dayId => { mp.day = dayId; showTab("Mapa"); },
     onEditDay: dayId => openEditor(dayId),
+    onOpenContas: () => showTab("Contas"),
+    onOpenRoteiro: () => showTab("Roteiro"),
   });
 }
 
@@ -8026,8 +8222,22 @@ async function v24QuickSaveInstagramReel(rawUrl) {
     return false;
   }
   if (!aiCfg.siteKey) {
-    toast("Configure a IA na tela inicial para extrair dicas de Reels.");
-    return false;
+    // P1 Ideias: separa captura de interpretação — guarda o link imediatamente mesmo sem IA configurada
+    try {
+      const id = uid("r"), share = isIgShare(url);
+      const t = {
+        id, url, ...(share ? { shareUrl: url } : {}), nota: "",
+        by: meId(), byUid: user.uid, at: Date.now(), places: [],
+        resumo: "Reel salvo (aguardando extração por IA)",
+        status: "pronto",
+      };
+      await fs.setDoc(TC("dicas", id), t);
+      toast("Reel salvo na viagem ✓ (configure a IA para extrair os lugares automaticamente)");
+      return true;
+    } catch (err) {
+      toast("Não foi possível salvar o Reel: " + (err.code || err.message));
+      return false;
+    }
   }
   try {
     const id = uid("r"), share = isIgShare(url);

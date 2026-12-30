@@ -599,8 +599,9 @@ export function mountParkLive(ctx) {
     const b = packet.backup;
     const activeLLCount = isDisney ? (s.lightningLanes || []).filter(ll => !ll.used && ll.endMin > nowMin).length : 0;
 
-    // Entra no modo tela focada quando o usuário está caminhando, na entrada ou na fila (ou abriu walkMode com destino válido)
-    const inActiveStep = !!p && (s.step === "going" || s.step === "arrived" || s.step === "queued" || s.walkMode);
+    // Entra no modo tela focada quando o usuário está caminhando/fila e NÃO minimizou localmente neste aparelho
+    const hasOngoingStep = !!p && (s.step === "going" || s.step === "arrived" || s.step === "queued");
+    const inActiveStep = !!p && !s.walkMinimized && (hasOngoingStep || s.walkMode);
     document.body.classList.toggle("voya-walking-mode", inActiveStep);
 
     const walkRemainingMeters = walkSim
@@ -634,7 +635,7 @@ export function mountParkLive(ctx) {
           const targetItem = items.find(i => i.id === rideId);
           const targetName = targetItem?.name || poiObj?.name || "destino";
           const targetLand = targetItem?.land || poiObj?.land || currentLand;
-          session.setLocalPref({ walkMode: true });
+          session.setLocalPref({ walkMode: true, walkMinimized: false });
           realWalkMeters = null;
           session.patchShared(
             { active: true, pin: rideId, prevPin: (p && p.id !== rideId) ? p.id : s.prevPin, step: "going" },
@@ -774,14 +775,21 @@ export function mountParkLive(ctx) {
       `;
 
       bindSimDrawer(root, p);
-      root.querySelector("#vwExit").onclick = () => { haptic(); session.setLocalPref({ walkMode: false }); };
+      root.querySelector("#vwExit").onclick = () => {
+        haptic();
+        session.setLocalPref({ walkMode: false, walkMinimized: true });
+        if (hasOngoingStep) showToast("Minimizado neste aparelho — toque em Retomar quando quiser voltar.");
+      };
       root.querySelector("#vwTheme").onclick = () => { haptic(); session.setLocalPref({ walkDark: !s.walkDark }); };
       root.querySelector("#vwMap")?.addEventListener("click", () => { haptic(); launchGuidedMap("all"); });
       root.querySelector("#vwChat").onclick = () => { haptic(); openConcierge(kbPark?.name || parkName); };
       root.querySelector("#vwCancel").onclick = () => {
         haptic(10); stopWalkGps(); sim?.clearWalk?.(); realWalkMeters = null;
-        session.setLocalPref({ walkMode: false });
-        if (meta.canEdit) session.patchShared({ step: "idle" }, "voltou para a visão geral", { isSim });
+        session.setLocalPref({ walkMode: false, walkMinimized: false });
+        if (meta.canEdit) {
+          session.patchShared({ step: "idle" }, queuedOn ? "saiu da fila" : "cancelou a caminhada", { isSim });
+          showToast(queuedOn ? "Saída da fila atualizada para o grupo." : "Caminhada cancelada.");
+        }
       };
 
       root.querySelector("#vwStepMain").onclick = () => {
@@ -814,7 +822,7 @@ export function mountParkLive(ctx) {
             ? (s.lightningLanes || []).map(ll => ll.id === p.llWindow.id ? { ...ll, used: true } : ll)
             : s.lightningLanes;
           realWalkMeters = null; avoid.clear(); previousId = null;
-          session.setLocalPref({ walkMode: false });
+          session.setLocalPref({ walkMode: false, walkMinimized: false });
           session.patchShared({
             done: [...new Set([...s.done, p.id])],
             land: p.land || s.land,
@@ -916,11 +924,15 @@ export function mountParkLive(ctx) {
       ? "Ver roteiro completo"
       : isNoOption
         ? "Ver roteiro do parque"
-        : p.isLightningLane
-          ? "Ir para Lightning Lane"
-          : packet.status === "DINING_PIVOT"
-            ? "Ir para o restaurante"
-            : "Iniciar caminhada";
+        : hasOngoingStep
+          ? (s.step === "queued" ? "Voltar para a fila" : s.step === "arrived" ? "Retomar na entrada" : "Retomar caminhada")
+          : packet.status === "ANCHOR_SOON"
+            ? "Ir para o compromisso"
+            : p.isLightningLane
+              ? "Ir para Lightning Lane"
+              : packet.status === "DINING_PIVOT"
+                ? "Ir para o restaurante"
+                : "Iniciar caminhada";
 
     const waitLabel = p?.waitSource === "live"
       ? "Fila ao vivo"
@@ -965,7 +977,7 @@ export function mountParkLive(ctx) {
                 }).join("")}
               </select>
               ${tempText ? `<span class="v27-meta-chip">${esc(tempText)}</span>` : ""}
-              ${sunsetText ? `<span class="v27-meta-chip">🌇 ${esc(sunsetText)}</span>` : ""}
+              ${sunsetText ? `<span class="v27-meta-chip v29-moon-chip" title="Anoitece (pôr do sol) às ${esc(sunsetText)}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>${esc(sunsetText)}</span>` : ""}
               ${closingMin ? `<span class="v27-meta-chip">Fecha ${fmtMinutes(closingMin)}</span>` : ""}
             </div>
           </div>
@@ -977,6 +989,12 @@ export function mountParkLive(ctx) {
             ${parkNames.map((pn, idx) => `
               <button type="button" class="${idx === selectedParkIndex ? "on" : ""}" data-park-idx="${idx}">${esc(pn)}</button>
             `).join("")}
+          </div>` : ""}
+
+        ${hasOngoingStep && s.walkMinimized ? `
+          <div class="v29-resume-bar">
+            <span>${s.step === "queued" ? "Na fila" : s.step === "arrived" ? "Na entrada" : "Caminhando"}: <b>${esc(p.name)}</b></span>
+            <button type="button" id="v29ResumeWalk">Retomar</button>
           </div>` : ""}
 
         ${activeCrisisLabel ? `
@@ -1039,14 +1057,19 @@ export function mountParkLive(ctx) {
                 </div>
               </div>
 
+              ${p.heightWarning ? `
+                <div class="v29-height-warn" role="alert">
+                  <b>Restrição de altura:</b> ${esc(p.heightWarning)}
+                </div>` : ""}
+
               ${nextCommit ? `
-                <div class="v27-commit ${Number.isFinite(nextCommit.margin) && nextCommit.margin < 15 ? "tight" : "ok"}">
+                <div class="v27-commit ${Number.isFinite(nextCommit.margin) && nextCommit.margin < 0 ? "late" : (Number.isFinite(nextCommit.margin) && nextCommit.margin < 15 ? "tight" : "ok")}">
                   <div class="v27-cm-l">
                     <b>${esc(nextCommit.time)} · ${esc(nextCommit.label)}</b>
                     ${nextCommit.arrival ? `<small>Chegada prevista às ${esc(nextCommit.arrival)}</small>` : ""}
                   </div>
                   ${Number.isFinite(nextCommit.margin) ? `
-                    <span class="v27-cm-pill">${nextCommit.margin >= 0 ? `${nextCommit.margin} min de folga` : "Sem folga"}</span>` : ""}
+                    <span class="v27-cm-pill">${nextCommit.margin >= 0 ? `${nextCommit.margin} min de folga` : `Atraso de ${Math.abs(nextCommit.margin)} min`}</span>` : ""}
                 </div>` : ""}
 
               <div class="v27-hero-acts">
@@ -1221,11 +1244,17 @@ export function mountParkLive(ctx) {
       }
     });
 
+    root.querySelector("#v29ResumeWalk")?.addEventListener("click", () => {
+      haptic(14);
+      session.setLocalPref({ walkMode: true, walkMinimized: false });
+    });
+
     // Primary CTA & Plano B
     root.querySelector("#v27StartWalk")?.addEventListener("click", () => {
       haptic(18);
       if (!p) return;
-      session.setLocalPref({ walkMode: true });
+      session.setLocalPref({ walkMode: true, walkMinimized: false });
+      if (hasOngoingStep) return; // Retoma etapa ativa sem reiniciar caminhada/fila
       if (meta.canEdit) {
         session.patchShared({ pin: p.id, step: "going" }, `indo para ${p.name}`, { isSim });
         if (isSim) sim.startWalk(kbPark, currentLand, p);

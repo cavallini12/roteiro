@@ -28,6 +28,7 @@ export const DEFAULT_SHARED_STATE = {
 
 export const DEFAULT_LOCAL_PREFS = {
   walkMode: false,
+  walkMinimized: false,
   walkDark: false,
   showOnlyGroup: false,
 };

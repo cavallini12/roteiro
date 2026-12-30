@@ -2,10 +2,93 @@
    Cálculo das contas (independente da tela)
    Valores sempre em centavos (inteiros).
    ========================================================= */
+/* Leitura estrita de moeda (aceita BR 1.234,56 e US 1,234.56;
+   rejeita letras/negativos; sinaliza entradas ambíguas como 1,234 ou 1.234) */
+export function parseMoneyStrict(v) {
+  if (v == null) return { ok: true, cents: 0, empty: true };
+  if (typeof v === "number") {
+    if (!Number.isFinite(v)) return { ok: false, cents: 0, error: "invalid" };
+    if (v < 0) return { ok: false, cents: 0, error: "negative" };
+    return { ok: true, cents: Math.round(v * 100), empty: v === 0 };
+  }
+  const raw = String(v).trim();
+  if (!raw) return { ok: true, cents: 0, empty: true };
+
+  // Remove espaços e eventuais prefixos de moeda apenas se o usuário colou
+  let s = raw.replace(/\s+/g, "");
+  if (s.startsWith("-")) return { ok: false, cents: 0, error: "negative" };
+  if (s.startsWith("+")) s = s.slice(1);
+  if (!/^[0-9.,]+$/.test(s)) return { ok: false, cents: 0, error: "invalid" };
+
+  const hasDot = s.includes(".");
+  const hasComma = s.includes(",");
+
+  // Caso 1: Só dígitos inteiros
+  if (!hasDot && !hasComma) {
+    const n = Number(s);
+    if (!Number.isFinite(n) || n > 1e9) return { ok: false, cents: 0, error: "invalid" };
+    return { ok: true, cents: Math.round(n * 100), empty: false };
+  }
+
+  // Caso 2: Ambos os separadores presentes -> último é decimal, anterior é milhar
+  if (hasDot && hasComma) {
+    const lastDot = s.lastIndexOf(".");
+    const lastComma = s.lastIndexOf(",");
+    const decSep = lastDot > lastComma ? "." : ",";
+    const thouSep = decSep === "." ? "," : ".";
+    const parts = s.split(decSep);
+    if (parts.length !== 2) return { ok: false, cents: 0, error: "invalid" };
+    const [intPart, decPart] = parts;
+    if (!decPart || decPart.length > 2 || !/^\d+$/.test(decPart)) {
+      return { ok: false, cents: 0, error: "invalid" };
+    }
+    const thouRe = thouSep === "." ? /^\d{1,3}(?:\.\d{3})+$/ : /^\d{1,3}(?:,\d{3})+$/;
+    if (!thouRe.test(intPart)) return { ok: false, cents: 0, error: "invalid" };
+    const clean = intPart.split(thouSep).join("") + "." + decPart;
+    const n = Number(clean);
+    if (!Number.isFinite(n) || n > 1e9) return { ok: false, cents: 0, error: "invalid" };
+    return { ok: true, cents: Math.round(n * 100), empty: false };
+  }
+
+  // Caso 3: Apenas um tipo de separador (ponto OU vírgula)
+  const sep = hasDot ? "." : ",";
+  const segs = s.split(sep);
+
+  // Vários separadores iguais -> precisa ser agrupamento válido de milhares (ex.: 1.234.567 ou 1,234,567)
+  if (segs.length > 2) {
+    const thouRe = sep === "." ? /^\d{1,3}(?:\.\d{3})+$/ : /^\d{1,3}(?:,\d{3})+$/;
+    if (!thouRe.test(s)) return { ok: false, cents: 0, error: "invalid" };
+    const n = Number(segs.join(""));
+    if (!Number.isFinite(n) || n > 1e9) return { ok: false, cents: 0, error: "invalid" };
+    return { ok: true, cents: Math.round(n * 100), empty: false };
+  }
+
+  // Exatamente 1 separador: segs = [intPart, fracPart]
+  const [intPart, fracPart] = segs;
+  if (!fracPart || !/^\d+$/.test(fracPart)) return { ok: false, cents: 0, error: "invalid" };
+  if (intPart !== "" && !/^\d+$/.test(intPart)) return { ok: false, cents: 0, error: "invalid" };
+
+  // 1 ou 2 dígitos após o separador -> decimal inequívoco (ex.: 12,50 / 12.50 / 12,5 / ,50)
+  if (fracPart.length <= 2) {
+    const clean = (intPart || "0") + "." + fracPart;
+    const n = Number(clean);
+    if (!Number.isFinite(n) || n > 1e9) return { ok: false, cents: 0, error: "invalid" };
+    return { ok: true, cents: Math.round(n * 100), empty: false };
+  }
+
+  // Exatamente 3 dígitos após o separador (ex.: 1,234 ou 1.234) -> ambíguo entre milhar e decimal
+  if (fracPart.length === 3 && intPart.length >= 1 && intPart.length <= 3 && Number(intPart) > 0) {
+    const asThousands = Number(intPart + fracPart) * 100;
+    const asDecimal = Math.round(Number(intPart + "." + fracPart) * 100);
+    return { ok: false, cents: 0, error: "ambiguous", asThousands, asDecimal };
+  }
+
+  return { ok: false, cents: 0, error: "invalid" };
+}
+
 export const toCents = v => {
-  if(v==null || v==="") return 0;
-  const n = parseFloat(String(v).replace(/\s/g,"").replace(/\.(?=\d{3}(\D|$))/g,"").replace(",", "."));
-  return isFinite(n) ? Math.round(n*100) : 0;
+  const r = parseMoneyStrict(v);
+  return r.ok ? r.cents : 0;
 };
 // divide "amount" entre ids (igual, ou proporcional a weights); sobra de centavos vai para os primeiros
 function distribute(amount, ids, weights){
