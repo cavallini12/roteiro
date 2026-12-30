@@ -14,9 +14,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Voya">
 <script>(function(){var t=localStorage.getItem("tema")||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");document.documentElement.dataset.theme=t;})();</script>
-<link rel="stylesheet" href="styles/tokens.css?v=29.0.0">
-<link rel="stylesheet" href="app.css?v=29.0.0">
-<link rel="stylesheet" href="styles/voya-v28.css?v=29.0.0">
+<link rel="stylesheet" href="styles/tokens.css?v=29.1.0">
+<link rel="stylesheet" href="app.css?v=29.1.0">
+<link rel="stylesheet" href="styles/voya-v28.css?v=29.1.0">
 </head>
 <body>
 <div id="bootView" class="splash" role="status" aria-live="polite">
@@ -98,6 +98,13 @@
   <section class="stats" id="stats"></section>
   <section id="focus"></section>
   <nav class="filters" id="filters"></nav>
+  <div class="v291-rbar" id="routeViewBar">
+    <span class="v291-rbar-lbl" id="routeViewLbl"></span>
+    <div class="v291-rseg" role="tablist" aria-label="Visualização do roteiro">
+      <button type="button" class="on" data-rview="list" role="tab" aria-selected="true"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.5M3.5 12h.5M3.5 18h.5"/></svg><span>Lista</span></button>
+      <button type="button" data-rview="cal" role="tab" aria-selected="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg><span>Calendário</span></button>
+    </div>
+  </div>
   <section id="list"></section>
   <button class="add-day" id="addDayBtn">+ Adicionar dia</button>
   <div class="foot">
@@ -328,6 +335,10 @@
     <input type="text" id="agTxt" placeholder="O quê? (horário é opcional)">
     <button id="agAdd">+</button>
   </div>
+  <div class="v291-split-wrap hidden" id="agSplitWrap">
+    <label class="v291-split-chk"><input type="checkbox" id="agSplit"> <span>Compromisso só para parte do grupo</span></label>
+    <div class="v291-who-pick hidden" id="agWhoBox" aria-label="Quem vai nesta atividade"></div>
+  </div>
   <div class="quick">
     <button class="mini" data-quick="12:30|Almoço">🍽️ Almoço</button>
     <button class="mini" data-quick="19:30|Jantar">🍽️ Jantar</button>
@@ -455,6 +466,6 @@
   </div>
 </aside>
 <div class="toast" id="toast"></div>
-<script type="module" src="app.js?v=29.0.0"></script>
+<script type="module" src="app.js?v=29.1.0"></script>
 </body>
 </html>

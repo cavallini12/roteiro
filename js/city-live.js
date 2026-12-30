@@ -34,6 +34,7 @@ export function renderCityLive({
   onEditDay,
   onOpenContas,
   onOpenRoteiro,
+  whoBadge,
 }) {
   if (!root || !days.length) return;
   const d = days.find(x => x.id === activeDayId) || days.find(x => x.id === todayId) || days[0];
@@ -98,6 +99,7 @@ export function renderCityLive({
             <div class="v21-live-time">${next.t ? esc(next.t) : "•"}</div>
             <div class="v21-live-ntxt">
               <b>${esc(next.txt)}</b>
+              ${typeof whoBadge === "function" ? whoBadge(next) : ""}
               ${next.place ? `<small>${esc(next.place)}</small>` : ""}
             </div>
             <button type="button" class="v21-live-done" data-v21done="${esc(next.id)}">✓ Feito</button>
@@ -139,7 +141,7 @@ export function renderCityLive({
             ${ag.map(item => `
               <div class="v21-live-row ${item.done ? "done" : ""}">
                 <span class="t">${item.t ? esc(item.t) : "•"}</span>
-                <span class="tx">${esc(item.txt)}</span>
+                <span class="tx">${esc(item.txt)}${typeof whoBadge === "function" ? whoBadge(item) : ""}</span>
                 <button type="button" class="ckb" data-v21done="${esc(item.id)}" aria-label="Marcar como concluído">${item.done ? "✓" : ""}</button>
               </div>
             `).join("")}

@@ -16,7 +16,7 @@ import { getGoogleMapsKey, saveGoogleMapsKeyLocal, ensureGoogleMap, renderGoogle
 import { renderTrendsPanel } from "./js/trends-feed.js";
 import { createOnboardingTour } from "./js/onboarding-tour.js";
 import { initInstagramClipboardWatcher, extractInstagramUrl, getClipboardPermState } from "./js/ig-clipboard.js";
-const APP_VERSION = "29.0.0";
+const APP_VERSION = "29.1.0";
 const FIREBASE_CONFIG = {
   apiKey: "AIzaSyAWgv7yMRXnpURGJ-m6kpI-iajEYYdvD90",
   authDomain: "roteiro-eua.firebaseapp.com",
@@ -50,6 +50,7 @@ const CURRENCIES = { USD:"US$", EUR:"€", BRL:"R$", GBP:"£", ARS:"AR$", CLP:"C
 /* ---------- Ícones de linha (visual clean) ---------- */
 const ICON_PATHS = {
   cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/>',
+  list:'<path d="M8 6h13M8 12h13M8 18h13M3.5 6h.5M3.5 12h.5M3.5 18h.5"/>',
   check:'<rect x="3" y="3" width="18" height="18" rx="3"/><path d="m8 12 3 3 5-6"/>',
   clip:'<path d="m21 11-8.6 8.6a5 5 0 0 1-7-7L14 4a3.3 3.3 0 0 1 4.7 4.7L10 17.3a1.7 1.7 0 0 1-2.4-2.4L15.5 7"/>',
   wallet:'<rect x="3" y="6" width="18" height="14" rx="2"/><path d="M16 13h2M3 10h18"/>',
@@ -626,9 +627,30 @@ const mapsSearch = q => mpLinkInfo(q)?.url || "https://www.google.com/maps/searc
 const cityHint = c => { if(!c || c==="Outra" || norm(c)===norm(homeName())) return ""; const ci = cityInfo(c); return ci?.country ? `${c}, ${ci.country.split(",").pop().trim()}` : c; };
 const placeQ = (x, city) => { const base = x.place || x.txt; if(mpLinkInfo(base)) return base; const h = cityHint(city); return h && !norm(base).includes(norm(city)) ? `${base}, ${h}` : base; };
 const pin = q => `<a href="${esc(mapsSearch(q))}" target="_blank" rel="noopener" title="Abrir no Google Maps" onclick="event.stopPropagation()">📍</a>`;
+function normalizeAgendaWho(who){
+  const ppl = people();
+  if(!Array.isArray(who) || !who.length || ppl.length <= 1) return [];
+  const validIds = new Set(ppl.map(p => p.id));
+  const clean = [...new Set(who.filter(id => validIds.has(id)))];
+  if(!clean.length || clean.length >= ppl.length) return []; // todos -> sem marcação
+  return clean;
+}
+function agendaWhoNames(x){
+  const ids = normalizeAgendaWho(x?.who);
+  return ids.map(id => pName(id)).filter(Boolean);
+}
+function agendaWhoBadge(x){
+  const ids = normalizeAgendaWho(x?.who);
+  if(!ids.length) return "";
+  const names = ids.map(id => pName(id)).filter(Boolean);
+  const full = names.join(", ");
+  const short = names.length <= 3 ? full : `${names.slice(0,2).join(", ")} +${names.length - 2}`;
+  const dots = ids.slice(0,4).map(id => `<i style="background:${pColor(id)}"></i>`).join("");
+  return ` <span class="v291-who-tag" title="Somente: ${esc(full)}"><span class="v291-wdots" aria-hidden="true">${dots}</span><span>${esc(short)}</span></span>`;
+}
 function agendaHtml(d){
   const a = agOrder(d.agenda); if(!a.length) return "";
-  return `<div class="agenda">${a.map(x => `<div><span class="t ${x.t?"":"nt"}">${x.t?esc(x.t):"•"}</span>${esc(x.txt)}${pin(placeQ(x,d.city))}</div>`).join("")}</div>`;
+  return `<div class="agenda">${a.map(x => `<div><span class="t ${x.t?"":"nt"}">${x.t?esc(x.t):"•"}</span><span class="ag-tx">${esc(x.txt)}${agendaWhoBadge(x)}</span>${pin(placeQ(x,d.city))}</div>`).join("")}</div>`;
 }
 function dayRouteUrl(d){
   const a = agOrder(d.agenda);
@@ -764,10 +786,10 @@ function renderFocus(){
 }
 function focusProgHtml(d, isToday, i){
   const ag = agOrder(d.agenda), now = nowHM();
-  return `${ag.length ? `<div class="fc-ag">${ag.map(x => `<div class="v25-ag-row ${isToday && x.t && x.t < now ? "past" : ""}" data-agstop="${esc(x.txt)}"><span class="t">${x.t?esc(x.t):"•"}</span><span style="flex:1">${x.done?"✓ ":""}${esc(x.txt)}</span>${fnoLink(x.txt)}${pin(placeQ(x,d.city))}</div>`).join("")}</div>`
+  return `${ag.length ? `<div class="fc-ag">${ag.map(x => `<div class="v25-ag-row ${isToday && x.t && x.t < now ? "past" : ""}" data-agstop="${esc(x.txt)}"><span class="t">${x.t?esc(x.t):"•"}</span><span class="v291-ag-body">${x.done?"✓ ":""}${esc(x.txt)}${agendaWhoBadge(x)}</span>${fnoLink(x.txt)}${pin(placeQ(x,d.city))}</div>`).join("")}</div>`
       : `<div class="fc-empty">${d.detail ? esc(d.detail) : "Sem programação ainda."}</div>`}
     ${notesHtml(d.id,false)}
-    <div class="fc-btns">${ag.length ? `<button type="button" class="fc-btn sec v285-chk-link" data-go-checkup="${d.id}" title="Ir para Conferir o dia em Explorar">${ic("searchCheck")}Conferir o dia</button>` : ""}${docsOf(d.id).length ? `<button class="fc-btn sec" data-dclip="${d.id}" aria-label="Documentos do dia">${ic("clip")}${docsOf(d.id).length}</button>` : ""}<button class="fc-btn v25-edit-btn" data-open="${d.id}">${ic("pencil")}Editar</button></div>`;
+    <div class="fc-btns">${ag.length ? `<button type="button" class="fc-btn sec v285-chk-link" data-go-checkup="${d.id}" title="Executar conferência do dia (PRO)">${ic("searchCheck")}<span>Conferir o dia</span><span class="v22-pro-pill">PRO</span></button>` : ""}${docsOf(d.id).length ? `<button class="fc-btn sec" data-dclip="${d.id}" aria-label="Documentos do dia">${ic("clip")}${docsOf(d.id).length}</button>` : ""}<button class="fc-btn v25-edit-btn" data-open="${d.id}">${ic("pencil")}Editar</button></div>`;
 }
 // documentos com as pessoas — só no cartão do dia
 function focusDocsBlock(d){
@@ -813,7 +835,7 @@ function togglePanel(btn){
 Object.keys(PANELS).forEach(b => $("#"+b).addEventListener("click", () => togglePanel(b)));
 $$("[data-closepanel]").forEach(b => b.addEventListener("click", closePanels));
 const selLabel = (txt, ph) => txt ? `<span>${txt}</span>` : `<span class="ph">${ph}</span>`;
-let agEditPlace = "", agEditTip = null, agEditingId = null;
+let agEditPlace = "", agEditTip = null, agEditingId = null, agNewWho = [];
 function openEditor(id){
   editing = days.find(d => d.id===id);
   if(!editing) return;
@@ -824,7 +846,9 @@ function openEditor(id){
   $("#sSub").textContent = weekday(id) + (routeOf(editing) ? " • " + routeTxt(routeOf(editing)) : "");
   $("#sDetail").value = draft.detail || "";
   $("#sCityOther").value = cityNames().includes(draft.city) ? "" : draft.city;
-  $("#sNoteTxt").value = ""; $("#agT").value = ""; $("#agTxt").value = ""; $("#parkQ").value = ""; agEditPlace = ""; agEditTip = null; agEditingId = null;
+  $("#sNoteTxt").value = ""; $("#agT").value = ""; $("#agTxt").value = ""; $("#parkQ").value = ""; agEditPlace = ""; agEditTip = null; agEditingId = null; agNewWho = [];
+  if($("#agSplit")) $("#agSplit").checked = false;
+  drawAgNewWho();
   closePanels();
   drawEditor(); drawAgenda(); drawNotes(); resetDocForm(false); drawDocs();
   $("#sheet").scrollTop = 0;
@@ -842,7 +866,7 @@ function v29DraftFingerprint(){
     parks: [...(draft.parks || [])],
     from: draft.from || "",
     to: draft.to || "",
-    agenda: (draft.agenda || []).map(x => [x.id, x.t || "", x.txt || "", x.place || "", !!x.done]),
+    agenda: (draft.agenda || []).map(x => [x.id, x.t || "", x.txt || "", x.place || "", !!x.done, normalizeAgendaWho(x.who)]),
   });
 }
 closers.sheet = () => closeEditor(false);
@@ -903,7 +927,20 @@ function commitInlineAgendaEdit(){
   const nextTxt = (txtInp?.value || "").trim();
   const nextT = tInp?.value || "";
   if(!nextTxt){ txtInp?.focus(); return false; }
-  draft.agenda = (draft.agenda || []).map(x => x.id === agEditingId ? { ...x, t: nextT, txt: nextTxt } : x);
+  const splitChk = row.querySelector(".ag-ed-split");
+  let nextWho = [];
+  if(splitChk?.checked){
+    const sel = [...row.querySelectorAll("[data-agedwho].on")].map(b => b.dataset.agedwho);
+    if(!sel.length){ toast("Escolha quem vai nesta atividade ou desmarque a opção"); return false; }
+    nextWho = normalizeAgendaWho(sel);
+  }
+  draft.agenda = (draft.agenda || []).map(x => {
+    if(x.id !== agEditingId) return x;
+    const upd = { ...x, t: nextT, txt: nextTxt };
+    if(nextWho.length) upd.who = nextWho;
+    else delete upd.who;
+    return upd;
+  });
   agEditingId = null;
   return true;
 }
@@ -937,11 +974,22 @@ function drawAgenda(){
   const row = (x, isFree, idx, total) => {
     const isEd = agEditingId === x.id;
     if(isEd){
+      const curWho = normalizeAgendaWho(x.who);
+      const hasSplit = curWho.length > 0;
+      const ppl = people();
+      const splitHtml = ppl.length > 1 ? `
+        <div class="v291-ed-split">
+          <label class="v291-split-chk"><input type="checkbox" class="ag-ed-split" ${hasSplit ? "checked" : ""}> <span>Só parte do grupo</span></label>
+          <div class="v291-who-pick ${hasSplit ? "" : "hidden"}">
+            ${ppl.map(p => `<button type="button" class="opt ${(hasSplit ? curWho.includes(p.id) : p.id === meId()) ? "on" : ""}" style="--c:${p.color}" data-agedwho="${esc(p.id)}"><i style="background:${p.color}"></i>${esc(p.name)}</button>`).join("")}
+          </div>
+        </div>` : "";
       return `<div class="ag-row ${isFree?"free":"timed"} editing" data-ag="${esc(x.id)}">
         <div class="ag-ed-fields">
           <input type="time" class="ag-ed-t" value="${esc(x.t || "")}" aria-label="Horário">
           <input type="text" class="ag-ed-txt" value="${esc(x.txt || "")}" placeholder="Nome da atividade" aria-label="Atividade">
         </div>
+        ${splitHtml}
         <div class="ag-ed-acts">
           <div class="ag-ed-move">
             <button type="button" class="ag-mv" data-agmv="-1" ${idx === 0 ? "disabled" : ""} aria-label="Subir" title="Subir">↑</button>
@@ -959,7 +1007,7 @@ function drawAgenda(){
       <span class="hdl" title="Segure e arraste para ordenar" aria-label="Arraste para ordenar">⠿</span>
       <button type="button" class="ag-main" data-agedit title="Tocar para editar">
         <span class="t ${x.t?"":"nt"}">${x.t?esc(x.t):"s/ hora"}</span>
-        <span class="grow">${esc(x.txt)}</span>
+        <span class="grow">${esc(x.txt)}${agendaWhoBadge(x)}</span>
       </button>
       ${x.tip ? `<a class="src" href="${esc(x.url||"#")}" target="_blank" rel="noopener" title="Ver o reel de origem">dica</a>` : ""}
       ${pin(placeQ(x, draft.city))}
@@ -986,12 +1034,53 @@ function syncEditorConciergeBtns(){
     if(b) b.innerHTML = label;
   }
 }
+function drawAgNewWho(){
+  const wrap = $("#agSplitWrap"), chk = $("#agSplit"), box = $("#agWhoBox");
+  if(!wrap || !chk || !box) return;
+  const ppl = people();
+  const multi = ppl.length > 1;
+  wrap.classList.toggle("hidden", !multi);
+  if(!multi){ chk.checked = false; agNewWho = []; box.classList.add("hidden"); return; }
+  const on = chk.checked;
+  box.classList.toggle("hidden", !on);
+  if(on){
+    if(!agNewWho.length){
+      const me = meId();
+      agNewWho = me ? [me] : [ppl[0].id];
+    }
+    box.innerHTML = ppl.map(p => `<button type="button" class="opt ${agNewWho.includes(p.id) ? "on" : ""}" style="--c:${p.color}" data-agwho="${esc(p.id)}"><i style="background:${p.color}"></i>${esc(p.name)}</button>`).join("");
+  }
+}
+$("#agSplit")?.addEventListener("change", () => {
+  if(!$("#agSplit").checked) agNewWho = [];
+  drawAgNewWho();
+});
+$("#agWhoBox")?.addEventListener("click", e => {
+  const b = e.target.closest("[data-agwho]");
+  if(!b) return;
+  const id = b.dataset.agwho;
+  agNewWho = agNewWho.includes(id) ? agNewWho.filter(x => x !== id) : [...agNewWho, id];
+  drawAgNewWho();
+});
 function addAgenda(){
   const txt = $("#agTxt").value.trim(), t = $("#agT").value;
   if(!txt){ $("#agTxt").focus(); return; }
+  let who = [];
+  if($("#agSplit")?.checked){
+    if(!agNewWho.length){ toast("Escolha quem vai nesta atividade"); return; }
+    who = normalizeAgendaWho(agNewWho);
+  }
   if(agEditingId) commitInlineAgendaEdit();
-  draft.agenda = [...(draft.agenda||[]), { id:uid("h"), t, txt, ...(agEditPlace?{place:agEditPlace}:{}), ...(agEditTip||{}) }];
-  agEditPlace = ""; agEditTip = null; $("#agTxt").value = ""; $("#agT").value = "";
+  draft.agenda = [...(draft.agenda||[]), {
+    id:uid("h"), t, txt,
+    ...(agEditPlace?{place:agEditPlace}:{}),
+    ...(agEditTip||{}),
+    ...(who.length?{who}:{}),
+  }];
+  agEditPlace = ""; agEditTip = null; agNewWho = [];
+  $("#agTxt").value = ""; $("#agT").value = "";
+  if($("#agSplit")) $("#agSplit").checked = false;
+  drawAgNewWho();
   drawAgenda();
 }
 $("#agAdd").onclick = addAgenda;
@@ -1010,7 +1099,15 @@ $("#sAgenda").addEventListener("keydown", e => {
     drawAgenda();
   }
 });
+$("#sAgenda").addEventListener("change", e => {
+  if(e.target.matches(".ag-ed-split")){
+    const box = e.target.closest(".v291-ed-split")?.querySelector(".v291-who-pick");
+    if(box) box.classList.toggle("hidden", !e.target.checked);
+  }
+});
 $("#sAgenda").addEventListener("click", e => {
+  const wbtn = e.target.closest("[data-agedwho]");
+  if(wbtn){ wbtn.classList.toggle("on"); return; }
   const del = e.target.closest("[data-agdel]");
   if(del){
     const id = del.dataset.agdel;
@@ -6150,9 +6247,103 @@ function rowDetailLine(d){
   if(!(d.types || []).length && d.detail) return d.detail;
   return "";
 }
+let routeViewMode = (typeof localStorage !== "undefined" && localStorage.getItem("voya-route-view") === "cal") ? "cal" : "list";
+function syncRouteViewBar(visCount){
+  const bar = $("#routeViewBar");
+  if(!bar) return;
+  bar.classList.toggle("hidden", !days.length);
+  const lbl = $("#routeViewLbl");
+  if(lbl){
+    lbl.textContent = filter === "Todas"
+      ? `${days.length} dia${days.length>1?"s":""} no roteiro`
+      : `${visCount} dia${visCount>1?"s":""} em ${filter}`;
+  }
+  bar.querySelectorAll("[data-rview]").forEach(btn => {
+    const on = btn.dataset.rview === routeViewMode;
+    btn.classList.toggle("on", on);
+    btn.setAttribute("aria-selected", on ? "true" : "false");
+  });
+}
+function renderCalendarHtml(){
+  if(!days.length) return `<div class="empty-box">Nenhum dia ainda.</div>`;
+  const today = todayId();
+  const byId = new Map(days.map(d => [d.id, d]));
+  const months = new Map();
+  days.forEach(d => {
+    const ym = d.id.slice(0, 7);
+    if(!months.has(ym)) months.set(ym, []);
+    months.get(ym).push(d);
+  });
+  const MONTH_NAMES = ["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"];
+  const WDAYS = ["Dom","Seg","Ter","Qua","Qui","Sex","Sáb"];
+  const cities = [...new Set(days.map(d => d.city).filter(Boolean))];
+  const legend = cities.length > 1 ? `<div class="v291-cal-leg">${cities.map(c => {
+    const cp = typeof v17CityPastel === "function" ? v17CityPastel(c) : cityColor(c);
+    const dim = filter !== "Todas" && filter !== c;
+    return `<span class="v291-cal-litem ${dim ? "dim" : ""}" style="--cp:${cp}"><i></i>${esc(c)}</span>`;
+  }).join("")}</div>` : "";
+
+  const blocks = [...months.entries()].map(([ym, mDays]) => {
+    const [yr, mo] = ym.split("-").map(Number);
+    const firstDate = dt(mDays[0].id);
+    const lastDate = dt(mDays[mDays.length - 1].id);
+    const gridStart = new Date(firstDate);
+    gridStart.setDate(gridStart.getDate() - gridStart.getDay());
+    const gridEnd = new Date(lastDate);
+    gridEnd.setDate(gridEnd.getDate() + (6 - gridEnd.getDay()));
+
+    const cells = [];
+    for(const cur = new Date(gridStart); cur <= gridEnd; cur.setDate(cur.getDate() + 1)){
+      const y = cur.getFullYear(), m = cur.getMonth() + 1, dayNum = cur.getDate();
+      const id = `${y}-${String(m).padStart(2,"0")}-${String(dayNum).padStart(2,"0")}`;
+      const d = byId.get(id);
+      const inMonth = m === mo;
+      if(!d){
+        cells.push(`<div class="v291-cpad ${inMonth ? "" : "out"}" aria-hidden="true"><span>${dayNum}</span></div>`);
+        continue;
+      }
+      const cp = typeof v17CityPastel === "function" ? v17CityPastel(d.city) : cityColor(d.city);
+      const isToday = id === today;
+      const isFocus = id === focusDay;
+      const dim = filter !== "Todas" && d.city !== filter;
+      const parks = parkList(d);
+      const hasFlight = !!routeOf(d);
+      const agCount = (d.agenda || []).length;
+      const subLbl = parks.length ? parks[0].replace(/^Disney'?s\s+|^Universal'?s\s+/i, "") : (hasFlight ? "Voo" : (agCount ? `${agCount} ${agCount > 1 ? "itens" : "item"}` : ""));
+      cells.push(`<button type="button" class="v291-cday ${isToday ? "today" : ""} ${isFocus ? "on" : ""} ${dim ? "dim" : ""}" data-dsel="${id}" style="--cp:${cp}" aria-label="${esc(weekday(id))}, ${shortDate(id)} · ${esc(d.city)}">
+        <span class="v291-cnum"><b>${dayNum}</b>${isToday ? `<i class="v291-ctoday" title="Hoje"></i>` : (parks.length ? `<i class="v291-cpark" title="Parque"></i>` : (hasFlight ? `<i class="v291-cfly" title="Voo"></i>` : ""))}</span>
+        <span class="v291-ccity">${esc(d.city)}</span>
+        ${subLbl ? `<span class="v291-csub">${esc(subLbl)}</span>` : ""}
+      </button>`);
+    }
+    return `<section class="v291-cal-month">
+      <header class="v291-cal-head"><b>${MONTH_NAMES[mo - 1]}</b><span>${yr}</span></header>
+      <div class="v291-cal-wk">${WDAYS.map(w => `<span>${w}</span>`).join("")}</div>
+      <div class="v291-cal-grid">${cells.join("")}</div>
+    </section>`;
+  }).join("");
+
+  return `<div class="v291-cal-wrap">${legend}${blocks}</div>`;
+}
+$("#routeViewBar")?.addEventListener("click", e => {
+  const b = e.target.closest("[data-rview]");
+  if(!b) return;
+  const next = b.dataset.rview === "cal" ? "cal" : "list";
+  if(next === routeViewMode) return;
+  routeViewMode = next;
+  try { localStorage.setItem("voya-route-view", routeViewMode); } catch {}
+  if(typeof v17Haptic === "function") v17Haptic(10);
+  renderList();
+});
 function renderList121(){
   if(!trip) return;
   const today = todayId(), list = days.filter(d => filter==="Todas" || d.city===filter);
+  syncRouteViewBar(list.length);
+  if(routeViewMode === "cal"){
+    $("#list").innerHTML = renderCalendarHtml();
+    renderFocus();
+    return;
+  }
   const groups = []; list.forEach(d => { const g = groups[groups.length-1]; g && g.city===d.city ? g.days.push(d) : groups.push({ city:d.city, days:[d] }); });
   $("#list").innerHTML = groups.length ? groups.map(g => {
     const a = g.days[0].id, b = g.days[g.days.length-1].id, n = g.days.length;
@@ -6170,12 +6361,15 @@ function renderList121(){
 }
 renderList = function(){ renderList121(); clearTimeout(mpRT); mpRT = setTimeout(() => mpRender(false), 300); };
 function selectDay(id){
-  focusDay = id; focusTab = "prog"; renderList();
+  if(typeof v27SyncActiveDay === "function") v27SyncActiveDay(id);
+  else focusDay = id;
+  focusTab = "prog"; renderList();
   $("#focus").scrollIntoView({ behavior:"smooth", block:"start" });
 }
 $("#list").addEventListener("click", e => {
   const ed = e.target.closest("[data-edit]"); if(ed){ e.stopPropagation(); openEditor(ed.dataset.edit); return; }
   const cl = e.target.closest("[data-dclip]"); if(cl){ e.stopPropagation(); openDocsForDay(cl.dataset.dclip); return; }
+  const cday = e.target.closest("button[data-dsel]"); if(cday){ selectDay(cday.dataset.dsel); return; }
   if(e.target.closest("a,button")) return;
   const r = e.target.closest("[data-dsel]"); if(r) selectDay(r.dataset.dsel);
 });
@@ -6282,7 +6476,7 @@ ${rag28 || 'Sem conhecimento especializado recuperado.'}
 CONTEXTO
 ${ragResult281.diag.scope && !/\b(adicione|coloque|mude|altere|inclua|retire|exclua|reorganize|planeje|marque|transfira)\b/i.test(q) ? chatCtx().split("\n").filter(line=>!line.startsWith("DICAS SALVAS")&&!line.startsWith("CONTAS (já calculadas)")).join("\n") : chatCtx()}
 AGENDA PARA AÇÕES (IDs):
-${JSON.stringify(days.map(d=>({day:d.id,city:d.city,items:(d.agenda||[]).map(a=>({id:a.id,t:a.t,txt:a.txt,done:!!a.done}))})))}
+${JSON.stringify(days.map(d=>({day:d.id,city:d.city,items:(d.agenda||[]).map(a=>{const wn=agendaWhoNames(a);return {id:a.id,t:a.t,txt:a.txt,done:!!a.done,...(wn.length?{who:wn}:{})};})})))}
 ${hist ? "CONVERSA RECENTE\n" + hist + "\n" : ""}PERGUNTA
 ${q}`;
   let txt = "", lastErr = null;
@@ -6471,9 +6665,11 @@ function cgBoxRender(){
   const titleEl=$('#cgBoxTitle');
   if(titleEl) titleEl.textContent = isPark ? 'Park Strategist' : 'Concierge';
   const msgsEl=$('#cgBoxMsgs');
+  const ghostEl=$('#cgBoxGhost');
   const sessionMsgs = chatMsgs.slice(cgBoxSince);
+  const hasConv = sessionMsgs.length > 0 || chatBusy;
   if(msgsEl){
-    if(sessionMsgs.length || chatBusy){
+    if(hasConv){
       msgsEl.hidden = false;
       msgsEl.innerHTML = sessionMsgs.map(m => `<div class="cg-msg ${m.r}">${m.r==="u" ? esc(m.t) : mdLite(m.t)}${cxCard(m)}${rag281Badge(m)}</div>`).join("")
         + (chatBusy ? `<div class="cg-msg a"><span class="spin"></span>Pensando…</div>` : "");
@@ -6481,6 +6677,65 @@ function cgBoxRender(){
     } else {
       msgsEl.hidden = true;
       msgsEl.innerHTML = "";
+    }
+  }
+  if(ghostEl){
+    ghostEl.hidden = hasConv;
+    if(!hasConv){
+      const curD = days.find(x => x.id === focusDay) || days[0];
+      const cityLbl = curD?.city || (cityNames()[0] || "sua viagem");
+      const firstPark = days.flatMap(d => parkList(d))[0] || "";
+      const caps = [
+        {
+          ico: "edit",
+          cap: "Editar e mover o roteiro",
+          lead: "Peça:",
+          ex: `Adicione jantar às 19h30 em ${cityLbl} e reorganize o dia`,
+        },
+        {
+          ico: "searchCheck",
+          cap: "Conferir ritmo, horários e distâncias",
+          lead: "Pergunte:",
+          ex: `O dia ${curD ? shortDate(curD.id) + " em " + cityLbl : "de hoje"} está apertado ou sobra tempo?`,
+        },
+        firstPark ? {
+          ico: "ride",
+          cap: "Estratégia tática de parques",
+          lead: "Pergunte:",
+          ex: `Qual a melhor estratégia na abertura do ${firstPark} ou se chover?`,
+        } : {
+          ico: "compass",
+          cap: "Plano B e logística local",
+          lead: "Pergunte:",
+          ex: `Se chover em ${cityLbl}, o que fazer perto da nossa programação?`,
+        },
+        {
+          ico: "wallet",
+          cap: "Contas e saldos do grupo",
+          lead: "Pergunte:",
+          ex: "Quanto eu gastei até agora e qual é o meu saldo?",
+        },
+        {
+          ico: "spark",
+          cap: "Sugestões sob medida (texto ou áudio)",
+          lead: "Peça:",
+          ex: `Sugira um restaurante bom em ${cityLbl} perto da última parada`,
+        },
+      ];
+      ghostEl.innerHTML = `
+        <div class="cgb-ghost-k">O que você pode pedir ao Concierge</div>
+        <div class="cgb-ghost-list">
+          ${caps.map(c => `
+            <button type="button" class="cgb-ghost-item" data-cgg="${esc(c.ex)}">
+              <span class="cgb-ghost-ic" aria-hidden="true">${ic(c.ico)}</span>
+              <span class="cgb-ghost-tx">
+                <b>${esc(c.cap)}</b>
+                <em>${esc(c.lead)} “${esc(c.ex)}”</em>
+              </span>
+            </button>`).join("")}
+        </div>
+        <div class="cgb-ghost-hint">É só começar a digitar abaixo, mandar áudio ou tocar em uma ideia.</div>
+      `;
     }
   }
   const inp=$('#cgBoxIn'), sendBtn=$('#cgBoxSend'), micBtn=$('#cgBoxMic');
@@ -6511,6 +6766,7 @@ function cgBoxOpen(prefill = "", opts = {}){
     if(typeof prefill === 'string' && prefill){
       inp.value = prefill;
     }
+    $('#cgBoxGhost')?.classList.toggle('typing', !!inp.value.trim());
     if(!opts.autoVoice){
       setTimeout(() => {
         inp.focus();
@@ -6714,9 +6970,10 @@ async function cv27Transcribe(){
           <button type="button" class="cgb-close" id="cgBoxClose" aria-label="Fechar">✕</button>
         </div>
       </header>
+      <div class="cgb-ghost" id="cgBoxGhost" aria-label="Exemplos do que pedir ao Concierge"></div>
       <div class="cgb-msgs" id="cgBoxMsgs" aria-live="polite" hidden></div>
       <form class="cgb-form" id="cgBoxForm">
-        <input type="text" id="cgBoxIn" maxlength="1000" autocomplete="off" placeholder="Pergunte algo ao Concierge…" aria-label="Mensagem ao Concierge">
+        <input type="text" id="cgBoxIn" maxlength="1000" autocomplete="off" placeholder="Digite sua pergunta ou toque no microfone…" aria-label="Mensagem ao Concierge">
         <button type="button" class="cgb-mic" id="cgBoxMic" aria-label="Gravar áudio" title="Gravar áudio">${ic('mic')}</button>
         <button type="submit" class="cgb-send" id="cgBoxSend" aria-label="Enviar" title="Enviar">${ic('send')}</button>
       </form>
@@ -6741,7 +6998,22 @@ async function cv27Transcribe(){
     const v=(inp?.value || '').trim();
     if(!v) return;
     inp.value='';
+    $('#cgBoxGhost')?.classList.remove('typing');
     chatAsk(v);
+  });
+  $('#cgBoxGhost').addEventListener('click', e => {
+    const b = e.target.closest('[data-cgg]');
+    if(!b) return;
+    const inp = $('#cgBoxIn');
+    if(inp){
+      inp.value = b.dataset.cgg;
+      inp.focus();
+      inp.setSelectionRange(inp.value.length, inp.value.length);
+      $('#cgBoxGhost')?.classList.add('typing');
+    }
+  });
+  $('#cgBoxIn').addEventListener('input', e => {
+    $('#cgBoxGhost')?.classList.toggle('typing', !!e.target.value.trim());
   });
   $('#cgBoxMsgs').addEventListener('click', e => {
     if(typeof cxHandleClick === 'function') cxHandleClick(e);
@@ -7870,6 +8142,7 @@ function v21DrawLiveView() {
     onEditDay: dayId => openEditor(dayId),
     onOpenContas: () => showTab("Contas"),
     onOpenRoteiro: () => showTab("Roteiro"),
+    whoBadge: agendaWhoBadge,
   });
 }
 
@@ -7935,15 +8208,11 @@ $("#focus")?.addEventListener("click", e => {
   if (goChk) {
     v17Haptic(12);
     const tidDay = goChk.dataset.goCheckup || focusDay;
+    const d = days.find(x => x.id === tidDay) || days[0];
     focusTab = "perto";
-    v285HighlightCheckupDay = tidDay;
+    v285HighlightCheckupDay = null;
     renderFocus();
-    setTimeout(() => {
-      if (v285HighlightCheckupDay === tidDay) {
-        v285HighlightCheckupDay = null;
-        $("#focus [data-hub='checkup']")?.classList.remove("v285-pulse");
-      }
-    }, 2400);
+    if (d) cgBoxRunCheckup(d, false);
     return;
   }
 
@@ -8583,7 +8852,10 @@ function v285CheckupPrompt(d) {
   const w = weather[norm(d.city)]?.[d.id];
   const r = routeOf(d);
   const parks = parkList(d);
-  const agendaLines = ag.map((x, idx) => `${idx + 1}. ${x.t || "sem horário"} — ${x.txt}${x.place && x.place !== x.txt ? ` (local: ${x.place})` : ""}`).join("\n");
+  const agendaLines = ag.map((x, idx) => {
+    const wn = agendaWhoNames(x);
+    return `${idx + 1}. ${x.t || "sem horário"} — ${x.txt}${wn.length ? ` [somente: ${wn.join(", ")}]` : ""}${x.place && x.place !== x.txt ? ` (local: ${x.place})` : ""}`;
+  }).join("\n");
   const wxLine = w
     ? `${Math.round(w.max)}°C / ${Math.round(w.min)}°C, chuva ${w.rain}% (${w.kind === "prev" ? "previsão" : "média histórica"})${w.sunset ? `, pôr do sol às ${w.sunset}` : ""}`
     : "sem dados de clima";

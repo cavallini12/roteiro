@@ -5992,3 +5992,445 @@ body.voya-walking-mode .toast {
   background: var(--soft);
   color: var(--ink);
 }
+
+
+/* =========================================================
+   VOYA v29.1.0 — SUBGRUPOS NA AGENDA + CALENDÁRIO NO ROTEIRO
+                  + CHATBOX CONCIERGE AMPLIADO + CONFERIR PRO
+   ========================================================= */
+
+/* 1. Subgrupos na programação (exibe só quando marcado) */
+.v291-split-wrap {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: var(--soft);
+  border: 1px solid var(--line);
+}
+.v291-ed-split {
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: var(--soft);
+  border: 1px solid var(--line);
+}
+.v291-split-chk {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text2);
+  cursor: pointer;
+  user-select: none;
+}
+.v291-split-chk input {
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  accent-color: var(--blue);
+}
+.v291-who-pick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.v291-who-pick .opt {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 5px 11px;
+  font-size: 12.5px;
+}
+.v291-who-pick .opt i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+}
+.v291-ag-body,
+.agenda .ag-tx {
+  flex: 1;
+  min-width: 0;
+}
+.v291-who-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: 6px;
+  padding: 1px 8px 1px 6px;
+  border-radius: 999px;
+  background: var(--soft2);
+  border: 1px solid var(--line);
+  color: var(--text2);
+  font-size: 11.5px;
+  font-weight: 700;
+  vertical-align: middle;
+  line-height: 1.45;
+  white-space: nowrap;
+}
+.v291-wdots {
+  display: inline-flex;
+  align-items: center;
+}
+.v291-wdots i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  border: 1.5px solid var(--card);
+  margin-left: -2px;
+}
+.v291-wdots i:first-child {
+  margin-left: 0;
+}
+
+/* 2. Alternador Lista | Calendário + Grade Mensal em Pastel da Cidade */
+.v291-rbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 2px 0 10px;
+}
+.v291-rbar-lbl {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.v291-rseg {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 13px;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  gap: 2px;
+}
+.v291-rseg button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 36px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background .16s ease, color .16s ease;
+}
+.v291-rseg button svg.ic {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 auto;
+}
+.v291-rseg button.on {
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: 0 1px 4px rgba(15, 23, 42, .10);
+}
+[data-theme="dark"] .v291-rseg button.on {
+  background: var(--soft2);
+  color: #f8fafc;
+}
+
+.v291-cal-wrap {
+  display: grid;
+  gap: 14px;
+}
+.v291-cal-leg {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 2px 2px 0;
+}
+.v291-cal-litem {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text2);
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--cp, var(--blue)) 14%, var(--card));
+  border: 1px solid color-mix(in srgb, var(--cp, var(--blue)) 32%, var(--line));
+}
+.v291-cal-litem.dim {
+  opacity: .42;
+}
+.v291-cal-litem i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--cp, var(--blue));
+}
+
+.v291-cal-month {
+  padding: 12px 10px;
+  border-radius: 20px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+}
+.v291-cal-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 0 4px 10px;
+}
+.v291-cal-head b {
+  font-size: 15.5px;
+  font-weight: 800;
+  color: var(--ink);
+  letter-spacing: -.015em;
+}
+.v291-cal-head span {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.v291-cal-wk {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  margin-bottom: 6px;
+}
+.v291-cal-wk span {
+  text-align: center;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: .04em;
+}
+.v291-cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 5px;
+}
+.v291-cpad {
+  min-height: 66px;
+  padding: 6px 4px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--soft) 55%, transparent);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.v291-cpad span {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--faint);
+  opacity: .55;
+}
+.v291-cpad.out span {
+  opacity: .32;
+}
+.v291-cday {
+  min-height: 66px;
+  padding: 6px 5px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--cp, var(--blue)) 36%, var(--line));
+  background: linear-gradient(155deg,
+    color-mix(in srgb, var(--cp, var(--blue)) 22%, var(--card)) 0%,
+    color-mix(in srgb, var(--cp, var(--blue)) 11%, var(--card)) 100%);
+  color: var(--ink);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 2px;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  transition: transform .12s ease, box-shadow .16s ease, opacity .16s ease;
+}
+[data-theme="dark"] .v291-cday {
+  background: linear-gradient(155deg,
+    color-mix(in srgb, var(--cp, #818cf8) 28%, #101b33) 0%,
+    color-mix(in srgb, var(--cp, #818cf8) 14%, #0d162a) 100%);
+  border-color: color-mix(in srgb, var(--cp, #818cf8) 46%, rgba(255, 255, 255, .14));
+  color: #f8fafc;
+}
+.v291-cday.dim {
+  opacity: .34;
+}
+.v291-cday.today {
+  box-shadow: 0 0 0 2px #f59e0b;
+}
+.v291-cday.on {
+  box-shadow: 0 0 0 2.5px var(--blue);
+}
+.v291-cnum {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px;
+}
+.v291-cnum b {
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+.v291-ctoday,
+.v291-cpark,
+.v291-cfly {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+}
+.v291-ctoday { background: #f59e0b; }
+.v291-cpark  { background: #8b5cf6; }
+.v291-cfly   { background: #2563eb; }
+.v291-ccity {
+  font-size: 10.5px;
+  font-weight: 800;
+  line-height: 1.18;
+  color: var(--ink);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-word;
+  width: 100%;
+}
+[data-theme="dark"] .v291-ccity {
+  color: #f1f5ff;
+}
+.v291-csub {
+  margin-top: auto;
+  font-size: 9.5px;
+  font-weight: 700;
+  color: var(--text2);
+  opacity: .85;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+/* 3. Chatbox do Concierge ampliado + Guia sombreado das 5 melhores capacidades */
+.cgb-box {
+  width: min(468px, 100%) !important;
+  min-height: min(54dvh, 450px);
+  max-height: min(86dvh, 690px) !important;
+  padding: 15px 16px 16px !important;
+  gap: 12px !important;
+}
+.cgb-msgs {
+  flex: 1 1 auto;
+  max-height: none !important;
+  min-height: 0;
+}
+.cgb-form input {
+  min-height: 46px !important;
+  font-size: 14.5px !important;
+}
+.cgb-ghost {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  padding: 6px 2px 2px;
+  overflow-y: auto;
+  transition: opacity .18s ease;
+}
+.cgb-ghost[hidden] {
+  display: none !important;
+}
+.cgb-ghost.typing {
+  opacity: .42;
+}
+.cgb-ghost-k {
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  opacity: .82;
+  padding: 0 4px;
+}
+.cgb-ghost-list {
+  display: grid;
+  gap: 6px;
+}
+.cgb-ghost-item {
+  width: 100%;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 9px 11px;
+  border-radius: 13px;
+  border: 1px dashed color-mix(in srgb, var(--line) 90%, var(--muted));
+  background: color-mix(in srgb, var(--soft) 58%, transparent);
+  color: var(--text2);
+  text-align: left;
+  cursor: pointer;
+  transition: background .15s ease, border-color .15s ease, opacity .15s ease;
+}
+.cgb-ghost-item:hover,
+.cgb-ghost-item:focus-visible {
+  background: color-mix(in srgb, var(--blue) 9%, var(--soft));
+  border-color: color-mix(in srgb, var(--blue) 38%, var(--line));
+}
+[data-theme="dark"] .cgb-ghost-item {
+  background: rgba(255, 255, 255, .035);
+  border-color: rgba(148, 178, 224, .22);
+}
+.cgb-ghost-ic {
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--blue) 12%, var(--card));
+  color: var(--blue);
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  margin-top: 1px;
+}
+.cgb-ghost-ic svg.ic {
+  width: 15px;
+  height: 15px;
+}
+.cgb-ghost-tx {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.cgb-ghost-tx b {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--ink);
+  opacity: .84;
+  line-height: 1.25;
+}
+.cgb-ghost-tx em {
+  font-style: normal;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+  opacity: .86;
+  line-height: 1.35;
+}
+.cgb-ghost-hint {
+  font-size: 11.5px;
+  color: var(--muted);
+  opacity: .75;
+  text-align: center;
+  padding-top: 2px;
+}
+
+/* 4. Selo PRO compacto no botão Conferir o dia em Programação */
+#focus .fc-btns .fc-btn.v285-chk-link .v22-pro-pill {
+  margin-left: 2px;
+  font-size: 9.5px;
+  padding: 2px 6px;
+}
