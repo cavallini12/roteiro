@@ -13,10 +13,10 @@ import { mountDayTransitCard, selectDayTransitStop } from "./js/transit-card.js"
 import { renderExploreHubHtml } from "./js/explore-hub.js";
 import { renderCityLive } from "./js/city-live.js";
 import { getGoogleMapsKey, saveGoogleMapsKeyLocal, ensureGoogleMap, renderGoogleMapData, panGoogleMapTo, setGoogleMapDark, destroyGoogleMap, isGoogleMapsActive } from "./js/gmaps-view.js";
-import { renderTrendsPanel } from "./js/trends-feed.js";
+import { renderTrendsPanel, cityToDestSlug } from "./js/trends-feed.js";
 import { createOnboardingTour } from "./js/onboarding-tour.js";
 import { initInstagramClipboardWatcher, extractInstagramUrl, getClipboardPermState } from "./js/ig-clipboard.js";
-const APP_VERSION = "29.1.0";
+const APP_VERSION = "29.2.0";
 const FIREBASE_CONFIG = {
   apiKey: "AIzaSyAWgv7yMRXnpURGJ-m6kpI-iajEYYdvD90",
   authDomain: "roteiro-eua.firebaseapp.com",
@@ -3912,7 +3912,7 @@ Se não houver nenhuma dica de lugar, devolva "dicas": [].`;
     if(!openSheets.has("tipMurSheet") && tid===tripId) toast(`Dica pronta: ${places.length} lugar(es) — veja em Dicas salvas`);
     if(t.url && isIgUrl(t.url) && user?.getIdToken){
       const cityVal = fixCity(j.cidade || places[0]?.cidade || "");
-      const destSlug = /orlando|kissimmee/i.test(cityVal) ? "orlando" : /nova york|new york/i.test(cityVal) ? "nova-york" : /paris/i.test(cityVal) ? "paris" : "";
+      const destSlug = cityToDestSlug(cityVal);
       if(destSlug){
         user.getIdToken().then(tok => fetch("https://voya-travel-rag-dev.cuiatec.workers.dev/trends/reel-signal", {
           method: "POST",
@@ -5406,7 +5406,7 @@ renderTrips = function(){
 async function trashTrip(tid){
   const t = trips.find(x => x.id===tid) || trip; if(!t || t.owner!==user.uid || !online()) return false;
   if(!await askConfirm({ title:`Excluir "${t.name}"?`, text:`A viagem vai para a lixeira e some para todos. Você pode restaurá-la em até ${TRASH_DAYS} dias.`, ok:"Mover para a lixeira", danger:true })) return false;
-  try{ await fs.updateDoc(fs.doc(db, "trips", tid), { deletedAt:Date.now(), deletedBy:user.uid }); toast("Viagem na lixeira — dá para restaurar"); }
+  try{ await fs.updateDoc(fs.doc(db, "trips", tid), { deletedAt:Date.now(), deletedBy:user.uid }); v292UnregisterTripDestinations(tid); toast("Viagem na lixeira — dá para restaurar"); }
   catch(err){ toast("Erro: " + (err.code || err.message)); return false; }
   if(localStorage.getItem("lastTrip")===tid) localStorage.removeItem("lastTrip");
   return true;
@@ -9127,6 +9127,112 @@ closeTrip = function() {
   clearTimeout(v288TourTimer);
   voyaTour.stop(false);
   return v288CloseTripBase();
+};
+
+/* =========================================================
+   v29.2.0 — AUTO-REGISTRO DE DESTINOS PARA O RADAR "EM ALTA" (MUSE)
+   - Envia de forma silenciosa e deduplicada as cidades de viagens ativas/futuras
+     para POST /trends/register-destinations no Worker (v34.0.0)
+   - Assim o Muse descobre novas cidades (ex.: Miami, Paris, Lisboa) sozinho às 7h
+   ========================================================= */
+const V292_DEST_REGISTER_URL = "https://voya-travel-rag-dev.cuiatec.workers.dev/trends/register-destinations";
+let v292DestSyncTimer = 0;
+
+function v292CollectTripCities(tripObj, daysArr = []) {
+  if (!tripObj || tripObj.deletedAt) return [];
+  const today = todayId();
+  if (tripObj.end && tripObj.end < today) return [];
+
+  const homeNorm = norm(tripObj.home || "");
+  const map = new Map(); // slug -> { name, to, verified }
+
+  for (const c of (tripObj.cities || [])) {
+    const nm = String(c?.name || "").trim();
+    if (!nm || norm(nm) === "outra") continue;
+    const sl = cityToDestSlug(nm);
+    if (!sl) continue;
+    const to = c?.to || tripObj.end || "";
+    const verified = Boolean(c?.lat != null || c?.lon != null || c?.country);
+    const cur = map.get(sl);
+    if (!cur) map.set(sl, { name: nm, to, verified });
+    else {
+      if (to && (!cur.to || to > cur.to)) cur.to = to;
+      if (verified) cur.verified = true;
+    }
+  }
+
+  for (const d of (daysArr || [])) {
+    const nm = String(d?.city || "").trim();
+    if (!nm || norm(nm) === "outra") continue;
+    if (homeNorm && norm(nm) === homeNorm && !(tripObj.cities || []).some(c => norm(c?.name) === homeNorm)) continue;
+    const sl = cityToDestSlug(nm);
+    if (!sl) continue;
+    const ci = (tripObj.cities || []).find(c => cityToDestSlug(c?.name) === sl);
+    const verified = Boolean(ci?.lat != null || ci?.lon != null || ci?.country || CITY_EMOJI[norm(nm)]);
+    const cur = map.get(sl);
+    if (!cur) map.set(sl, { name: nm, to: d.id || tripObj.end || "", verified });
+    else {
+      if (d.id && (!cur.to || d.id > cur.to)) cur.to = d.id;
+      if (verified) cur.verified = true;
+    }
+  }
+
+  return [...map.values()].filter(c => !c.to || c.to >= today).slice(0, 12);
+}
+
+async function v292SyncTripDestinations(tripObj = trip, daysArr = days, force = false) {
+  if (!navigator.onLine || !user?.getIdToken || !tripObj?.id) return;
+  const tid = tripObj.id;
+  const cities = v292CollectTripCities(tripObj, daysArr);
+  const payload = { tripId: tid, home: tripObj.home || "Brasil", cities };
+  const fp = JSON.stringify(payload);
+  const cacheKey = `v292-dest-sync-${user.uid}-${tid}`;
+  if (!force) {
+    try {
+      if (sessionStorage.getItem(cacheKey) === fp) return;
+    } catch {}
+  }
+  try {
+    const tok = await user.getIdToken();
+    const res = await fetch(V292_DEST_REGISTER_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + tok },
+      body: fp,
+    });
+    if (res.ok) {
+      try { sessionStorage.setItem(cacheKey, fp); } catch {}
+    }
+  } catch {}
+}
+
+function v292ScheduleDestSync(delay = 1400) {
+  clearTimeout(v292DestSyncTimer);
+  if (!trip?.id || !days.length) return;
+  v292DestSyncTimer = setTimeout(() => {
+    v292SyncTripDestinations(trip, days, false);
+  }, delay);
+}
+
+async function v292UnregisterTripDestinations(tid) {
+  if (!navigator.onLine || !user?.getIdToken || !tid) return;
+  try {
+    sessionStorage.removeItem(`v292-dest-sync-${user.uid}-${tid}`);
+  } catch {}
+  try {
+    const tok = await user.getIdToken();
+    await fetch(V292_DEST_REGISTER_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + tok },
+      body: JSON.stringify({ tripId: tid, cities: [] }),
+    });
+  } catch {}
+}
+
+const v292RenderAllBase = renderAll;
+renderAll = function() {
+  const res = v292RenderAllBase();
+  if (trip?.id && days.length) v292ScheduleDestSync(1500);
+  return res;
 };
 
 boot();
