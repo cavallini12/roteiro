@@ -17,7 +17,8 @@ import { renderTrendsPanel, cityToDestSlug } from "./js/trends-feed.js";
 import { createOnboardingTour } from "./js/onboarding-tour.js";
 import { initInstagramClipboardWatcher, extractInstagramUrl, getClipboardPermState } from "./js/ig-clipboard.js";
 import { openFlightLiveModal, getCachedFlightStatus } from "./js/flight-monitor.js";
-const APP_VERSION = "31.6.0";
+import { cleanPlaceForGeo, buildGeoCandidates, resolveBatchWithPhoton, fetchDayMultiRoute, fmtDistPt, fmtDurPt } from "./js/day-route.js";
+const APP_VERSION = "31.7.0";
 const FIREBASE_CONFIG = {
   apiKey: "AIzaSyAWgv7yMRXnpURGJ-m6kpI-iajEYYdvD90",
   authDomain: "roteiro-eua.firebaseapp.com",
@@ -5835,7 +5836,15 @@ const mp = { map:null, loading:null, day:null, geo:{}, geoSub:null, cur:[], mark
   ["viewDocs","viewListas"].forEach(id => $("#"+id).insertAdjacentHTML("afterbegin", seg("Docs", [["Docs","Documentos"],["Listas","Listas"]])));
   ["viewContas","viewGift"].forEach(id => $("#"+id).insertAdjacentHTML("afterbegin", seg("Contas", [["Contas","Despesas"],["Gift","Gift cards"]])));
   const v = document.createElement("div"); v.id = "viewMapa"; v.className = "hidden";
-  v.innerHTML = `<div class="v316-mp-top"><button type="button" class="v316-mp-back" id="v316MpBack">${ic("chevl")}<span>Voltar</span></button><b class="v316-mp-ttl">Mapa de deslocamento</b></div>
+  v.innerHTML = `<div class="v316-mp-top">
+      <button type="button" class="v316-mp-back" id="v316MpBack">${ic("chevl")}<span>Voltar</span></button>
+      <b class="v316-mp-ttl">Rota do dia</b>
+      <div class="v317-mp-modes" id="v317MpModes" role="tablist" aria-label="Modo de deslocamento">
+        <button type="button" class="on" data-mpmode="WALK" role="tab" aria-selected="true">A pé</button>
+        <button type="button" data-mpmode="DRIVE" role="tab" aria-selected="false">Carro</button>
+      </div>
+    </div>
+    <div class="v317-mp-sum hidden" id="v317MpSum" aria-live="polite"></div>
     <div class="mp-map" id="mpMap"><div class="mp-msg" id="mpMsg">Carregando o mapa…</div></div>
     <div class="mp-grip" id="mpGrip" role="separator" aria-label="Arraste para ajustar a altura do mapa"><i></i></div>
     <div class="mp-days" id="mpDays"></div><div id="mpList" aria-live="polite"></div>`;
@@ -5875,9 +5884,9 @@ function mpLinkInfo(v){
  const path=decodeURIComponent(u.pathname), full=decodeURIComponent(u.href), m=full.match(/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/), q=u.searchParams.get('query')||u.searchParams.get('q')||u.searchParams.get('destination')||'', label=path.match(/\/place\/([^/]+)/)?.[1]?.replace(/\+/g,' ')||q, center=path.match(/@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/);
  return {url:raw,label,coords:(m&&pair(m[1]+','+m[2]))||pair(q)||(!label&&center&&pair(center[1]+','+center[2]))||null};}catch{return null;}
 }
-function mpCleanName(t){return String(t||'').trim().replace(/^(?:almo[çc]o|jantar|caf[ée](?: da manh[ãa])?|lanche|entrada|visita|passeio|compras|check-?in|check-?out)\s*(?:[:—–-]\s*|\b(?:no|na|em|ao|à|at)\s+)/i,'').trim();}
+function mpCleanName(t){ return cleanPlaceForGeo(t); }
 function mpQuery(x,d){
- if(/^voo\b/i.test(x.txt||''))return '';
+ if(isFlightAgendaItem(x))return '';
  const raw=String(x.place||'').trim(), link=mpLinkInfo(raw);
  if(link?.coords)return `${link.coords.lat},${link.coords.lon}`;
  let base=link?(link.label||mpCleanName(x.txt)):(raw||mpCleanName(x.txt));
@@ -5891,7 +5900,7 @@ function mpStops(d){
   const out = []; let n = 0;
   parkList(d).forEach(p => out.push({ kind:"park", label:p, q:placeQ({ place:p, txt:p }, d.city), d }));
   agOrder(d.agenda).forEach(x => out.push({ kind:"item", x, label:x.txt, t:x.t, q:mpQuery(x, d), d }));
-  out.forEach(s => { s.key = s.q ? mpKey(s.q) : ""; s.g = s.key ? mp.geo[s.key] : null; const direct=mpLinkInfo(s.q)?.coords; if(direct&&!s.g?.manual)s.g={lat:+direct.lat,lon:+direct.lon,name:"Coordenadas do link",src:"link"}; if(!s.g?.manual && s.g?.lat==null){const hit=mpParkCache.get(tripId+":"+s.key);if(hit)s.g=hit;} s.ll = s.g && s.g.lat!=null ? [s.g.lon, s.g.lat] : null; });
+  out.forEach(s => { s.key = s.q ? mpKey(s.q) : ""; s.g = s.key ? mp.geo[s.key] : null; const direct=mpLinkInfo(s.q)?.coords; if(direct&&!s.g?.manual)s.g={lat:+direct.lat,lon:+direct.lon,name:"Coordenadas do link",src:"link"}; if(!s.g?.manual && s.g?.lat==null){const hit=mpParkCache.get(tripId+":"+s.key) || mpPhotonCache.get(tripId+":"+s.key);if(hit)s.g=hit;} s.ll = s.g && s.g.lat!=null ? [s.g.lon, s.g.lat] : null; });
   out.forEach(s => { if(s.kind==="item" && s.ll) s.n = ++n; });
   return out;
 }
@@ -5910,11 +5919,17 @@ function mpWatchGeo(){
   }, err => console.warn("geo", err)));
 }
 const ct120 = closeTrip;
-closeTrip = function(){ ct120(); mp.geoSub = null; mp.geo = {}; mp.day = null; mp.adjust = null; mp.pend.clear(); mp.queue=[]; };
-// v13.25: park catalog via the existing ThemeParks integration; no bulk public geocoding.
+closeTrip = function(){ ct120(); mp.geoSub = null; mp.geo = {}; mp.day = null; mp.adjust = null; mp.pend.clear(); mp.queue=[]; mpPhotonCache.clear(); mpPhotonPending.clear(); mpDayRoute = null; };
+// v31.7.0: Parques via ThemeParks + Pontos de cidade via Photon (Worker /geo/resolve + cache compartilhado)
 const mpParkCache = new Map();
 const mpParkPending = new Set();
 const mpParkErrors = new Map();
+const mpPhotonCache = new Map();
+const mpPhotonPending = new Set();
+let mpRouteMode = "WALK"; // WALK | DRIVE
+let mpDayRoute = null;    // { dayId, mode, isReal, coordinates, legs, totalDistanceM, totalDurationS, stopCount }
+let mpRouteSeq = 0;
+
 function mpParkAlias(value){
  const n=norm(mpCleanName(value)).replace(/[^a-z0-9 ]/g,'').trim();
  return n.replace(/^(disney|universal)\s+/,'').replace(/\s+park$/,'').replace(/\s+florida$/,'');
@@ -5931,27 +5946,72 @@ async function mpParkLookup(s){
  if(lat==null||lon==null||!Number.isFinite(+lat)||!Number.isFinite(+lon)||Math.abs(lat)>90||Math.abs(lon)>180)return null;
  return {lat:+lat,lon:+lon,name:park.name,src:'themeparks',rev:25,at:Date.now()};
 }
-function mpQueue(stops){
- if(!navigator.onLine)return;
+function mpQueue(stops, dayObj){
+ if(!navigator.onLine || !tripId)return;
+ const tid = tripId;
+ const photonBatch = [];
  for(const s of stops){
- if(!s.key||s.ll||!(s.kind==='park'||Object.keys(LEGACY).some(k=>mpParkAlias(k)===mpParkAlias(s.label))))continue;
- const tid=tripId, key=tid+':'+s.key;
- if(mpParkPending.has(key)||mpParkCache.has(key)||Date.now()-(mpParkErrors.get(key)||0)<60000)continue;
- mpParkPending.add(key);
- mpParkLookup(s).then(hit=>{mpParkCache.set(key,hit);}).catch(err=>{mpParkErrors.set(key,Date.now());console.warn('Mapa: consulta de parque',err);}).finally(()=>{mpParkPending.delete(key);if(tripId===tid)mpRender(!mp.cur.some(x=>x.ll));});
+   if(!s.key || s.ll) continue;
+   if(s.g?.none) continue;
+   const cacheKey = tid + ":" + s.key;
+   const isParkStop = s.kind === "park" || Object.keys(LEGACY).some(k => mpParkAlias(k) === mpParkAlias(s.label));
+   if(isParkStop){
+     if(mpParkPending.has(cacheKey) || mpParkCache.has(cacheKey) || Date.now() - (mpParkErrors.get(cacheKey) || 0) < 60000) continue;
+     mpParkPending.add(cacheKey);
+     mpParkLookup(s).then(hit => {
+       if(hit){
+         mpParkCache.set(cacheKey, hit);
+         fs.setDoc(fs.doc(db, "trips", tid, "geo", s.key), { q: s.q, ...hit }, { merge: true }).catch(() => {});
+       }
+     }).catch(err => {
+       mpParkErrors.set(cacheKey, Date.now());
+       console.warn("Mapa: consulta de parque", err);
+     }).finally(() => {
+       mpParkPending.delete(cacheKey);
+       if(tripId === tid) mpRender(true);
+     });
+     continue;
+   }
+   if(mpPhotonPending.has(cacheKey) || mpPhotonCache.has(cacheKey)) continue;
+   const cands = buildGeoCandidates(s, dayObj?.city || s.d?.city || "");
+   if(!cands.length) continue;
+   mpPhotonPending.add(cacheKey);
+   photonBatch.push({ key: s.key, cacheKey, q: s.q, candidates: cands });
  }
+
+ if(!photonBatch.length) return;
+ const cityName = dayObj?.city || stops[0]?.d?.city || "";
+ const ci = cityInfo(cityName);
+ const bias = (ci && Number.isFinite(ci.lat) && Number.isFinite(ci.lon)) ? { lat: ci.lat, lon: ci.lon } : null;
+
+ resolveBatchWithPhoton({
+   city: cityName,
+   bias,
+   queries: photonBatch.map(x => ({ key: x.key, candidates: x.candidates })),
+   getToken: user?.getIdToken ? () => user.getIdToken() : null,
+ }).then(resMap => {
+   for(const item of photonBatch){
+     const hit = resMap?.[item.key];
+     if(hit && Number.isFinite(hit.lat) && Number.isFinite(hit.lon)){
+       const rec = { q: item.q, lat: hit.lat, lon: hit.lon, name: hit.name || "", src: "photon", at: Date.now() };
+       mpPhotonCache.set(item.cacheKey, rec);
+       fs.setDoc(fs.doc(db, "trips", tid, "geo", item.key), rec, { merge: true }).catch(() => {});
+     } else {
+       mpPhotonCache.set(item.cacheKey, { none: true, src: "photon", at: Date.now() });
+     }
+   }
+ }).catch(err => {
+   console.warn("Mapa/Photon:", err);
+ }).finally(() => {
+   for(const item of photonBatch) mpPhotonPending.delete(item.cacheKey);
+   if(tripId === tid) mpRender(true);
+ });
 }
 function mpRetry(i){
  const s=mp.cur[i];if(!s?.key)return;
- const key=tripId+':'+s.key;mpParkCache.delete(key);mpParkErrors.delete(key);mpRender(false);
-}
-function mpEnterCoords(i){
- const s=mp.cur[i];if(!s?.key)return;
- const val=prompt('Cole as coordenadas (latitude, longitude) ou um link completo do Google Maps com coordenadas:', '');
- if(val===null)return;
- const coords=mpLinkInfo(val)?.coords;
- if(!coords)return toast('Coordenadas ausentes ou invalidas. No Google Maps, copie a latitude e longitude do local.');
- const tid=tripId;fs.setDoc(fs.doc(db,'trips',tid,'geo',s.key),{q:s.q,lat:+coords.lat,lon:+coords.lon,manual:true,src:'manual',by:meId(),at:Date.now()}).then(()=>toast('Local ajustado para todos')).catch(err=>toast('Erro: '+(err.code||err.message)));
+ const key=tripId+':'+s.key;
+ mpParkCache.delete(key); mpParkErrors.delete(key); mpPhotonCache.delete(key);
+ mpRender(false);
 }
 /* ---------- MapLibre ---------- */
 function mpLoadLib(){
@@ -5987,12 +6047,32 @@ new MutationObserver(() => { if(mp.map && mp.styleUrl!==mpStyle()){ mp.styleUrl 
   .observe(document.documentElement, { attributes:true, attributeFilter:["data-theme"] });
 function mpLines(){
   const m = mp.map; if(!m || !m.isStyleLoaded?.()) return;
-  const data = { type:"FeatureCollection", features:mp.lineFeat || [] };
+  const feats = mp.lineFeat || [];
+  const isReal = feats.some(f => f?.properties?.real);
+  const data = { type:"FeatureCollection", features:feats };
   const src = m.getSource("mp-route");
-  if(src){ src.setData(data); return; }
+  if(src){
+    src.setData(data);
+    try {
+      m.setPaintProperty("mp-route", "line-dasharray", isReal ? [1, 0] : [1.4, 1.4]);
+      m.setPaintProperty("mp-route", "line-width", isReal ? 4.2 : 3);
+      m.setPaintProperty("mp-route", "line-opacity", isReal ? 0.92 : 0.72);
+    } catch {}
+    return;
+  }
   m.addSource("mp-route", { type:"geojson", data });
-  m.addLayer({ id:"mp-route", type:"line", source:"mp-route", layout:{ "line-cap":"round", "line-join":"round" },
-    paint:{ "line-color":["get","c"], "line-width":3, "line-opacity":.85, "line-dasharray":[1.2, 1.6] } });
+  m.addLayer({
+    id:"mp-route",
+    type:"line",
+    source:"mp-route",
+    layout:{ "line-cap":"round", "line-join":"round" },
+    paint:{
+      "line-color":["get","c"],
+      "line-width": isReal ? 4.2 : 3,
+      "line-opacity": isReal ? 0.92 : 0.72,
+      "line-dasharray": isReal ? [1, 0] : [1.4, 1.4],
+    },
+  });
 }
 async function mpShow(){
   mpWatchGeo(); mpRender(true);
@@ -6014,36 +6094,154 @@ function mpDrawDays(){
     + days.map(d => `<button type="button" class="${mp.day===d.id?"on":""}" style="--c:${mpColor(d)}" data-mpd="${d.id}">${d.id===t ? "Hoje" : shortDate(d.id)}<small>${esc(d.city)}</small></button>`).join("");
   const on = $("#mpDays .on"); if(on) on.scrollIntoView({ inline:"center", block:"nearest" });
 }
+function mpSyncModeBar(showModes){
+  const wrap = $("#v317MpModes");
+  if(wrap){
+    wrap.classList.toggle("hidden", !showModes);
+    wrap.querySelectorAll("[data-mpmode]").forEach(b => {
+      const on = b.dataset.mpmode === mpRouteMode;
+      b.classList.toggle("on", on);
+      b.setAttribute("aria-selected", on ? "true" : "false");
+    });
+  }
+}
+function mpPaintRouteSummary(d, locatedCount, routeObj, pendingCount){
+  const sum = $("#v317MpSum");
+  if(!sum) return;
+  if(mp.day === "all"){
+    sum.classList.add("hidden");
+    sum.innerHTML = "";
+    return;
+  }
+  const modeLbl = mpRouteMode === "DRIVE" ? "de carro" : "a pé";
+  const parts = [];
+  if(locatedCount > 0) parts.push(`${locatedCount} parada${locatedCount > 1 ? "s" : ""}`);
+  if(routeObj && routeObj.totalDistanceM > 0){
+    parts.push(fmtDistPt(routeObj.totalDistanceM));
+    if(routeObj.totalDurationS > 0) parts.push(`~${fmtDurPt(routeObj.totalDurationS)} ${modeLbl}`);
+  } else if(pendingCount > 0){
+    parts.push("Localizando paradas…");
+  }
+  if(!parts.length){
+    sum.classList.add("hidden");
+    sum.innerHTML = "";
+    return;
+  }
+  sum.classList.remove("hidden");
+  const ru = dayRouteUrl(d);
+  sum.innerHTML = `<span>${esc(parts.join(" · "))}</span>${ru ? `<a href="${esc(ru)}" target="_blank" rel="noopener">Abrir no Maps ${ic("chev")}</a>` : ""}`;
+}
+function mpRenderDayList(d, stops, col, routeObj){
+  const r = routeOf(d);
+  const locatedStops = stops.filter(s => s.ll);
+  const legByStopIdx = new Map();
+  if(routeObj?.legs?.length && locatedStops.length >= 2){
+    const routeIndices = stops.map((s, idx) => s.ll ? idx : -1).filter(idx => idx >= 0);
+    for(let k = 0; k < routeIndices.length - 1 && k < routeObj.legs.length; k++){
+      legByStopIdx.set(routeIndices[k], routeObj.legs[k]);
+    }
+  }
+
+  const pendingAny = stops.filter(s => {
+    const ck = tripId + ":" + s.key;
+    return !s.ll && s.key && (mpParkPending.has(ck) || mpPhotonPending.has(ck));
+  }).length;
+  mpPaintRouteSummary(d, locatedStops.length, routeObj, pendingAny);
+
+  const modeLbl = mpRouteMode === "DRIVE" ? "de carro" : "a pé";
+  const rowsHtml = stops.length ? stops.map((s, i) => {
+    const ck = tripId + ":" + s.key;
+    const isPending = !s.ll && s.key && (mpParkPending.has(ck) || mpPhotonPending.has(ck));
+    const num = s.kind==="park" ? `<span class="num">${ic("ride")}</span>` : `<span class="num ${s.n ? "" : "off"}">${s.n || "·"}</span>`;
+    let sub = "";
+    if(isPending) sub = "Localizando no mapa…";
+    else if(!s.ll && !s.q) sub = "Atividade sem endereço fixo";
+    else if(!s.ll) sub = navigator.onLine ? "Não encontrado automaticamente" : "Offline";
+    else if(s.g?.manual) sub = "Posição ajustada no mapa";
+
+    const leg = legByStopIdx.get(i);
+    const legHtml = leg ? `<div class="v317-leg" aria-label="Deslocamento até a próxima parada">
+      <i aria-hidden="true"></i>
+      <span>${esc(fmtDistPt(leg.distanceM))} · ~${esc(fmtDurPt(leg.durationS))} ${modeLbl}</span>
+    </div>` : "";
+
+    const selActs = s.ll ? `<div class="v317-sel-acts">
+      <a class="v317-sa-pri" href="${esc(mpDir(s))}" target="_blank" rel="noopener">Abrir no Maps ↗</a>
+      <button type="button" class="v317-sa-sec" data-mpadj="${i}">${ic("pin")}<span>Corrigir pino</span></button>
+    </div>` : "";
+
+    const unlocatedBtn = (!s.ll && s.q && !isPending)
+      ? `<button type="button" class="v317-mark-btn" data-mpadj="${i}">${ic("pin")}<span>Marcar</span></button>`
+      : "";
+
+    return `<div class="mp-row v317-row ${i===mp.sel ? "on" : ""} ${s.ll ? "has-ll" : "no-ll"}" style="--c:${col}" data-mpi="${i}">
+        ${num}
+        <div class="tx">
+          <b>${s.t ? `<em>${esc(s.t)}</em>` : ""}${esc(s.label)}</b>
+          ${sub ? `<small>${esc(sub)}</small>` : ""}
+          ${selActs}
+        </div>
+        ${unlocatedBtn}
+      </div>${legHtml}`;
+  }).join("") : `<div class="mp-empty">Nenhum lugar na programação deste dia.<br><br><button class="btn ghost" data-mpopen="${d.id}" style="width:auto;padding:9px 14px">Abrir dia</button></div>`;
+
+  const credits = [];
+  if(stops.some(s => s.g?.src === "themeparks")) credits.push(`<a href="https://www.themeparks.wiki/" target="_blank" rel="noopener">ThemeParks.wiki</a>`);
+  if(stops.some(s => s.g?.src === "photon") || routeObj?.isReal) credits.push(`<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap / Photon</a>`);
+
+  $("#mpList").innerHTML = `<div class="mp-head"><b>${weekday(d.id)}, ${shortDate(d.id)}</b>· ${esc(r ? routeTxt(r) : d.city)}</div>`
+    + rowsHtml
+    + (credits.length ? `<div class="near-credit">Mapa e busca: ${credits.join(" · ")}</div>` : "");
+}
+
 function mpRender(fit){
   if(!trip || !days.length || $("#viewMapa").classList.contains("hidden")) return;
   if(mp.day!=="all" && !days.some(d => d.id===mp.day)) mp.day = days.some(d => d.id===focusDay) ? focusDay : days[0].id;
   mpDrawDays();
   if(mp.day==="all"){
+    mpSyncModeBar(false);
+    mpPaintRouteSummary(null, 0, null, 0);
     const all = days.map(d => ({ d, stops:mpStops(d) }));
     mp.cur = all.flatMap(({ stops }) => stops.filter(s => s.ll));
     $("#mpList").innerHTML = `<div class="mp-head"><b>Viagem inteira</b>· ${days.length} dias</div>` + all.map(({ d, stops }) => {
       const n = stops.filter(s => s.ll).length, r = routeOf(d);
       return `<div class="mp-row" style="--c:${mpColor(d)}" data-mpd="${d.id}"><span class="num">${d.id.slice(8)}</span>
-        <div class="tx"><b><em>${weekday(d.id).slice(0,3)}</em>${esc(r ? routeTxt(r) : d.city)}</b><small>${n ? `${n} lugar(es) no mapa` : "Sem lugares no mapa"}</small></div>${ic("chev")}</div>`;
+        <div class="tx"><b><em>${weekday(d.id).slice(0,3)}</em>${esc(r ? routeTxt(r) : d.city)}</b><small>${n ? `${n} parada${n>1?"s":""} no mapa` : "Toque para ver o dia"}</small></div>${ic("chev")}</div>`;
     }).join("");
-    mp.lineFeat = all.map(({ d, stops }) => { const c = stops.filter(s => s.kind==="item" && s.ll).map(s => s.ll); return c.length > 1 ? { type:"Feature", properties:{ c:mpColor(d) }, geometry:{ type:"LineString", coordinates:c } } : null; }).filter(Boolean);
-  } else {
-    const d = days.find(x => x.id===mp.day), stops = mpStops(d), col = mpColor(d), ru = dayRouteUrl(d), r = routeOf(d);
-    mp.cur = stops;
-    $("#mpList").innerHTML = `<div class="mp-head"><b>${weekday(d.id)}, ${shortDate(d.id)}</b>· ${esc(r ? routeTxt(r) : d.city)}${ru ? `<a href="${ru}" target="_blank" rel="noopener">Rota do dia ↗</a>` : ""}</div>`
-      + (stops.length ? stops.map((s, i) => {
-        const st = !s.q ? "Sem local para o mapa" : s.ll ? (s.g.manual ? "Ajustado no mapa" : s.g.name || "No mapa") : !navigator.onLine ? "Sem internet para localizar" : mpParkPending.has(tripId+":"+s.key) ? "Consultando parque..." : "Sem coordenadas confirmadas";
-        const num = s.kind==="park" ? `<span class="num">${ic("ride")}</span>` : `<span class="num ${s.n ? "" : "off"}">${s.n || "·"}</span>`;
-        return `<div class="mp-row ${i===mp.sel ? "on" : ""}" style="--c:${col}" data-mpi="${i}">${num}
-          <div class="tx"><b>${s.t ? `<em>${esc(s.t)}</em>` : ""}${esc(s.label)}</b><small>${esc(st)}</small></div>
-          ${s.q ? `<div class="acts"><a href="${esc(mpDir(s))}" target="_blank" rel="noopener">Como chegar</a><button type="button" data-mpadj="${i}">Ajustar</button>${!s.ll ? `<button type="button" data-mpcoords="${i}">Coordenadas</button>${s.kind==='park'||Object.keys(LEGACY).some(k=>mpParkAlias(k)===mpParkAlias(s.label)) ? `<button type="button" data-mpretry="${i}">Tentar novamente</button>` : ""}` : ""}</div>` : ""}</div>`;
-      }).join("") : `<div class="mp-empty">Nenhum lugar na programação deste dia.<br><br><button class="btn ghost" data-mpopen="${d.id}" style="width:auto;padding:9px 14px">Abrir dia</button></div>`);
-    const line = stops.filter(s => s.kind==="item" && s.ll).map(s => s.ll);
-    mp.lineFeat = line.length > 1 ? [{ type:"Feature", properties:{ c:col }, geometry:{ type:"LineString", coordinates:line } }] : [];
-    mpQueue(stops);
-    if(stops.some(s=>s.g?.src==='themeparks')) $("#mpList").insertAdjacentHTML("beforeend",'<div class="near-credit">Powered by <a href="https://www.themeparks.wiki/" target="_blank" rel="noopener">ThemeParks.wiki</a></div>');
+    mp.lineFeat = all.map(({ d, stops }) => { const c = stops.filter(s => s.ll).map(s => s.ll); return c.length > 1 ? { type:"Feature", properties:{ c:mpColor(d), real:0 }, geometry:{ type:"LineString", coordinates:c } } : null; }).filter(Boolean);
+    mpMarkers(fit);
+    return;
   }
+
+  mpSyncModeBar(true);
+  const d = days.find(x => x.id===mp.day), stops = mpStops(d), col = mpColor(d);
+  mp.cur = stops;
+  const routePts = stops.filter(s => s.ll).map(s => s.ll);
+  const routeFp = `${d.id}|${mpRouteMode}|${routePts.map(p => `${p[0].toFixed(4)},${p[1].toFixed(4)}`).join(";")}`;
+  const activeRoute = (mpDayRoute && mpDayRoute.fp === routeFp) ? mpDayRoute : null;
+
+  mpRenderDayList(d, stops, col, activeRoute);
+
+  if(activeRoute && activeRoute.coordinates?.length >= 2){
+    mp.lineFeat = [{ type:"Feature", properties:{ c:col, real: activeRoute.isReal ? 1 : 0 }, geometry:{ type:"LineString", coordinates:activeRoute.coordinates } }];
+  } else {
+    mp.lineFeat = routePts.length > 1 ? [{ type:"Feature", properties:{ c:col, real:0 }, geometry:{ type:"LineString", coordinates:routePts } }] : [];
+  }
+
+  mpQueue(stops, d);
   mpMarkers(fit);
+
+  // Calcula rota real multi-ponto no OSRM quando houver 2+ paradas localizadas
+  if(routePts.length >= 2 && !activeRoute){
+    const seq = ++mpRouteSeq;
+    fetchDayMultiRoute(routePts, mpRouteMode).then(rt => {
+      if(!rt || seq !== mpRouteSeq || mp.day !== d.id || $("#viewMapa").classList.contains("hidden")) return;
+      mpDayRoute = { ...rt, fp: routeFp };
+      mp.lineFeat = [{ type:"Feature", properties:{ c:col, real: rt.isReal ? 1 : 0 }, geometry:{ type:"LineString", coordinates:rt.coordinates } }];
+      mpLines();
+      mpRenderDayList(d, mp.cur || stops, col, mpDayRoute);
+    });
+  }
 }
 function mpMarkers(fit){
   const m = mp.map; if(!m) return;
@@ -6077,7 +6275,7 @@ function mpSelect(i, fromMap){
   if(mk){ const k = mk.getElement().firstElementChild; k.classList.add("on","pulse"); setTimeout(() => k.classList.remove("pulse"), 1600); }
   if(fromMap) $(`#mpList [data-mpi="${i}"]`)?.scrollIntoView({ block:"nearest", behavior:"smooth" });
   else if(s.ll && mp.map) mp.map.flyTo({ center:s.ll, zoom:Math.max(mp.map.getZoom(), 15), duration:600 });
-  else if(!s.ll && s.q) toast(s.g?.none ? "Local não encontrado — toque em Ajustar" : "Ainda localizando este lugar…");
+  else if(!s.ll && s.q) toast(s.g?.none ? "Toque em Marcar para posicionar no mapa" : "Localizando no mapa…");
 }
 function mpAdjustBar(){
   $("#mpMap .mp-adj")?.remove(); $("#viewMapa").classList.toggle("adjusting", !!mp.adjust);
@@ -6087,17 +6285,28 @@ function mpAdjustBar(){
 async function mpOnMapClick(e){
   if(!mp.adjust) return;
   const s = mp.adjust; mp.adjust = null; mpAdjustBar();
-  try{ await fs.setDoc(TC("geo", s.key), { q:s.q, lat:+e.lngLat.lat.toFixed(6), lon:+e.lngLat.lng.toFixed(6), manual:true, src:"manual", by:meId(), at:Date.now() }); toast("Local ajustado para todos ✓"); }
+  mpDayRoute = null;
+  try{ await fs.setDoc(TC("geo", s.key), { q:s.q, lat:+e.lngLat.lat.toFixed(6), lon:+e.lngLat.lng.toFixed(6), manual:true, src:"manual", by:meId(), at:Date.now() }); toast("Posição salva para todos ✓"); }
   catch(err){ toast("Erro: " + (err.code || err.message)); }
 }
 $("#viewMapa").addEventListener("click", e => {
   if(e.target.closest("[data-mpadjx]")){ mp.adjust = null; mpAdjustBar(); return; }
+  const mm = e.target.closest("[data-mpmode]");
+  if(mm){
+    const nextMode = mm.dataset.mpmode === "DRIVE" ? "DRIVE" : "WALK";
+    if(nextMode !== mpRouteMode){
+      mpRouteMode = nextMode;
+      mpDayRoute = null;
+      if(typeof v17Haptic === "function") v17Haptic(10);
+      mpRender(false);
+    }
+    return;
+  }
   const dd = e.target.closest("[data-mpd]"); if(dd){ mp.day = dd.dataset.mpd; mp.sel = -1; mp.adjust = null; mpAdjustBar(); mpRender(true); return; }
   const op = e.target.closest("[data-mpopen]"); if(op){ openEditor(op.dataset.mpopen); return; }
-  const co=e.target.closest("[data-mpcoords]");if(co){mpEnterCoords(+co.dataset.mpcoords);return;}
   const retry=e.target.closest("[data-mpretry]");if(retry){mpRetry(+retry.dataset.mpretry);return;}
   const adj = e.target.closest("[data-mpadj]");
-  if(adj){ if(!mp.map) return toast("O mapa ainda não carregou"); mp.adjust = mp.cur[+adj.dataset.mpadj]; mpAdjustBar(); $("#mpMap").scrollIntoView({ block:"nearest", behavior:"smooth" }); return; }
+  if(adj){ if(!mp.map && !isGoogleMapsActive()) return toast("O mapa ainda não carregou"); mp.adjust = mp.cur[+adj.dataset.mpadj]; mpAdjustBar(); $("#mpMap").scrollIntoView({ block:"nearest", behavior:"smooth" }); return; }
   if(e.target.closest("a")) return;
   const row = e.target.closest("[data-mpi]"); if(row) mpSelect(+row.dataset.mpi, false);
 });
