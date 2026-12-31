@@ -8085,3 +8085,311 @@ body.voya-walking-mode .toast {
   flex: 0 0 auto;
   margin-left: auto !important;
 }
+
+
+/* =========================================================
+   VOYA v31.9.0 — CHATBOX UNIFICADO: MODO PLANEJAR DIA (UNSLOPPED)
+   ========================================================= */
+.cgb-plan-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 1px solid var(--v-cta-border);
+  background: var(--v-cta-grad);
+  color: var(--v-cta-ink);
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.cgb-plan-btn.on {
+  background: var(--soft);
+  color: var(--ink);
+  border-color: var(--line);
+}
+.cgb-plan-btn svg.ic {
+  width: 13px;
+  height: 13px;
+  flex: 0 0 auto;
+}
+
+.cgb-plan {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: grid;
+  gap: 8px;
+  padding: 2px 1px 4px;
+  overscroll-behavior: contain;
+}
+.cgb-plan[hidden] {
+  display: none !important;
+}
+
+.v319-phead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.v319-pday-lbl {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ink);
+}
+.v319-pday-sel {
+  flex: 1;
+  min-width: 0;
+  min-height: 34px;
+  padding: 4px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--soft);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.v319-pmode {
+  flex: 0 0 auto;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--muted);
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: var(--soft);
+}
+
+.v319-pbubble {
+  display: grid;
+  gap: 11px;
+  padding: 12px;
+  border-radius: 16px;
+  background: var(--soft);
+}
+.v319-pq {
+  display: grid;
+  gap: 6px;
+}
+.v319-plbl {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--text2);
+}
+.v319-pchips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.v319-pchip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 34px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--text2);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background .14s ease, border-color .14s ease, color .14s ease;
+}
+.v319-pchip i {
+  font-style: normal;
+  font-weight: 900;
+  font-size: 11.5px;
+}
+.v319-pchip.on {
+  background: #4338ca;
+  border-color: #4338ca;
+  color: #ffffff;
+}
+[data-theme="dark"] .v319-pchip.on {
+  background: #a5b4fc;
+  border-color: #a5b4fc;
+  color: #091326;
+}
+.v319-ptime {
+  max-width: 148px;
+  min-height: 38px;
+  padding: 4px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+}
+.v319-phint {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.v319-pgo {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 13px;
+  border: 1px solid var(--v-cta-border);
+  background: var(--v-cta-grad);
+  color: var(--v-cta-ink);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+}
+.v319-pgo:disabled {
+  opacity: .55;
+  cursor: default;
+}
+.v319-pgo svg.ic {
+  width: 15px;
+  height: 15px;
+}
+
+.v319-pst {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.v319-pst.err {
+  color: #991b1b;
+}
+[data-theme="dark"] .v319-pst.err {
+  color: #fca5a5;
+}
+.v319-pskel {
+  display: grid;
+  gap: 8px;
+}
+.v319-pskel > div {
+  height: 54px;
+  border-radius: 12px;
+  background: var(--card);
+  opacity: .6;
+}
+
+.v319-plist {
+  display: grid;
+  gap: 6px;
+}
+.v319-pitem {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 10px;
+  border-radius: 12px;
+  background: var(--card);
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: border-color .14s ease, opacity .14s ease;
+}
+.v319-pitem:not(.on) {
+  opacity: .58;
+}
+.v319-pitem.on {
+  border-color: color-mix(in srgb, var(--blue) 45%, var(--line));
+}
+.v319-pcb {
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  border: 1.5px solid var(--line);
+  background: var(--soft);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 900;
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  margin-top: 2px;
+}
+.v319-pitem.on .v319-pcb {
+  background: #4338ca;
+  border-color: #4338ca;
+}
+[data-theme="dark"] .v319-pitem.on .v319-pcb {
+  background: #a5b4fc;
+  border-color: #a5b4fc;
+  color: #091326;
+}
+.v319-ptx {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+.v319-ptx b {
+  font-size: 13.5px;
+  color: var(--ink);
+  line-height: 1.25;
+}
+.v319-ptx small {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.3;
+}
+.v319-ptx a {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--blue);
+  text-decoration: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.v319-pit {
+  width: 78px;
+  min-height: 34px;
+  padding: 2px 6px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: var(--soft);
+  color: var(--ink);
+  font-family: var(--v-mono);
+  font-size: 12px;
+  font-weight: 700;
+  flex: 0 0 auto;
+}
+
+.v319-pacts {
+  display: grid;
+  gap: 8px;
+}
+.v319-pacts-sec {
+  display: flex;
+  gap: 8px;
+}
+.v319-psec {
+  flex: 1;
+  min-height: 38px;
+  padding: 0 12px;
+  border-radius: 11px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.v319-pempty {
+  padding: 16px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--muted);
+}

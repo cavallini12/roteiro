@@ -18,7 +18,7 @@ import { createOnboardingTour } from "./js/onboarding-tour.js";
 import { initInstagramClipboardWatcher, extractInstagramUrl, getClipboardPermState } from "./js/ig-clipboard.js";
 import { openFlightLiveModal, getCachedFlightStatus } from "./js/flight-monitor.js";
 import { cleanPlaceForGeo, buildGeoCandidates, resolveBatchWithPhoton, fetchDayMultiRoute, fmtDistPt, fmtDurPt } from "./js/day-route.js";
-const APP_VERSION = "31.8.0";
+const APP_VERSION = "31.9.0";
 const FIREBASE_CONFIG = {
   apiKey: "AIzaSyAWgv7yMRXnpURGJ-m6kpI-iajEYYdvD90",
   authDomain: "roteiro-eua.firebaseapp.com",
@@ -923,15 +923,9 @@ $("#focus").addEventListener("click", e => {
   const dm = e.target.closest("[data-daymap]"); if(dm){ if(typeof v17Haptic === "function") v17Haptic(12); mp.day = dm.dataset.daymap; if(typeof v27SyncActiveDay === "function") v27SyncActiveDay(dm.dataset.daymap); showTab("Mapa"); return; }
   const cp = e.target.closest("[data-cg-plan-day]"); if(cp){
     if(typeof v17Haptic === "function") v17Haptic(12);
-    const dd = days.find(x => x.id === cp.dataset.cgPlanDay) || days.find(x => x.id === focusDay);
-    if(dd){
-      const pks = parkList(dd);
-      const tLbls = (dd.types || []).map(k => TYPES[k]?.label).filter(Boolean);
-      const extra = pks.length ? ` (${pks.join(" + ")})` : (tLbls.length ? ` — foco em ${tLbls.join(", ")}` : "");
-      cgBoxOpen(`Programe meu dia ${shortDate(dd.id)} (${weekday(dd.id)}) em ${dd.city}${extra}`, { focus: false });
-    } else {
-      cgBoxOpen("Programe este dia da viagem", { focus: false });
-    }
+    const targetId = cp.dataset.cgPlanDay || focusDay || days[0]?.id;
+    if(typeof cgBoxOpenPlan === "function") cgBoxOpenPlan(targetId, { source: "focus" });
+    else cgBoxOpen("", { focus: false });
     return;
   }
   const o = e.target.closest("[data-open]"); if(o){ openEditor(o.dataset.open); return; }
@@ -2168,6 +2162,11 @@ function aiDefaults(){
 }
 function openAI(){
   if(!editing) return;
+  if(!aiCfg.siteKey){ openAISetup(); return; }
+  if(typeof cgBoxOpenPlan === "function"){
+    cgBoxOpenPlan(editing.id, { source: "editor" });
+    return;
+  }
   const d = aiDay();
   const hasPlan = dayHasAgendaItems(d);
   aiTheme = ["restaurante","parque","compras","passeio"].find(k => d.types.includes(k)) || "passeio";
@@ -7070,9 +7069,42 @@ function cgBoxRender(){
   if(!box || !cgBoxIsOpen) return;
   const isPark = typeof pxGContext!=='undefined' && pxGContext?.valid();
   const titleEl=$('#cgBoxTitle');
-  if(titleEl) titleEl.textContent = isPark ? 'Park Strategist' : 'Concierge';
+  const planBtn=$('#cgBoxPlanToggle');
+  const planEl=$('#cgBoxPlan');
   const msgsEl=$('#cgBoxMsgs');
   const ghostEl=$('#cgBoxGhost');
+  const inp=$('#cgBoxIn'), sendBtn=$('#cgBoxSend'), micBtn=$('#cgBoxMic');
+
+  if(planBtn){
+    const canPlan = !!days.length;
+    planBtn.hidden = !canPlan;
+    planBtn.classList.toggle('on', cgPlanState.active);
+    planBtn.innerHTML = cgPlanState.active
+      ? `${ic("chevl")}<span>Chat livre</span>`
+      : `${ic("spark")}<span>Planejar dia</span>`;
+  }
+
+  if(cgPlanState.active){
+    if(titleEl) titleEl.textContent = 'Planejar dia';
+    if(msgsEl) msgsEl.hidden = true;
+    if(ghostEl) ghostEl.hidden = true;
+    if(planEl) planEl.hidden = false;
+    cgPlanRender();
+    if(inp){
+      inp.disabled = cgPlanState.busy;
+      inp.placeholder = cgPlanState.step === "results"
+        ? "Quer ajustar algo? (ex.: troca o almoço por italiano)"
+        : "Observações opcionais (ex.: de carro, sem filas…) ou envie para gerar";
+    }
+    if(sendBtn) sendBtn.disabled = cgPlanState.busy;
+    if(micBtn) micBtn.disabled = cgPlanState.busy;
+    cgBoxPaintVoice();
+    return;
+  }
+
+  if(planEl){ planEl.hidden = true; planEl.innerHTML = ""; }
+  if(inp) inp.placeholder = "Digite sua pergunta ou toque no microfone…";
+  if(titleEl) titleEl.textContent = isPark ? 'Park Strategist' : 'Concierge';
   const sessionMsgs = chatMsgs.slice(cgBoxSince);
   const hasConv = sessionMsgs.length > 0 || chatBusy;
   if(msgsEl){
@@ -7128,7 +7160,6 @@ function cgBoxRender(){
       `;
     }
   }
-  const inp=$('#cgBoxIn'), sendBtn=$('#cgBoxSend'), micBtn=$('#cgBoxMic');
   if(inp) inp.disabled = chatBusy;
   if(sendBtn) sendBtn.disabled = chatBusy;
   if(micBtn) micBtn.disabled = chatBusy || (!isPark && chatUsed() >= CHAT_LIM);
@@ -7174,6 +7205,10 @@ function cgBoxClose(){
   if(cgVoice) cv27Cancel();
   if(!cgBoxIsOpen) return;
   cgBoxIsOpen = false;
+  cgPlanState.active = false;
+  cgPlanState.busy = false;
+  const inp = $('#cgBoxIn');
+  if(inp) inp.placeholder = "Digite sua pergunta ou toque no microfone…";
   $('#cgBoxBd')?.classList.remove('open');
   $('#cgBoxBd')?.setAttribute('aria-hidden', 'true');
   if(!cgIsOpen) $('#cgFab')?.classList.remove('off');
@@ -7333,6 +7368,21 @@ async function cv27Transcribe(){
     const q=text.slice(0,1000);
     const wasInline=v.inline;
     cv27Cancel();
+    if(wasInline && cgBoxIsOpen && cgPlanState.active){
+      const inp = $('#cgBoxIn');
+      if(cgPlanState.step === "form"){
+        const merged = [inp?.value?.trim(), q].filter(Boolean).join(". ");
+        if(inp) inp.value = merged;
+        cgPlanState.extra = merged;
+        cgPlanRun();
+      } else {
+        const dObj = cgPlanDayObj();
+        const itemsCtx = cgPlanState.items.filter(x => x.on).map(x => `${x.t || "s/h"} ${x.txt}`).join("; ");
+        cgPlanExit(false);
+        chatAsk(`Sobre o planejamento de ${dObj ? shortDate(dObj.id) + " em " + dObj.city : "hoje"} (${itemsCtx || "sugestões"}): ${q}`);
+      }
+      return;
+    }
     if(!wasInline && !cgIsOpen) cgBoxOpen();
     chatAsk(q);
   }catch(err){
@@ -7357,10 +7407,12 @@ async function cv27Transcribe(){
           <b id="cgBoxTitle">Concierge</b>
         </div>
         <div class="cgb-hacts">
+          <button type="button" class="cgb-plan-btn" id="cgBoxPlanToggle" title="Planejar dia guiado com o Concierge">${ic("spark")}<span>Planejar dia</span></button>
           <button type="button" class="cgb-menu" id="cgBoxMenu" title="Abrir menu do Concierge (Histórico, Planejar e alertas)">${ic("menu")}<span>Menu</span></button>
           <button type="button" class="cgb-close" id="cgBoxClose" aria-label="Fechar">✕</button>
         </div>
       </header>
+      <div class="cgb-plan" id="cgBoxPlan" hidden aria-live="polite"></div>
       <div class="cgb-ghost" id="cgBoxGhost" aria-label="Exemplos do que pedir ao Concierge"></div>
       <div class="cgb-msgs" id="cgBoxMsgs" aria-live="polite" hidden></div>
       <form class="cgb-form" id="cgBoxForm">
@@ -7389,6 +7441,20 @@ async function cv27Transcribe(){
     e.preventDefault();
     const inp=$('#cgBoxIn');
     const v=(inp?.value || '').trim();
+    if(cgPlanState.active){
+      if(cgPlanState.step === "results" && v){
+        // Usuário digitou um ajuste livre após ver as sugestões -> leva para o chat com contexto do plano
+        const dObj = cgPlanDayObj();
+        const itemsCtx = cgPlanState.items.filter(x => x.on).map(x => `${x.t || "s/h"} ${x.txt}`).join("; ");
+        cgPlanExit(false);
+        inp.value = "";
+        chatAsk(`Sobre o planejamento de ${dObj ? shortDate(dObj.id) + " em " + dObj.city : "hoje"} (${itemsCtx || "sugestões"}): ${v}`);
+        return;
+      }
+      cgPlanState.extra = v;
+      cgPlanRun();
+      return;
+    }
     if(!v) return;
     inp.value='';
     $('#cgBoxGhost')?.classList.remove('typing');
@@ -7427,7 +7493,7 @@ async function cv27Transcribe(){
     if(typeof cxHandleClick === 'function') cxHandleClick(e);
   });
   document.addEventListener('keydown', e => {
-    if(e.key === 'Escape' && cgBoxIsOpen && !openSheets.size){
+    if(e.key === 'Escape' && cgBoxIsOpen){
       e.preventDefault();
       cgBoxClose();
     }
@@ -7507,7 +7573,7 @@ function cxPrepare(actions){
 function cxCard(m){const c=m.cx;if(!c)return "";const pending=c.status==="pending"&&c.trip===tripId&&c.user===user?.uid;return `<div class="cg26entry" style="margin-top:8px"><b>${pending?"Alterações propostas":esc(c.status==="applied"?"Alterações salvas":c.status==="undone"?"Alterações desfeitas":"Proposta encerrada")}</b>${(c.labels||[]).map(x=>`<p>${esc(x)}</p>`).join("")}${pending?(c.warnings||[]).map(x=>`<small>⚠ ${esc(x)}</small>`).join("")+`<button type="button" class="mini" data-cxapply="${esc(c.key)}" ${cxBusy?"disabled":""}>${c.plan?"Abrir planejamento":"Confirmar alterações"}</button> <button type="button" class="mini" data-cxcancel="${esc(c.key)}">Cancelar</button>`:c.status==="applied"&&cxUndo?.key===c.key?`<button type="button" class="mini" data-cxundo="${esc(c.key)}" ${cxBusy?"disabled":""}>Desfazer</button>`:""}</div>`;}
 async function cxWrite(before,after,tid){if(!navigator.onLine||tid!==tripId||!user)throw Error("Conecte-se à viagem.");const who=meId();await fs.runTransaction(db,async tx=>{const refs=Object.keys(before).map(id=>fs.doc(db,"trips",tid,"dias",id));const snaps=await Promise.all(refs.map(r=>tx.get(r)));for(let i=0;i<refs.length;i++){const id=Object.keys(before)[i],snap=snaps[i];if(!snap.exists()||cxCanonical(snap.data().agenda||[])!==cxCanonical(before[id]))throw Error("O roteiro mudou. Peça uma nova proposta.");}for(let i=0;i<refs.length;i++){const id=Object.keys(before)[i];tx.update(refs[i],{agenda:after[id],by:who,at:Date.now()});}});}
 function cxCanonical(v){return JSON.stringify(v,(_k,x)=>x&&typeof x==="object"&&!Array.isArray(x)?Object.fromEntries(Object.keys(x).sort().map(k=>[k,x[k]])):x);}
-async function cxHandleClick(e){const b=e.target.closest("[data-cxapply],[data-cxcancel],[data-cxundo]");if(!b||cxBusy)return;const key=b.dataset.cxapply||b.dataset.cxcancel||b.dataset.cxundo;const m=chatMsgs.find(x=>x.cx?.key===key),c=m?.cx;if(!c||c.trip!==tripId||c.user!==user?.uid)return;if(b.dataset.cxcancel&&c.status==="pending"){c.status="cancelled";chatSave();drawCgTop();return;}if(b.dataset.cxapply&&c.status==="pending"&&c.plan){c.status="opened";chatSave();cgBoxClose();cgClose();openPlanner();const d=days.find(x=>x.id===c.plan.day);if(d){pl.city=d.city;pl.sel=new Set([d.id]);drawPlanner();$("#plExtra").value=c.plan.extra;}return;}const undo=!!b.dataset.cxundo;if(undo?c.status!=="applied"||cxUndo?.key!==key:c.status!=="pending")return;cxBusy=true;drawCgTop();try{await cxWrite(undo?c.after:c.before,undo?c.before:c.after,c.trip);if(c.trip!==tripId||c.user!==user?.uid)return;c.status=undo?"undone":"applied";cxUndo=undo?null:{key};chatSave();toast(undo?"Alteração desfeita":"Roteiro atualizado ✓");}catch(err){toast(err.message||"Não foi possível salvar");}finally{cxBusy=false;if(c.trip===tripId)drawCgTop();}}
+async function cxHandleClick(e){const b=e.target.closest("[data-cxapply],[data-cxcancel],[data-cxundo]");if(!b||cxBusy)return;const key=b.dataset.cxapply||b.dataset.cxcancel||b.dataset.cxundo;const m=chatMsgs.find(x=>x.cx?.key===key),c=m?.cx;if(!c||c.trip!==tripId||c.user!==user?.uid)return;if(b.dataset.cxcancel&&c.status==="pending"){c.status="cancelled";chatSave();drawCgTop();return;}if(b.dataset.cxapply&&c.status==="pending"&&c.plan){c.status="opened";chatSave();cgClose();if(typeof cgBoxOpenPlan==="function"){cgBoxOpenPlan(c.plan.day,{source:"chat",extra:c.plan.extra||""});}else{openPlanner();const d=days.find(x=>x.id===c.plan.day);if(d){pl.city=d.city;pl.sel=new Set([d.id]);drawPlanner();$("#plExtra").value=c.plan.extra;}}return;}const undo=!!b.dataset.cxundo;if(undo?c.status!=="applied"||cxUndo?.key!==key:c.status!=="pending")return;cxBusy=true;drawCgTop();try{await cxWrite(undo?c.after:c.before,undo?c.before:c.after,c.trip);if(c.trip!==tripId||c.user!==user?.uid)return;c.status=undo?"undone":"applied";cxUndo=undo?null:{key};chatSave();toast(undo?"Alteração desfeita":"Roteiro atualizado ✓");}catch(err){toast(err.message||"Não foi possível salvar");}finally{cxBusy=false;if(c.trip===tripId)drawCgTop();}}
 $("#cgList").addEventListener("click",cxHandleClick);
 const cxCloseBase=closeTrip;closeTrip=function(){cxUndo=null;cxCloseBase();};
 
@@ -9698,6 +9764,488 @@ document.addEventListener("click", e => {
     },
   });
 }, true);
+
+/* =========================================================
+   v31.9.0 — CHATBOX UNIFICADO: MODO "PLANEJAR DIA" GUIADO
+   - Unifica "Pedir ao Concierge" (Cartão do Dia), "Planejar dia com Concierge"
+     (Editor do Dia) e o botão "Planejar dia" dentro do próprio Chatbox.
+   - Guia Tema, Interesses/Foco, Ritmo/Preço e usa o próprio campo de texto/voz
+     do Chatbox para Observações — com checkboxes, edição de horários e
+     salvamento seguro (draft no Editor ou transação com Desfazer no Cartão).
+   ========================================================= */
+const cgPlanState = {
+  active: false,
+  source: "chat",   // "focus" | "editor" | "chat"
+  dayId: "",
+  theme: "passeio",
+  ans: {},
+  extra: "",
+  step: "form",     // "form" | "results"
+  busy: false,
+  statusText: "",
+  statusErr: false,
+  items: [],
+  saving: false,
+};
+
+function cgPlanDayObj() {
+  if (cgPlanState.source === "editor" && editing && draft && editing.id === cgPlanState.dayId) {
+    return { ...editing, ...draft };
+  }
+  return days.find(x => x.id === cgPlanState.dayId) || days.find(x => x.id === focusDay) || days[0] || null;
+}
+
+function cgPlanApplyDefaults(d, theme) {
+  const ans = {};
+  if (theme === "parque") {
+    ans.parque = d ? (qParksOfDay(d)[0] || "") : "";
+    ans.ritmo = "Equilibrado";
+    ans.refeicao = "Sim, almoço no parque";
+  } else if (theme === "restaurante") {
+    ans.refeicao = "Almoço";
+    ans.hora = MEAL_TIME["Almoço"];
+    ans.preco = "$$ Médio";
+  } else if (theme === "compras") {
+    ans.lugar = "Tanto faz";
+  } else if (theme === "passeio") {
+    ans.ritmo = "Equilibrado";
+  }
+  return ans;
+}
+
+function cgPlanBuildPrompt(d) {
+  const th = AI_THEMES[cgPlanState.theme] || AI_THEMES.passeio;
+  const ans = th.qs.map(q => {
+    const v = cgPlanState.ans[q.k];
+    const s = Array.isArray(v) ? v.join(", ") : (v || "");
+    return s ? `${q.label} ${s}` : "";
+  }).filter(Boolean).join("; ");
+  const existing = agOrder(d.agenda).map(x => `${x.t || "s/h"} ${x.txt}`).join("; ") || "nenhuma";
+  const park = cgPlanState.ans.parque || parkList(d)[0] || "do dia";
+  const where = cityHint(d.city) || d.city;
+  const extraTxt = (cgPlanState.extra || $("#cgBoxIn")?.value || "").trim();
+
+  const T = {
+    compras: `3 a 5 lugares de compras em ${where} em ordem lógica de visita, com horários.`,
+    parque: `5 a 7 atrações do parque "${park}" com horários desde a abertura, as concorridas cedo; inclua refeição se pedido. "local" = "atração, ${park}".`,
+    restaurante: `3 a 4 restaurantes ALTERNATIVOS para ${cgPlanState.ans.refeicao || "a refeição"} em ${where}${parkList(d).length && d.types.includes("parque") ? ` (dentro ou perto de ${parkList(d).join("/")})` : ""}; "hora"="${cgPlanState.ans.hora || ""}"; título "${cgPlanState.ans.refeicao || "Refeição"} — nome".`,
+    passeio: `4 a 6 passeios em ${where} em ordem lógica de deslocamento, com horários.`,
+  }[cgPlanState.theme] || `4 a 6 atividades em ${where} em ordem lógica, com horários.`;
+
+  const hasPlan = dayHasAgendaItems(d);
+  const modeNote = hasPlan
+    ? `Modo ANÁLISE DO DIA: avalie o que já está programado (intervalos livres, refeições faltando e ordem lógica) e sugira complementos/ajustes práticos para melhorar o dia. Base: ${T}`
+    : `Modo PLANEJAR DIA DO ZERO: ${T}`;
+
+  return `Concierge de viagem para um grupo de ${Math.max(people().length, 1)} pessoa(s) que fala português. ${weekday(d.id)} ${d.id}, ${where}.
+Já programado: ${existing}. Preferências: ${ans || "nenhuma"}.${extraTxt ? " Obs.: " + extraTxt + "." : ""}
+Tarefa: ${modeNote}
+Regras: lugares reais; não repetir o já programado; horários sem conflito; português; títulos curtos; "detalhe" com até 14 palavras explicando o benefício (use "confirmar horário" se incerto); sem preços.
+Só JSON: {"itens":[{"hora":"HH:MM ou vazio","titulo":"","local":"lugar, cidade, país","detalhe":""}]}`;
+}
+
+function cgPlanToItem(x) {
+  return {
+    id: uid("s"),
+    on: cgPlanState.theme !== "restaurante",
+    t: /^\d{2}:\d{2}$/.test(x.hora || "") ? x.hora : (cgPlanState.theme === "restaurante" ? (cgPlanState.ans.hora || "") : ""),
+    txt: String(x.titulo || "").slice(0, 90),
+    place: String(x.local || x.titulo || "").slice(0, 140),
+    det: String(x.detalhe || "").slice(0, 200),
+  };
+}
+
+function cgPlanExit(reRender = true) {
+  cgPlanState.active = false;
+  cgPlanState.busy = false;
+  if (reRender && cgBoxIsOpen) cgBoxRender();
+}
+
+function cgBoxOpenPlan(dayId, opts = {}) {
+  if (!trip || !days.length) return;
+  if (!aiCfg.siteKey) {
+    openAISetup();
+    return;
+  }
+  const source = opts.source || "chat";
+  const resolvedId = (dayId && days.some(x => x.id === dayId))
+    ? dayId
+    : (source === "editor" && editing?.id ? editing.id : (focusDay || days[0].id));
+
+  cgPlanState.active = true;
+  cgPlanState.source = source;
+  cgPlanState.dayId = resolvedId;
+  const d = cgPlanDayObj();
+  const autoTheme = ["restaurante", "parque", "compras", "passeio"].find(k => (d?.types || []).includes(k)) || "passeio";
+  cgPlanState.theme = autoTheme;
+  cgPlanState.ans = cgPlanApplyDefaults(d, autoTheme);
+  cgPlanState.extra = typeof opts.extra === "string" ? opts.extra : "";
+  cgPlanState.step = "form";
+  cgPlanState.busy = false;
+  cgPlanState.saving = false;
+  cgPlanState.statusText = "";
+  cgPlanState.statusErr = false;
+  cgPlanState.items = [];
+
+  cgBoxOpen(cgPlanState.extra, { focus: false });
+  if (cgBoxIsOpen) {
+    const inp = $("#cgBoxIn");
+    if (inp) inp.value = cgPlanState.extra;
+    cgBoxRender();
+  }
+  aiWarmup();
+}
+
+async function cgPlanRun() {
+  if (cgPlanState.busy) return;
+  const d = cgPlanDayObj();
+  if (!d) return;
+  if (!aiCfg.siteKey) { openAISetup(); return; }
+  if (!navigator.onLine) { toast("Sem internet para gerar sugestões"); return; }
+
+  const inp = $("#cgBoxIn");
+  cgPlanState.extra = (inp?.value || cgPlanState.extra || "").trim();
+  const prompt = cgPlanBuildPrompt(d);
+  const ck = aiHash(prompt);
+
+  cgPlanState.step = "results";
+  cgPlanState.items = [];
+  cgPlanState.statusErr = false;
+
+  try {
+    const cached = JSON.parse(sessionStorage.getItem(ck) || "null");
+    if (cached?.length) {
+      cgPlanState.items = cached.map(cgPlanToItem);
+      cgPlanState.statusText = cgPlanState.theme === "restaurante"
+        ? "Escolha o restaurante e aplique no dia"
+        : "Revise os itens e horários antes de aplicar";
+      cgBoxRender();
+      return;
+    }
+  } catch {}
+
+  cgPlanState.busy = true;
+  cgPlanState.statusText = "Montando sugestões para o dia…";
+  cgBoxRender();
+
+  const t0 = performance.now();
+  let lastErr = null, raw = null, used = "";
+  for (const plan of aiPlanOrder()) {
+    try {
+      const model = await getAIModel(plan.model, { generationConfig: { responseMimeType: "application/json", temperature: 0.5, maxOutputTokens: 1500 } });
+      let txt = "";
+      if (plan.stream && model.generateContentStream) {
+        const res = await model.generateContentStream(prompt);
+        for await (const chunk of res.stream) {
+          if (!cgPlanState.active) return;
+          txt += chunk.text();
+          const got = parseItems(txt);
+          if (got.length > cgPlanState.items.length) {
+            cgPlanState.items = got.map(cgPlanToItem);
+            cgPlanState.statusText = `Recebendo sugestões (${cgPlanState.items.length})…`;
+            cgPlanRender();
+          }
+        }
+      } else {
+        txt = (await model.generateContent(prompt)).response.text();
+      }
+      let items = parseItems(txt);
+      if (!items.length) {
+        const j = JSON.parse(txt.slice(txt.indexOf("{"), txt.lastIndexOf("}") + 1));
+        items = (j.itens || j.items || []).filter(x => x && x.titulo);
+      }
+      raw = items;
+      used = plan.key;
+      localStorage.setItem("ia-ok", plan.key);
+      break;
+    } catch (err) {
+      console.warn("ChatboxPlan falhou em", plan.key, err);
+      lastErr = err;
+      if (cgPlanState.items.length) {
+        raw = cgPlanState.items.map(x => ({ hora: x.t, titulo: x.txt, local: x.place, detalhe: x.det }));
+        break;
+      }
+      const s = errText(err);
+      if (isAppCheckErr(s) || isNetErr(s) || isQuotaErr(s) || /não configurada/.test(s)) break;
+      cgPlanState.statusText = "Tentando outro modelo…";
+      cgPlanRender();
+    }
+  }
+
+  if (!cgPlanState.active) return;
+  cgPlanState.busy = false;
+
+  if (!raw || !raw.length) {
+    cgPlanState.items = [];
+    cgPlanState.statusErr = true;
+    cgPlanState.statusText = lastErr
+      ? aiErrMsg(lastErr).split("<small>")[0].replace(/<[^>]+>/g, "").trim()
+      : "Não encontrei sugestões para essas opções. Tente ajustar os filtros.";
+    cgBoxRender();
+    return;
+  }
+
+  raw = raw.slice(0, 10);
+  try { sessionStorage.setItem(ck, JSON.stringify(raw)); } catch {}
+  const keep = new Map(cgPlanState.items.map(x => [x.txt, x]));
+  cgPlanState.items = raw.map(x => {
+    const it = cgPlanToItem(x), old = keep.get(it.txt);
+    return old ? { ...it, on: old.on, t: old.t || it.t } : it;
+  });
+  const secs = ((performance.now() - t0) / 1000).toFixed(1).replace(".", ",");
+  cgPlanState.statusText = (cgPlanState.theme === "restaurante" ? "Escolha o restaurante" : "Marque o que deseja incluir") + ` · ${secs} s`;
+  if (inp) inp.value = "";
+  cgBoxRender();
+}
+
+async function cgPlanApply() {
+  if (cgPlanState.saving || cgPlanState.busy) return;
+  const sel = cgPlanState.items.filter(x => x.on);
+  const d = cgPlanDayObj();
+  if (!sel.length || !d) return;
+
+  // Caso 1: aberto de dentro do Editor do Dia -> inclui no rascunho em edição
+  if (cgPlanState.source === "editor" && editing && draft && editing.id === d.id) {
+    draft.agenda = [...(draft.agenda || []), ...sel.map(x => ({ id: uid("h"), t: x.t, txt: x.txt, place: x.place }))];
+    cgBoxClose();
+    drawAgenda();
+    toast(`${sel.length} item(ns) incluído(s) — toque em Salvar`);
+    setTimeout(() => $("#sAgenda")?.scrollIntoView({ block: "center", behavior: "smooth" }), 100);
+    return;
+  }
+
+  // Caso 2: aberto do Cartão do Dia ou do Chatbox -> salva com segurança no Firestore + botão Desfazer no chat!
+  if (!navigator.onLine) return toast("Sem internet para salvar no roteiro");
+  cgPlanState.saving = true;
+  cgPlanRender();
+  try {
+    const beforeArr = JSON.parse(JSON.stringify(d.agenda || []));
+    const added = sel.map(x => ({ id: uid("h"), t: x.t || "", txt: x.txt, place: x.place || "" }));
+    const afterArr = [...beforeArr, ...added];
+    const before = { [d.id]: beforeArr };
+    const after = { [d.id]: afterArr };
+    await cxWrite(before, after, tripId);
+
+    const key = uid("cx");
+    const msg = {
+      r: "a",
+      t: `Programação aplicada em **${shortDate(d.id)} · ${d.city}** (${sel.length} ${sel.length > 1 ? "itens" : "item"}).`,
+      cx: {
+        key,
+        actions: [],
+        trip: tripId,
+        user: user?.uid,
+        status: "applied",
+        before,
+        after,
+        labels: added.map(x => `${x.t ? x.t + " · " : ""}${x.txt}`),
+        warnings: [],
+      },
+    };
+    cxUndo = { key };
+    chatMsgs.push(msg);
+    chatSave();
+    cgPlanState.saving = false;
+    cgPlanExit(false);
+    cgBoxRender();
+    toast(`Dia ${shortDate(d.id)} atualizado ✓`);
+  } catch (err) {
+    cgPlanState.saving = false;
+    cgPlanRender();
+    toast(err?.message || "Não foi possível salvar agora");
+  }
+}
+
+function cgPlanRender() {
+  const host = $("#cgBoxPlan");
+  if (!host || !cgPlanState.active) return;
+  const d = cgPlanDayObj();
+  if (!d) {
+    host.innerHTML = `<div class="v319-pempty">Nenhum dia disponível nesta viagem.</div>`;
+    return;
+  }
+
+  const hasPlan = dayHasAgendaItems(d);
+  const lockedDay = cgPlanState.source === "editor";
+  const dayHeaderHtml = `
+    <div class="v319-phead">
+      ${lockedDay
+        ? `<span class="v319-pday-lbl">${esc(shortDate(d.id))} · ${esc(d.city)}</span>`
+        : `<select class="v319-pday-sel" id="v319PlanDay" aria-label="Dia para planejar">
+            ${days.map(x => `<option value="${esc(x.id)}" ${x.id === d.id ? "selected" : ""}>${esc(shortDate(x.id))} · ${esc(x.city)}${dayHasAgendaItems(x) ? ` (${x.agenda.length})` : ""}</option>`).join("")}
+          </select>`}
+      <span class="v319-pmode">${hasPlan ? `Analisar · ${d.agenda.length}` : "Do zero"}</span>
+    </div>`;
+
+  if (cgPlanState.step === "form") {
+    const thObj = AI_THEMES[cgPlanState.theme] || AI_THEMES.passeio;
+    const qsHtml = thObj.qs.map(q => {
+      if (q.type === "time") {
+        return `<div class="v319-pq">
+          <span class="v319-plbl">${esc(q.label)}</span>
+          <input type="time" class="v319-ptime" data-cgpq="${esc(q.k)}" value="${esc(cgPlanState.ans[q.k] || "")}">
+        </div>`;
+      }
+      const opts = typeof q.opts === "function" ? q.opts() : q.opts;
+      const val = cgPlanState.ans[q.k];
+      return `<div class="v319-pq">
+        <span class="v319-plbl">${esc(q.label)}</span>
+        <div class="v319-pchips">
+          ${opts.length ? opts.map(o => {
+            const on = q.multi ? (val || []).includes(o) : val === o;
+            return `<button type="button" class="v319-pchip ${on ? "on" : ""}" data-cgpk="${esc(q.k)}" data-cgpv="${esc(o)}" data-cgpm="${q.multi ? "1" : "0"}" aria-pressed="${on ? "true" : "false"}">${on ? '<i aria-hidden="true">✓</i>' : ""}${esc(o)}</button>`;
+          }).join("") : `<span class="v319-phint">Escolha um parque neste dia primeiro.</span>`}
+        </div>
+      </div>`;
+    }).join("");
+
+    host.innerHTML = `
+      ${dayHeaderHtml}
+      <div class="v319-pbubble">
+        <div class="v319-pq">
+          <span class="v319-plbl">Tema</span>
+          <div class="v319-pchips">
+            ${Object.entries(AI_THEMES).map(([k, v]) => {
+              const on = cgPlanState.theme === k;
+              return `<button type="button" class="v319-pchip theme ${on ? "on" : ""}" data-cgpt="${k}" aria-pressed="${on ? "true" : "false"}">${on ? '<i aria-hidden="true">✓</i>' : ""}${esc(v.label)}</button>`;
+            }).join("")}
+          </div>
+        </div>
+        ${qsHtml}
+        <button type="button" class="v319-pgo" id="v319PlanGo">
+          ${ic("spark")}<span>${hasPlan ? "Analisar e sugerir melhorias" : "Gerar roteiro do dia"}</span>
+        </button>
+      </div>
+    `;
+    return;
+  }
+
+  // Step: results (streaming or done)
+  const selCount = cgPlanState.items.filter(x => x.on).length;
+  const applyLabel = cgPlanState.saving
+    ? "Salvando…"
+    : (cgPlanState.source === "editor"
+      ? (selCount ? `Adicionar ${selCount} ao editor` : "Selecione itens")
+      : (selCount ? `Salvar ${selCount} ${selCount > 1 ? "itens" : "item"} no dia` : "Selecione itens"));
+
+  host.innerHTML = `
+    ${dayHeaderHtml}
+    <div class="v319-pbubble results">
+      <div class="v319-pst ${cgPlanState.statusErr ? "err" : ""}">
+        ${cgPlanState.busy ? '<span class="spin"></span>' : ""}
+        <span>${esc(cgPlanState.statusText || "")}</span>
+      </div>
+      ${cgPlanState.busy && !cgPlanState.items.length ? `<div class="v319-pskel"><div></div><div></div><div></div></div>` : ""}
+      ${cgPlanState.items.length ? `
+        <div class="v319-plist">
+          ${cgPlanState.items.map(x => `
+            <div class="v319-pitem ${x.on ? "on" : ""}" data-cgpi="${esc(x.id)}">
+              <span class="v319-pcb" aria-hidden="true">${x.on ? "✓" : ""}</span>
+              <div class="v319-ptx">
+                <b>${esc(x.txt)}</b>
+                ${x.det ? `<small>${esc(x.det)}</small>` : ""}
+                <a href="${esc(mapsSearch(x.place))}" target="_blank" rel="noopener">${esc(x.place)} ↗</a>
+              </div>
+              <input type="time" class="v319-pit" value="${esc(x.t)}" data-cgpit="${esc(x.id)}" aria-label="Horário">
+            </div>`).join("")}
+        </div>` : ""}
+      <div class="v319-pacts">
+        ${cgPlanState.items.length ? `<button type="button" class="v319-pgo" id="v319PlanApply" ${(!selCount || cgPlanState.busy || cgPlanState.saving) ? "disabled" : ""}>${esc(applyLabel)}</button>` : ""}
+        <div class="v319-pacts-sec">
+          <button type="button" class="v319-psec" id="v319PlanBack" ${cgPlanState.busy ? "disabled" : ""}>Ajustar opções</button>
+          ${cgPlanState.statusErr ? `<button type="button" class="v319-psec" id="v319PlanRetry">Tentar novamente</button>` : ""}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+// Event delegation for #cgBoxPlanToggle and #cgBoxPlan
+$("#cgBoxPlanToggle")?.addEventListener("click", () => {
+  if (typeof v17Haptic === "function") v17Haptic(10);
+  if (cgPlanState.active) {
+    cgPlanExit(true);
+  } else {
+    cgBoxOpenPlan(focusDay || days[0]?.id, { source: "chat" });
+  }
+});
+
+$("#cgBoxPlan")?.addEventListener("change", e => {
+  const daySel = e.target.closest("#v319PlanDay");
+  if (daySel) {
+    cgPlanState.dayId = daySel.value;
+    const d = cgPlanDayObj();
+    const autoTheme = ["restaurante", "parque", "compras", "passeio"].find(k => (d?.types || []).includes(k)) || cgPlanState.theme;
+    cgPlanState.theme = autoTheme;
+    cgPlanState.ans = cgPlanApplyDefaults(d, autoTheme);
+    cgPlanState.step = "form";
+    cgPlanState.items = [];
+    cgPlanRender();
+    return;
+  }
+  const timeInp = e.target.closest("[data-cgpq]");
+  if (timeInp) {
+    cgPlanState.ans[timeInp.dataset.cgpq] = timeInp.value;
+    return;
+  }
+  const itTime = e.target.closest("[data-cgpit]");
+  if (itTime) {
+    const it = cgPlanState.items.find(z => z.id === itTime.dataset.cgpit);
+    if (it) it.t = itTime.value;
+  }
+});
+
+$("#cgBoxPlan")?.addEventListener("click", e => {
+  if (e.target.closest("a,input,select")) return;
+  const thBtn = e.target.closest("[data-cgpt]");
+  if (thBtn) {
+    if (typeof v17Haptic === "function") v17Haptic(8);
+    cgPlanState.theme = thBtn.dataset.cgpt;
+    cgPlanState.ans = cgPlanApplyDefaults(cgPlanDayObj(), cgPlanState.theme);
+    cgPlanRender();
+    return;
+  }
+  const qBtn = e.target.closest("[data-cgpk]");
+  if (qBtn) {
+    if (typeof v17Haptic === "function") v17Haptic(8);
+    const k = qBtn.dataset.cgpk, v = qBtn.dataset.cgpv;
+    if (qBtn.dataset.cgpm === "1") {
+      const arr = cgPlanState.ans[k] || [];
+      cgPlanState.ans[k] = arr.includes(v) ? arr.filter(x => x !== v) : [...arr, v];
+    } else {
+      cgPlanState.ans[k] = v;
+      if (cgPlanState.theme === "restaurante" && k === "refeicao") {
+        cgPlanState.ans.hora = MEAL_TIME[v] || cgPlanState.ans.hora;
+      }
+    }
+    cgPlanRender();
+    return;
+  }
+  if (e.target.closest("#v319PlanGo") || e.target.closest("#v319PlanRetry")) {
+    if (typeof v17Haptic === "function") v17Haptic(12);
+    cgPlanRun();
+    return;
+  }
+  if (e.target.closest("#v319PlanApply")) {
+    if (typeof v17Haptic === "function") v17Haptic(14);
+    cgPlanApply();
+    return;
+  }
+  if (e.target.closest("#v319PlanBack")) {
+    if (typeof v17Haptic === "function") v17Haptic(8);
+    cgPlanState.step = "form";
+    cgBoxRender();
+    return;
+  }
+  const itemRow = e.target.closest("[data-cgpi]");
+  if (itemRow && !cgPlanState.busy) {
+    const it = cgPlanState.items.find(z => z.id === itemRow.dataset.cgpi);
+    if (it) {
+      it.on = !it.on;
+      cgPlanRender();
+    }
+  }
+});
 
 boot();
 setTimeout(checkUpdate, 4000);
