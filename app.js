@@ -16,7 +16,7 @@ import { getGoogleMapsKey, saveGoogleMapsKeyLocal, ensureGoogleMap, renderGoogle
 import { renderTrendsPanel, cityToDestSlug } from "./js/trends-feed.js";
 import { createOnboardingTour } from "./js/onboarding-tour.js";
 import { initInstagramClipboardWatcher, extractInstagramUrl, getClipboardPermState } from "./js/ig-clipboard.js";
-const APP_VERSION = "30.0.0";
+const APP_VERSION = "31.2.0";
 const FIREBASE_CONFIG = {
   apiKey: "AIzaSyAWgv7yMRXnpURGJ-m6kpI-iajEYYdvD90",
   authDomain: "roteiro-eua.firebaseapp.com",
@@ -689,14 +689,26 @@ function renderStats(){
     .map(([v,l,c]) => `<div class="stat" style="--sc:${c}"><b>${v}</b><span>${l}</span></div>`).join("");
 }
 function renderFilters(){
-  const cities = ["Todas", ...new Set(days.map(d=>d.city))];
-  if(!cities.includes(filter)) filter = "Todas";
+  const cities = [...new Set(days.map(d => d.city).filter(Boolean))];
+  if(filter !== "Todas" && !cities.includes(filter)) filter = "Todas";
+  const allOn = filter === "Todas";
   $("#filters").innerHTML = cities.map(c => {
-    const count = c==="Todas" ? days.length : days.filter(d=>d.city===c).length;
-    return `<button class="chip ${c===filter?"on":""}" data-c="${esc(c)}">${c==="Todas"?"":`<i class="cdot" style="background:${cityColor(c)}"></i>`}${esc(c)} <span style="opacity:.55">${count}</span></button>`;
+    const cp = typeof v17CityPastel === "function" ? v17CityPastel(c) : cityColor(c);
+    const active = allOn || filter === c;
+    const isolated = !allOn && filter === c;
+    return `<button type="button" class="v312-cpill ${active ? "colored" : "muted"} ${isolated ? "selected" : ""}" data-c="${esc(c)}" style="--cp:${cp}" aria-pressed="${active ? "true" : "false"}"><i></i><span>${esc(c)}</span></button>`;
   }).join("");
 }
-$("#filters").addEventListener("click", e => { const c = e.target.closest("[data-c]"); if(c){ filter = c.dataset.c; renderFilters(); renderList(); } });
+$("#filters").addEventListener("click", e => {
+  const c = e.target.closest("[data-c]");
+  if(!c) return;
+  const targetCity = c.dataset.c;
+  // Toca numa cidade para isolá-la; toca de novo na mesma para voltar para todas coloridas
+  filter = (filter === targetCity) ? "Todas" : targetCity;
+  if(typeof v17Haptic === "function") v17Haptic(10);
+  renderFilters();
+  renderList();
+});
 function typeTag(d, k){
   const T = TYPES[k]; if(!T) return "";
   const label = k==="parque" && parkList(d).length ? parkList(d).join(" + ") : T.label;
@@ -6277,11 +6289,7 @@ function renderCalendarHtml(){
   const MONTH_NAMES = ["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"];
   const WDAYS = ["Dom","Seg","Ter","Qua","Qui","Sex","Sáb"];
   const cities = [...new Set(days.map(d => d.city).filter(Boolean))];
-  const legend = cities.length > 1 ? `<div class="v291-cal-leg">${cities.map(c => {
-    const cp = typeof v17CityPastel === "function" ? v17CityPastel(c) : cityColor(c);
-    const dim = filter !== "Todas" && filter !== c;
-    return `<span class="v291-cal-litem ${dim ? "dim" : ""}" style="--cp:${cp}"><i></i>${esc(c)}</span>`;
-  }).join("")}</div>` : "";
+  const legend = "";
 
   const blocks = [...months.entries()].map(([ym, mDays]) => {
     const [yr, mo] = ym.split("-").map(Number);
@@ -6685,19 +6693,22 @@ function cgBoxRender(){
       const curD = days.find(x => x.id === focusDay) || days[0];
       const cityLbl = curD?.city || (cityNames()[0] || "sua viagem");
       const firstPark = days.flatMap(d => parkList(d))[0] || "";
-      const inAgora = (typeof v26MarkAgoraActive === "function" && !!$(".tabbar .tab.v26-agora-on")) || !$("#viewLive")?.classList.contains("hidden");
+      const onLiveCity = !$("#viewLive")?.classList.contains("hidden");
+      const onLivePark = !$("#viewParques")?.classList.contains("hidden");
+      const inAgora = onLiveCity || onLivePark;
+      const parkModeNow = onLivePark || isPark;
       const caps = inAgora
-        ? (isPark ? [
+        ? (parkModeNow ? [
             { ico: "clock", cap: "Hora de sair sem perder reserva", lead: "Pergunte:", ex: `Que horas precisamos sair do ${firstPark || cityLbl} para a próxima reserva?` },
-            { ico: "refresh", cap: "Desvio e recálculo de fila", lead: "Pergunte:", ex: `A fila caiu agora — vale trocar de atração ou atrasa nosso plano?` },
-            { ico: "users", cap: "Crianças e altura no parque", lead: "Pergunte:", ex: `Qual a melhor atração perto daqui para crianças com altura restrita?` },
-            { ico: "fork", cap: "Pausa rápida no ar-condicionado", lead: "Peça:", ex: `Onde comer rápido perto daqui com Mobile Order se chover?` },
-            { ico: "zap", cap: "Atalho Single Rider / fim do dia", lead: "Pergunte:", ex: `O que ainda dá tempo de fazer antes de fechar o ${firstPark || "parque"}?` },
+            { ico: "refresh", cap: "Desvio e recálculo de fila", lead: "Pergunte:", ex: "A fila caiu agora — vale trocar de atração ou atrasa nosso plano?" },
+            { ico: "users", cap: "Crianças e altura no parque", lead: "Pergunte:", ex: "Qual a melhor atração perto daqui para crianças com altura restrita?" },
+            { ico: "fork", cap: "Pausa rápida no ar-condicionado", lead: "Peça:", ex: "Onde comer rápido perto daqui com Mobile Order se chover?" },
+            { ico: "zap", cap: "Single Rider e fim de dia", lead: "Pergunte:", ex: `O que ainda dá tempo de fazer antes de fechar o ${firstPark || "parque"}?` },
           ] : [
             { ico: "clock", cap: "Hora de sair para o compromisso", lead: "Pergunte:", ex: `Que horas precisamos sair para a próxima parada em ${cityLbl}?` },
-            { ico: "alert", cap: "Plano B de chuva ou atraso", lead: "Pergunte:", ex: `Se chover ou atrasarmos agora, o que encaixa antes da reserva?` },
+            { ico: "alert", cap: "Plano B de chuva ou atraso", lead: "Pergunte:", ex: "Se chover ou atrasarmos agora, o que encaixa antes da reserva?" },
             { ico: "compass", cap: "Janela livre por perto", lead: "Pergunte:", ex: `Sobrou tempo agora em ${cityLbl} — o que vale fazer a pé?` },
-            { ico: "car", cap: "Transporte ideal no momento", lead: "Pergunte:", ex: `Melhor ir de metrô, a pé ou carro até a próxima parada?` },
+            { ico: "car", cap: "Transporte ideal no momento", lead: "Pergunte:", ex: "Melhor ir de metrô, a pé ou carro até a próxima parada?" },
             { ico: "users", cap: "Divisão rápida e reencontro", lead: "Peça:", ex: `Sugira duas opções próximas em ${cityLbl} e um ponto de reencontro` },
           ])
         : [
@@ -7728,7 +7739,7 @@ $("#focus")?.addEventListener("click", e => {
 const v17RenderFiltersBase = renderFilters;
 renderFilters = function() {
   v17RenderFiltersBase();
-  $$("#filters .chip").forEach(ch => {
+  $$("#filters .chip, #filters .v312-cpill").forEach(ch => {
     const c = ch.dataset.c;
     if (c && c !== "Todas") ch.style.setProperty("--cp", v17CityPastel(c));
   });
@@ -8273,12 +8284,14 @@ function v21PromptGoogleMapsKey() {
   mpShow();
 }
 
+let v31MapsMode = "WALK";
+let v31RouteSummaryTxt = "";
 function v21DrawGMapsBar() {
   let bar = $("#v21GMapsBar");
   if (!bar && $("#mpMap")) {
     bar = document.createElement("div");
     bar.id = "v21GMapsBar";
-    bar.className = "v21-gmaps-bar";
+    bar.className = "v21-gmaps-bar v31-gmaps-bar";
     $("#mpMap").before(bar);
   }
   if (!bar) return;
@@ -8286,12 +8299,39 @@ function v21DrawGMapsBar() {
   const usingG = !!key && isGoogleMapsActive();
   const isAdmin = !trip || trip.owner === user?.uid;
   if (!usingG) {
-    bar.hidden = true;
-    bar.innerHTML = "";
+    if (!isAdmin) {
+      bar.hidden = true;
+      bar.innerHTML = "";
+      return;
+    }
+    bar.hidden = false;
+    bar.innerHTML = `
+      <span class="v31-gm-meta">Mapa padrão (MapLibre)</span>
+      <button type="button" class="v31-gm-cfg" id="v31EnableGMaps">Ativar Google Maps</button>
+    `;
+    bar.querySelector("#v31EnableGMaps").onclick = () => v21PromptGoogleMapsKey();
     return;
   }
   bar.hidden = false;
-  bar.innerHTML = `<span>🗺 <b>Google Maps</b> · Radar do grupo pronto</span>`;
+  const modes = [
+    ["WALK", "A pé"],
+    ["TRANSIT", "Metrô/Ônibus"],
+    ["DRIVE", "Carro"],
+  ];
+  bar.innerHTML = `
+    <div class="v31-gm-modes" role="tablist" aria-label="Modo de rota no Google Maps">
+      ${modes.map(([k, l]) => `<button type="button" class="${v31MapsMode === k ? "on" : ""}" data-gm-mode="${k}">${l}</button>`).join("")}
+    </div>
+    <span class="v31-gm-meta">${esc(v31RouteSummaryTxt || "Google Maps")}</span>
+  `;
+  bar.querySelectorAll("[data-gm-mode]").forEach(btn => {
+    btn.onclick = () => {
+      v31MapsMode = btn.dataset.gmMode;
+      v31RouteSummaryTxt = "";
+      v21DrawGMapsBar();
+      mpMarkers(false);
+    };
+  });
 }
 
 const v21MpShowBase = mpShow;
@@ -8337,7 +8377,12 @@ mpMarkers = function(fit) {
     onlyGroup: v18VecOnlyGroup,
     allDays: mp.day === "all",
     selectedIdx: mp.sel,
+    travelMode: v31MapsMode,
     colorOf: mpColor,
+    onRouteSummary: info => {
+      v31RouteSummaryTxt = info?.durationSummary ? `~${info.durationSummary}` : "Google Maps";
+      v21DrawGMapsBar();
+    },
     fallbackCenter: mpCityCenter(days.find(x => x.id === mp.day)),
     fit,
     dayKey: String(mp.day || ""),

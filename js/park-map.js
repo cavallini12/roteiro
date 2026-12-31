@@ -83,6 +83,7 @@ function buildFallbackPois(kbPark, items = [], nowMin = 600) {
       land: it.land || "",
       indoor: !!it.kbRide?.indoor,
       durationMin: it.durationMin || it.kbRide?.durationMin || 8,
+      heightCm: Number(it.heightCm ?? it.kbRide?.heightCm ?? 0) || 0,
       approximatePos: true,
     });
   }
@@ -130,6 +131,7 @@ export async function openPremiumParkMap({
   isSim = false,
   canEdit = true,
   initialFilter = "all",
+  initialHeightCm = 0,
   loadParkMapData,
   loadMapLibre,
   mapStyles = {},
@@ -156,6 +158,13 @@ export async function openPremiumParkMap({
   let allPois = [];
   let selectedPoi = null;
   let filterCat = initialFilter || "all";
+  let heightFilterCm = Number(initialHeightCm) > 0 ? Number(initialHeightCm) : 0;
+  let testOrigin = null; // { lat, lng, label }
+  let pickOriginMode = false;
+  let originMenuOpen = false;
+  const footRouteCache = new Map();
+  let activeRouteInfo = null; // { targetId, coords, distM, walkMin, isRealPath }
+  let routeReqSeq = 0;
   let searchQuery = "";
   let searchOpen = false;
   let darkStyle = false;
@@ -225,10 +234,14 @@ export async function openPremiumParkMap({
       <!-- RIGHT FLOATING MAP CONTROLS -->
       <div class="vpm-fab-col">
         <button type="button" class="vpm-mfab" id="vpmCenterTarget" title="Focar destino e rota" aria-label="Focar destino">🎯</button>
+        <button type="button" class="vpm-mfab" id="vpmPickOrigin" title="Escolher ponto de partida (modo teste)" aria-label="Escolher ponto de partida">⚑</button>
         <button type="button" class="vpm-mfab" id="vpmCenterGps" title="Minha localização GPS" aria-label="Meu GPS">⌖</button>
         <button type="button" class="vpm-mfab" id="vpmFitAll" title="Ver parque inteiro" aria-label="Ver parque inteiro">⛶</button>
         <button type="button" class="vpm-mfab" id="vpmLegendBtn" title="Legenda de cores" aria-label="Legenda">ⓘ</button>
       </div>
+
+      <!-- TEST MODE DEPARTURE PICKER -->
+      <div class="vpm-origin-pop" id="vpmOriginPop" hidden></div>
 
       <!-- COMPACT LEGEND -->
       <div class="vpm-legend" id="vpmLegend" hidden>
@@ -271,6 +284,15 @@ export async function openPremiumParkMap({
         return { lat: userGps.lat, lng: userGps.lng, isRealGps: true, label: "Sua posição (GPS)" };
       }
     }
+    if (testOrigin && Number.isFinite(testOrigin.lat) && Number.isFinite(testOrigin.lng)) {
+      return {
+        lat: testOrigin.lat,
+        lng: testOrigin.lng,
+        isRealGps: false,
+        isCustomOrigin: true,
+        label: testOrigin.label || "Partida (modo teste)",
+      };
+    }
     const landCoords = (kbPark?.id && currentLand && PARK_GPS_ANCHORS[kbPark.id]?.lands?.[currentLand])
       || (kbPark?.id && PARK_GPS_ANCHORS[kbPark.id]?.center)
       || center;
@@ -278,6 +300,7 @@ export async function openPremiumParkMap({
       lat: landCoords[0],
       lng: landCoords[1],
       isRealGps: false,
+      isCustomOrigin: false,
       label: currentLand ? `Referência: ${currentLand}` : "Referência: entrada do parque",
     };
   }
@@ -308,6 +331,7 @@ export async function openPremiumParkMap({
   function matchesFilter(poi) {
     if (filterCat === "group") return false; // só amigos no modo grupo
     if (filterCat !== "all" && poi.cat !== filterCat) return false;
+    if (heightFilterCm > 0 && poi.cat === "ride" && Number(poi.heightCm || 0) > heightFilterCm) return false;
     if (searchQuery) {
       const q = normParkText(searchQuery);
       const hay = normParkText(`${poi.name} ${poi.land || ""}`);
@@ -331,11 +355,33 @@ export async function openPremiumParkMap({
       { id: "show", lbl: `🎭 Shows`, n: counts.show },
       ...(counts.group > 0 ? [{ id: "group", lbl: `👥 Grupo`, n: counts.group }] : []),
     ];
+    const hOpts = [0, 97, 102, 107, 112, 122, 130];
     $m("#vpmFilters").innerHTML = chips.map(c => `
       <button type="button" class="vpm-chip ${filterCat === c.id ? "on" : ""}" data-cat="${c.id}">
         ${c.lbl}${c.n ? ` <span>${c.n}</span>` : ""}
       </button>
-    `).join("");
+    `).join("") + `
+      <label class="vpm-chip vpm-hchip ${heightFilterCm > 0 ? "on" : ""}" title="Filtrar atrações por altura da criança">
+        <span>Altura</span>
+        <select id="vpmHeightSel" aria-label="Filtrar atrações por altura máxima da criança">
+          ${hOpts.map(h => `<option value="${h}" ${heightFilterCm === h ? "selected" : ""}>${h === 0 ? "Todas" : `≤ ${h} cm`}</option>`).join("")}
+        </select>
+      </label>
+    `;
+    const hSel = $m("#vpmHeightSel");
+    if (hSel) {
+      hSel.onchange = e => {
+        haptic(8);
+        heightFilterCm = Number(e.target.value) || 0;
+        renderFilterChips();
+        syncMarkerVisibility();
+        if (selectedPoi && !matchesFilter(selectedPoi)) {
+          selectedPoi = null;
+          renderDetailCard();
+          updateRouteLine();
+        }
+      };
+    }
 
     $m("#vpmFilters").querySelectorAll("[data-cat]").forEach(btn => {
       btn.onclick = () => {
@@ -354,32 +400,20 @@ export async function openPremiumParkMap({
     });
   }
 
-  function updateRouteLine() {
+  function setRouteGeoJson(coords, isRealPath = false) {
     if (!map || !map.isStyleLoaded()) return;
-    const target = selectedPoi || allPois.find(isPrimaryPoi) || null;
-    const origin = getGuidanceOrigin();
-
-    let features = [];
-    if (target && Number.isFinite(target.lat) && Number.isFinite(target.lng) && Number.isFinite(origin.lat) && Number.isFinite(origin.lng)) {
-      const dist = haversineMeters(origin.lat, origin.lng, target.lat, target.lng);
-      if (dist > 15 && dist < 5000) {
-        features = [{
-          type: "Feature",
-          properties: {},
-          geometry: {
-            type: "LineString",
-            coordinates: [
-              [origin.lng, origin.lat],
-              [target.lng, target.lat],
-            ],
-          },
-        }];
-      }
-    }
+    const features = (Array.isArray(coords) && coords.length >= 2) ? [{
+      type: "Feature",
+      properties: { real: isRealPath ? 1 : 0 },
+      geometry: { type: "LineString", coordinates: coords },
+    }] : [];
     const geojson = { type: "FeatureCollection", features };
     const src = map.getSource("vpm-route");
     if (src) {
       src.setData(geojson);
+      try {
+        map.setPaintProperty("vpm-route-line", "line-dasharray", isRealPath ? [1, 0] : [1.8, 1.4]);
+      } catch {}
     } else {
       map.addSource("vpm-route", { type: "geojson", data: geojson });
       map.addLayer({
@@ -387,16 +421,106 @@ export async function openPremiumParkMap({
         type: "line",
         source: "vpm-route",
         layout: { "line-cap": "round", "line-join": "round" },
-        paint: { "line-color": "#38bdf8", "line-width": 9, "line-opacity": 0.25 },
+        paint: { "line-color": "#38bdf8", "line-width": 9, "line-opacity": 0.26 },
       });
       map.addLayer({
         id: "vpm-route-line",
         type: "line",
         source: "vpm-route",
         layout: { "line-cap": "round", "line-join": "round" },
-        paint: { "line-color": "#38bdf8", "line-width": 4, "line-dasharray": [1.8, 1.4], "line-opacity": 0.95 },
+        paint: {
+          "line-color": "#38bdf8",
+          "line-width": 4.2,
+          "line-dasharray": isRealPath ? [1, 0] : [1.8, 1.4],
+          "line-opacity": 0.96,
+        },
       });
     }
+  }
+
+  function buildHubFallbackCoords(origin, target) {
+    const center = getParkCenter();
+    const direct = haversineMeters(origin.lat, origin.lng, target.lat, target.lng);
+    if (direct > 240 && center) {
+      const viaHub = haversineMeters(origin.lat, origin.lng, center[0], center[1]) + haversineMeters(center[0], center[1], target.lat, target.lng);
+      if (viaHub <= direct * 1.38) {
+        return [[origin.lng, origin.lat], [center[1], center[0]], [target.lng, target.lat]];
+      }
+    }
+    return [[origin.lng, origin.lat], [target.lng, target.lat]];
+  }
+
+  async function fetchRealParkFootRoute(origin, target) {
+    const key = `${origin.lat.toFixed(5)},${origin.lng.toFixed(5)}->${target.lat.toFixed(5)},${target.lng.toFixed(5)}`;
+    if (footRouteCache.has(key)) return footRouteCache.get(key);
+    if (typeof navigator !== "undefined" && !navigator.onLine) return null;
+
+    const direct = haversineMeters(origin.lat, origin.lng, target.lat, target.lng);
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 2800);
+    try {
+      const url = `https://router.project-osrm.org/route/v1/foot/${origin.lng.toFixed(6)},${origin.lat.toFixed(6)};${target.lng.toFixed(6)},${target.lat.toFixed(6)}?overview=full&geometries=geojson`;
+      const res = await fetch(url, { signal: ctrl.signal });
+      if (!res.ok) return null;
+      const j = await res.json();
+      const rt = j?.routes?.[0];
+      const coords = rt?.geometry?.coordinates;
+      const dist = Number(rt?.distance);
+      if (Array.isArray(coords) && coords.length >= 2 && Number.isFinite(dist) && dist <= Math.max(direct * 2.8, direct + 350)) {
+        const info = {
+          coords,
+          distM: Math.round(dist),
+          walkMin: Math.max(1, Math.ceil(dist / 65)),
+          isRealPath: true,
+        };
+        if (footRouteCache.size > 80) footRouteCache.clear();
+        footRouteCache.set(key, info);
+        return info;
+      }
+    } catch {}
+    finally { clearTimeout(timer); }
+    return null;
+  }
+
+  function updateRouteLine() {
+    if (!map || !map.isStyleLoaded()) return;
+    const target = selectedPoi || allPois.find(isPrimaryPoi) || null;
+    const origin = getGuidanceOrigin();
+    const seq = ++routeReqSeq;
+
+    if (!target || !Number.isFinite(target.lat) || !Number.isFinite(target.lng) || !Number.isFinite(origin.lat) || !Number.isFinite(origin.lng)) {
+      activeRouteInfo = null;
+      setRouteGeoJson([], false);
+      return;
+    }
+
+    const dist = haversineMeters(origin.lat, origin.lng, target.lat, target.lng);
+    if (dist <= 15 || dist >= 5000) {
+      activeRouteInfo = null;
+      setRouteGeoJson([], false);
+      return;
+    }
+
+    const key = `${origin.lat.toFixed(5)},${origin.lng.toFixed(5)}->${target.lat.toFixed(5)},${target.lng.toFixed(5)}`;
+    const cached = footRouteCache.get(key);
+    if (cached) {
+      activeRouteInfo = { targetId: target.id, ...cached };
+      setRouteGeoJson(cached.coords, true);
+      return;
+    }
+
+    const fbCoords = buildHubFallbackCoords(origin, target);
+    activeRouteInfo = { targetId: target.id, coords: fbCoords, distM: Math.round(dist), walkMin: Math.max(1, Math.ceil(dist / 65)), isRealPath: false };
+    setRouteGeoJson(fbCoords, false);
+
+    fetchRealParkFootRoute(origin, target).then(realInfo => {
+      if (destroyed || seq !== routeReqSeq || !realInfo) return;
+      activeRouteInfo = { targetId: target.id, ...realInfo };
+      setRouteGeoJson(realInfo.coords, true);
+      if (selectedPoi && selectedPoi.id === target.id) {
+        renderDetailCard();
+      }
+    });
   }
 
   function renderOriginMarker(L) {
@@ -438,10 +562,15 @@ export async function openPremiumParkMap({
     const isPrim = isPrimaryPoi(poi);
     const isBkp = isBackupPoi(poi);
     const origin = getGuidanceOrigin();
-    const distM = (Number.isFinite(poi.lat) && Number.isFinite(poi.lng))
-      ? Math.round(haversineMeters(origin.lat, origin.lng, poi.lat, poi.lng))
-      : null;
-    const walkMin = Number.isFinite(distM) ? Math.max(1, Math.ceil(distM / 65)) : null;
+    const useRealRoute = activeRouteInfo && activeRouteInfo.targetId === poi.id;
+    const distM = useRealRoute
+      ? activeRouteInfo.distM
+      : ((Number.isFinite(poi.lat) && Number.isFinite(poi.lng))
+        ? Math.round(haversineMeters(origin.lat, origin.lng, poi.lat, poi.lng))
+        : null);
+    const walkMin = useRealRoute
+      ? activeRouteInfo.walkMin
+      : (Number.isFinite(distM) ? Math.max(1, Math.ceil(distM / 65)) : null);
 
     const catLabel = poi.cat === "ride"
       ? (isPrim ? "★ Sugestão do Concierge" : isBkp ? "Plano B" : "Atração")
@@ -492,6 +621,7 @@ export async function openPremiumParkMap({
           <span class="vpm-tag ${isPrim ? "pri" : poi.cat}">${esc(catLabel)}</span>
           ${poi.cat === "ride" ? `<span class="vpm-src ${srcDot}"><i></i>${esc(srcText)}</span>` : ""}
           ${poi.vq ? `<span class="vpm-tag vq">Fila Virtual</span>` : ""}
+          ${poi.cat === "ride" && Number(poi.heightCm) > 0 ? `<span class="vpm-tag height">Mín. ${Number(poi.heightCm)} cm</span>` : ""}
         </div>
         <button type="button" class="vpm-c-close" id="vpmCardClose" aria-label="Recolher detalhes">✕</button>
       </div>
@@ -501,7 +631,7 @@ export async function openPremiumParkMap({
 
       <div class="vpm-c-metrics">
         <div>
-          <span>${origin.isRealGps ? "De você" : "Distância"}</span>
+          <span>${origin.isRealGps ? "De você" : (origin.isCustomOrigin ? "Da partida" : "Distância")}</span>
           <b>${Number.isFinite(distM) ? `${distM} m · ~${walkMin}m` : "—"}</b>
         </div>
         <div>
@@ -795,6 +925,76 @@ export async function openPremiumParkMap({
   };
   $m("#vpmCenterTarget").onclick = () => { haptic(8); fitTargetAndOrigin(); };
   $m("#vpmFitAll").onclick = () => { haptic(8); if (window.maplibregl) fitParkBounds(window.maplibregl); };
+  function renderOriginPopover() {
+    const pop = $m("#vpmOriginPop");
+    if (!pop) return;
+    if (!originMenuOpen) { pop.hidden = true; return; }
+    const anchor = kbPark?.id ? PARK_GPS_ANCHORS[kbPark.id] : null;
+    const lands = anchor?.lands ? Object.entries(anchor.lands) : [];
+    const curOrigin = getGuidanceOrigin();
+    pop.hidden = false;
+    pop.innerHTML = `
+      <div class="vpm-op-head">
+        <b>Partir de… (modo teste)</b>
+        <button type="button" id="vpmOpClose" aria-label="Fechar">✕</button>
+      </div>
+      <div class="vpm-op-sub">Atual: ${esc(curOrigin.label)}</div>
+      <div class="vpm-op-acts">
+        <button type="button" class="vpm-op-tap ${pickOriginMode ? "on" : ""}" id="vpmOpTap">📍 Tocar em um ponto no mapa</button>
+        ${testOrigin ? `<button type="button" class="vpm-op-rst" id="vpmOpReset">Voltar ao padrão</button>` : ""}
+      </div>
+      ${lands.length ? `
+        <div class="vpm-op-lands">
+          ${lands.map(([nm, coords]) => `<button type="button" data-opland="${esc(nm)}" data-olat="${coords[0]}" data-olng="${coords[1]}" class="${testOrigin?.label === nm ? "on" : ""}">${esc(nm)}</button>`).join("")}
+        </div>` : ""}
+    `;
+    pop.querySelector("#vpmOpClose").onclick = () => { originMenuOpen = false; pop.hidden = true; };
+    pop.querySelector("#vpmOpTap").onclick = () => {
+      haptic(10);
+      pickOriginMode = true;
+      originMenuOpen = false;
+      pop.hidden = true;
+      $m("#vpmPickOrigin")?.classList.add("on");
+      showToast("Toque em qualquer ponto do mapa para definir a partida.");
+    };
+    pop.querySelector("#vpmOpReset")?.addEventListener("click", () => {
+      haptic(10);
+      testOrigin = null;
+      pickOriginMode = false;
+      originMenuOpen = false;
+      pop.hidden = true;
+      $m("#vpmPickOrigin")?.classList.remove("on");
+      if (map && mapLibRef) { renderOriginMarker(mapLibRef); updateRouteLine(); renderDetailCard(); }
+      showToast("Ponto de partida restaurado.");
+    });
+    pop.querySelectorAll("[data-opland]").forEach(b => {
+      b.onclick = () => {
+        haptic(12);
+        const lat = Number(b.dataset.olat), lng = Number(b.dataset.olng), lbl = b.dataset.opland;
+        testOrigin = { lat, lng, label: lbl };
+        pickOriginMode = false;
+        originMenuOpen = false;
+        pop.hidden = true;
+        $m("#vpmPickOrigin")?.classList.add("on");
+        if (map && mapLibRef) { renderOriginMarker(mapLibRef); updateRouteLine(); renderDetailCard(); }
+        showToast(`Partida definida: ${lbl}`);
+      };
+    });
+  }
+
+  let mapLibRef = null;
+  $m("#vpmPickOrigin")?.addEventListener("click", () => {
+    haptic(10);
+    if (pickOriginMode) {
+      pickOriginMode = false;
+      $m("#vpmPickOrigin")?.classList.toggle("on", !!testOrigin);
+      showToast("Seleção por toque cancelada.");
+      return;
+    }
+    originMenuOpen = !originMenuOpen;
+    renderOriginPopover();
+  });
+
   $m("#vpmCenterGps").onclick = () => {
     haptic(8);
     if (!window.maplibregl) return;
@@ -868,6 +1068,7 @@ export async function openPremiumParkMap({
           land: kbRide?.land || itemMatch?.land || diningKb?.[0] || "",
           indoor: !!kbRide?.indoor,
           durationMin: kbRide?.durationMin || 8,
+          heightCm: Number(kbRide?.heightCm ?? itemMatch?.heightCm ?? raw.heightCm ?? 0) || 0,
           mobileOrder: !!diningKb?.[1]?.mobileOrder,
           ac: !!diningKb?.[1]?.ac,
           tip: diningKb?.[1]?.tip || "",
@@ -895,7 +1096,23 @@ export async function openPremiumParkMap({
     });
 
     map.on("zoom", syncZoomLabels);
-    map.on("click", () => {
+    mapLibRef = L;
+    map.on("click", ev => {
+      if (pickOriginMode && ev?.lngLat) {
+        pickOriginMode = false;
+        testOrigin = { lat: ev.lngLat.lat, lng: ev.lngLat.lng, label: "Ponto escolhido no mapa" };
+        $m("#vpmPickOrigin")?.classList.add("on");
+        renderOriginMarker(L);
+        updateRouteLine();
+        renderDetailCard();
+        showToast("Ponto de partida atualizado no mapa.");
+        return;
+      }
+      if (originMenuOpen) {
+        originMenuOpen = false;
+        const pop = $m("#vpmOriginPop");
+        if (pop) pop.hidden = true;
+      }
       if (selectedPoi) {
         selectedPoi = null;
         syncSelectedClass();

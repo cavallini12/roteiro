@@ -14,9 +14,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Voya">
 <script>(function(){var t=localStorage.getItem("tema")||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");document.documentElement.dataset.theme=t;})();</script>
-<link rel="stylesheet" href="styles/tokens.css?v=30.0.0">
-<link rel="stylesheet" href="app.css?v=30.0.0">
-<link rel="stylesheet" href="styles/voya-v28.css?v=30.0.0">
+<link rel="stylesheet" href="styles/tokens.css?v=31.2.0">
+<link rel="stylesheet" href="app.css?v=31.2.0">
+<link rel="stylesheet" href="styles/voya-v28.css?v=31.2.0">
 </head>
 <body>
 <div id="bootView" class="splash" role="status" aria-live="polite">
@@ -97,12 +97,11 @@
 <div id="viewRoteiro">
   <section class="stats" id="stats"></section>
   <section id="focus"></section>
-  <nav class="filters" id="filters"></nav>
-  <div class="v291-rbar" id="routeViewBar">
-    <span class="v291-rbar-lbl" id="routeViewLbl"></span>
-    <div class="v291-rseg" role="tablist" aria-label="Visualização do roteiro">
-      <button type="button" class="on" data-rview="list" role="tab" aria-selected="true"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.5M3.5 12h.5M3.5 18h.5"/></svg><span>Lista</span></button>
-      <button type="button" data-rview="cal" role="tab" aria-selected="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg><span>Calendário</span></button>
+  <div class="v312-rbar" id="routeViewBar">
+    <nav class="filters v312-cities" id="filters" aria-label="Filtrar por cidade"></nav>
+    <div class="v291-rseg v312-glass-seg" role="tablist" aria-label="Visualização do roteiro">
+      <button type="button" class="on" data-rview="list" role="tab" aria-selected="true" aria-label="Lista" title="Lista"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.5M3.5 12h.5M3.5 18h.5"/></svg></button>
+      <button type="button" data-rview="cal" role="tab" aria-selected="false" aria-label="Calendário" title="Calendário"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg></button>
     </div>
   </div>
   <section id="list"></section>
@@ -466,6 +465,6 @@
   </div>
 </aside>
 <div class="toast" id="toast"></div>
-<script type="module" src="app.js?v=30.0.0"></script>
+<script type="module" src="app.js?v=31.2.0"></script>
 </body>
 </html>

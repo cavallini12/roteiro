@@ -1,13 +1,15 @@
 /* =========================================================
-   VOYA AGORA (CIDADE) v30.0.0 — Copiloto Contextual (Bloco 1)
-   - Mesma gramática de decisão do Parque: faixa de contexto, 1 decisão
-     principal, 3 números grandes, "Por quê?", 2 ações no polegar e
-     lógica determinística de Hora de Sair (em degraus, sem spam).
-   - Cinco estados explícitos: Normal, Alerta, Indefinição, Offline e Encerramento.
+   VOYA AGORA (CIDADE) v31.2.0 — Copiloto Contextual (Bloco 1)
+   - Mesma gramática do Parque: 1 decisão principal, 3 números grandes,
+     Hora de sair determinística em degraus, "Por que agora?", seletor
+     rápido de transporte (A pé / Transporte / Carro) e alternância
+     entre opções sem duplicar cartão de transporte dentro do cartão.
    ========================================================= */
-import { mountDayTransitCard, buildGoogleMapsDirUrl } from "./transit-card.js";
+import { buildGoogleMapsDirUrl } from "./transit-card.js";
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+const cityUiState = new Map(); // dayId -> { idx, mode }
 
 function parseHM(hm) {
   const m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(String(hm || "").trim());
@@ -20,28 +22,36 @@ function fmtMin(totalMin) {
   return `${String(Math.floor(v / 60)).padStart(2, "0")}:${String(v % 60).padStart(2, "0")}`;
 }
 
-function computeDepartureState({ isToday, nowHM, next, altNext, wx, isOffline, cityName }) {
-  if (!next) return { state: "empty", reasons: [], metrics: ["—", "—", wx ? `${Math.round(wx.max)}°` : "—"], metricLabels: ["Caminhada", "Janela", "Clima"] };
+function computeCityDecision({ isToday, nowHM, target, altNext, wx, isOffline, cityName, mode, placeQ }) {
+  if (!target) {
+    return {
+      state: "empty",
+      reasons: [],
+      metrics: ["—", "—", wx ? `${Math.round(wx.max)}°` : "—"],
+      metricLabels: ["Trajeto", "Janela", "Clima"],
+    };
+  }
 
-  const targetMin = parseHM(next.t);
+  const targetMin = parseHM(target.t);
   const nowMin = isToday ? parseHM(nowHM) : null;
   const rainProb = Number(wx?.rain ?? 0);
   const isRainRisk = rainProb >= 55;
-  const isFixedBooking = /reserv|ingresso|voo|check-?in|show|mirante|embarque|mesa|tour/i.test(`${next.txt} ${next.place || ""}`);
+  const isFixedBooking = /reserv|ingresso|voo|check-?in|show|mirante|embarque|mesa|tour|aeroporto/i.test(`${target.txt} ${target.place || ""}`);
   const bufferMin = isFixedBooking ? 15 : 10;
-  const estWalkMin = next.place ? 12 : 8;
+  const estTravelMin = mode === "DRIVE" ? 15 : mode === "TRANSIT" ? 20 : (target.place ? 12 : 8);
+  const travelLabel = mode === "DRIVE" ? "De carro" : mode === "TRANSIT" ? "Transporte" : "A pé";
 
   let state = "normal";
   let alertBanner = null;
   let windowMetric = "Livre";
   let windowLabel = "Janela";
-  let headline = next.txt;
-  let subtitle = next.place ? `Próxima parada em ${next.place}` : "Próxima etapa do roteiro urbano";
+  let headline = target.txt;
+  let subtitle = target.place ? target.place : `Próxima etapa em ${cityName || "cidade"}`;
   const reasons = [];
 
   if (targetMin !== null && nowMin !== null) {
     const minsUntil = targetMin - nowMin;
-    const leaveAtMin = targetMin - estWalkMin - bufferMin;
+    const leaveAtMin = targetMin - estTravelMin - bufferMin;
     const minsToLeave = leaveAtMin - nowMin;
 
     if (minsUntil < 0) {
@@ -49,65 +59,65 @@ function computeDepartureState({ isToday, nowHM, next, altNext, wx, isOffline, c
       state = "alert";
       windowMetric = `+${lateMin}m`;
       windowLabel = "Atraso";
-      headline = `Horário de ${next.txt} passou (${next.t})`;
+      headline = `${target.txt} (${target.t} passou)`;
       subtitle = altNext ? `Considere seguir para ${altNext.txt} ou confirmar no canal oficial.` : "Revalide com o grupo se ainda vale manter.";
-      alertBanner = { tone: "late", text: `Compromisso marcado para ${next.t} · margem vencida há ${lateMin} min` };
-      reasons.push(`O horário agendado (${next.t}) já passou em ${lateMin} min.`);
+      alertBanner = { tone: "late", text: `Horário marcado para ${target.t} · vencido há ${lateMin} min` };
+      reasons.push(`O horário agendado (${target.t}) já passou em ${lateMin} min.`);
     } else if (minsToLeave <= 5) {
       state = "alert";
       windowMetric = `Saia ${fmtMin(leaveAtMin)}`;
       windowLabel = "Hora de sair";
-      headline = `Sair agora para ${next.txt}`;
-      subtitle = `Chegada estimada ~${fmtMin(nowMin + estWalkMin)} (compromisso às ${next.t}).`;
-      alertBanner = { tone: "urgent", text: `Janela crítica: faltam ${Math.max(0, minsUntil)} min para ${next.t}` };
-      reasons.push(`Deslocamento estimado de ${estWalkMin} min + ${bufferMin} min de margem exige saída imediata.`);
+      headline = `Sair agora para ${target.txt}`;
+      subtitle = `Chegada estimada ~${fmtMin(nowMin + estTravelMin)} (${travelLabel.toLowerCase()}) · horário ${target.t}.`;
+      alertBanner = { tone: "urgent", text: `Hora de sair: faltam ${Math.max(0, minsUntil)} min para ${target.t}` };
+      reasons.push(`Trajeto estimado (${estTravelMin} min) + ${bufferMin} min de margem exige saída agora.`);
     } else if (minsToLeave <= 25) {
       state = "alert";
       windowMetric = `${minsToLeave}m`;
       windowLabel = "P/ sair";
-      headline = `${next.txt} · saída às ${fmtMin(leaveAtMin)}`;
-      subtitle = `Faltam ${minsUntil} min para o horário das ${next.t}.`;
+      headline = `${target.txt} · sair às ${fmtMin(leaveAtMin)}`;
+      subtitle = `Faltam ${minsUntil} min para o horário das ${target.t}.`;
       alertBanner = { tone: "soon", text: `Prepare a saída em ${minsToLeave} min (às ${fmtMin(leaveAtMin)})` };
-      reasons.push(`Reservamos ${bufferMin} min de folga antes de ${next.t} além da caminhada.`);
+      reasons.push(`Reservamos ${bufferMin} min de folga antes de ${target.t} além do deslocamento.`);
     } else {
-      const slack = minsUntil - estWalkMin;
+      const slack = minsUntil - estTravelMin;
       windowMetric = `${slack}m`;
       windowLabel = "Folga";
-      reasons.push(`Há ${minsUntil} min até ${next.t} — margem confortável para o trajeto.`);
+      reasons.push(`Há ${minsUntil} min até ${target.t} — margem confortável saindo até ${fmtMin(leaveAtMin)}.`);
     }
   } else if (targetMin !== null) {
-    windowMetric = next.t;
+    windowMetric = target.t;
     windowLabel = "Horário";
-    reasons.push(`Prévia do dia: compromisso programado para ${next.t}.`);
+    reasons.push(`Prévia do dia: compromisso programado para ${target.t} (margem recomendada de ${bufferMin} min).`);
   } else {
     state = "indefinite";
     windowMetric = "Sem hora";
     windowLabel = "Janela";
-    reasons.push("Atividade sem horário fixo — você controla o ritmo e a ordem.");
+    reasons.push("Atividade sem horário fixo — você decide a ordem e o ritmo.");
   }
 
   if (isRainRisk) {
     if (state === "normal") state = "alert";
-    alertBanner = alertBanner || { tone: "soon", text: `Chuva provável (${rainProb}%) — priorize trechos cobertos em ${cityName || "cidade"}` };
-    reasons.push(`Probabilidade de chuva de ${rainProb}% no dia; valide alternativas cobertas.`);
+    alertBanner = alertBanner || { tone: "soon", text: `Chuva provável (${rainProb}%) — priorize opções cobertas` };
+    reasons.push(`Previsão de ${rainProb}% de chuva no dia.`);
   }
 
   if (isOffline && state === "normal") {
     state = "offline";
-    reasons.push("Sem conexão: exibindo roteiro salvo no aparelho (dados ao vivo indisponíveis).");
+    reasons.push("Modo offline: roteiro salvo no aparelho (trânsito ao vivo indisponível).");
   } else if (isOffline) {
-    reasons.push("Modo offline: tempos de trânsito são estimativas locais.");
+    reasons.push("Modo offline: estimativas calculadas localmente.");
   }
 
   if (altNext) {
-    reasons.push(`Alternativa próxima na fila: ${altNext.txt}${altNext.t ? ` (${altNext.t})` : ""}.`);
+    reasons.push(`Próxima opção na fila: ${altNext.txt}${altNext.t ? ` (${altNext.t})` : ""}.`);
   }
 
   const tempMetric = wx && Number.isFinite(wx.max) ? `${Math.round(wx.max)}°` : "—";
   const mapsUrl = buildGoogleMapsDirUrl({
     origin: "",
-    destination: placeQ ? placeQ(next, cityName) : (next.place || next.txt),
-    mode: "WALK",
+    destination: typeof placeQ === "function" ? placeQ(target, cityName) : (target.place || target.txt),
+    mode,
   });
 
   return {
@@ -117,39 +127,39 @@ function computeDepartureState({ isToday, nowHM, next, altNext, wx, isOffline, c
     alertBanner,
     reasons,
     mapsUrl,
-    metrics: [`~${estWalkMin}m`, windowMetric, tempMetric],
-    metricLabels: ["Caminhada", windowLabel, "Clima"],
+    metrics: [`~${estTravelMin}m`, windowMetric, tempMetric],
+    metricLabels: [travelLabel, windowLabel, "Clima"],
   };
 }
 
-export function renderCityLive({
-  root,
-  days = [],
-  activeDayId,
-  todayId,
-  nowHM,
-  agOrder,
-  placeQ,
-  parkList,
-  parkEligible,
-  weatherOfDay,
-  reelsForCity,
-  shortDate,
-  weekday,
-  getToken,
-  showToast,
-  isOffline = false,
-  onSelectDay,
-  onToggleDone,
-  onOpenPark,
-  onOpenConcierge,
-  onOpenReels,
-  onOpenMap,
-  onEditDay,
-  onOpenContas,
-  onOpenRoteiro,
-  whoBadge,
-}) {
+export function renderCityLive(ctx) {
+  const {
+    root,
+    days = [],
+    activeDayId,
+    todayId,
+    nowHM,
+    agOrder,
+    placeQ,
+    parkList,
+    parkEligible,
+    weatherOfDay,
+    reelsForCity,
+    shortDate,
+    weekday,
+    isOffline = false,
+    onSelectDay,
+    onToggleDone,
+    onOpenPark,
+    onOpenConcierge,
+    onOpenReels,
+    onOpenMap,
+    onEditDay,
+    onOpenContas,
+    onOpenRoteiro,
+    whoBadge,
+  } = ctx;
+
   if (!root || !days.length) return;
   const d = days.find(x => x.id === activeDayId) || days.find(x => x.id === todayId) || days[0];
   if (!d) return;
@@ -164,24 +174,34 @@ export function renderCityLive({
   const pending = ag.filter(x => !x.done);
   const doneCount = ag.filter(x => x.done).length;
   const isDayDone = ag.length > 0 && pending.length === 0;
-  const next = pending.length
-    ? (isToday ? (pending.find(x => x.t && x.t >= nowHM) || pending[0]) : pending[0])
-    : null;
-  const altNext = next ? (pending.find(x => x.id !== next.id) || null) : null;
+
+  let st = cityUiState.get(d.id);
+  if (!st) {
+    const defIdx = isToday ? Math.max(0, pending.findIndex(x => x.t && x.t >= nowHM)) : 0;
+    const savedMode = (() => { try { return sessionStorage.getItem("v25-tmode-" + (d.city || "").toLowerCase()); } catch { return ""; } })();
+    st = { idx: defIdx, mode: ["WALK", "TRANSIT", "DRIVE"].includes(savedMode) ? savedMode : "WALK" };
+    cityUiState.set(d.id, st);
+  }
+  if (st.idx >= pending.length) st.idx = 0;
+
+  const target = pending.length ? pending[st.idx] : null;
+  const altNext = pending.length > 1 ? pending[(st.idx + 1) % pending.length] : null;
 
   const wx = weatherOfDay?.(d);
   const parks = parkList?.(d) || [];
   const reels = (reelsForCity?.(d.city) || []).slice(0, 3);
   const totalCities = new Set(days.map(x => x.city).filter(Boolean)).size;
 
-  const copilot = computeDepartureState({
+  const copilot = computeCityDecision({
     isToday,
     nowHM,
-    next,
+    target,
     altNext,
     wx,
     isOffline: !!isOffline || (typeof navigator !== "undefined" && !navigator.onLine),
     cityName: d.city,
+    mode: st.mode,
+    placeQ,
   });
 
   const stateLabel = isTripEnded
@@ -191,7 +211,7 @@ export function renderCityLive({
       : copilot.state === "offline"
         ? "OFFLINE · SALVO"
         : copilot.state === "indefinite"
-          ? (isToday ? "HOJE · SEM HORA" : "PRÉVIA · SEM HORA")
+          ? (isToday ? "HOJE · LIVRE" : "PRÉVIA · LIVRE")
           : (isToday ? "AGORA · HOJE" : "AGORA · PRÉVIA");
 
   root.innerHTML = `
@@ -222,27 +242,30 @@ export function renderCityLive({
       </section>
 
       <section class="v21-live-card v30-copilot-card state-${esc(copilot.state)}">
-        <div class="v21-live-kicker">${next
-          ? (copilot.state === "alert" ? "DECISÃO · HORA DE SAIR" : (isToday ? "PRÓXIMA DECISÃO" : "PRIMEIRA PARADA DO DIA"))
-          : isTripEnded
-            ? "RESUMO DA VIAGEM"
-            : isDayDone
-              ? "DIA CONCLUÍDO"
-              : "DIA LIVRE"}</div>
+        <div class="v30-card-top">
+          <span class="v21-live-kicker">${target
+            ? (copilot.state === "alert" ? "DECISÃO · HORA DE SAIR" : (isToday ? "PRÓXIMA DECISÃO" : "PRIMEIRA PARADA DO DIA"))
+            : isTripEnded
+              ? "RESUMO DA VIAGEM"
+              : isDayDone
+                ? "DIA CONCLUÍDO"
+                : "DIA LIVRE"}</span>
+          ${pending.length > 1 ? `<span class="v30-step-cnt">${st.idx + 1}/${pending.length}</span>` : ""}
+        </div>
 
         ${copilot.alertBanner ? `
           <div class="v30-alert-strip ${esc(copilot.alertBanner.tone)}" role="status">
             <span>${esc(copilot.alertBanner.text)}</span>
           </div>` : ""}
 
-        ${next ? `
+        ${target ? `
           <div class="v30-decision-head">
             <div class="v30-dh-main">
               <b>${esc(copilot.headline)}</b>
-              ${typeof whoBadge === "function" ? whoBadge(next) : ""}
+              ${typeof whoBadge === "function" ? whoBadge(target) : ""}
               <small>${esc(copilot.subtitle)}</small>
             </div>
-            <span class="v30-time-pill">${next.t ? esc(next.t) : "Livre"}</span>
+            <button type="button" class="v21-live-done" data-v21done="${esc(target.id)}" title="Marcar como concluída">✓ Feito</button>
           </div>
 
           <div class="v30-metrics-3" aria-label="Indicadores da próxima etapa">
@@ -251,11 +274,17 @@ export function renderCityLive({
             `).join("")}
           </div>
 
+          <div class="v30-mode-bar" role="tablist" aria-label="Meio de deslocamento">
+            ${[["WALK", "A pé"], ["TRANSIT", "Transporte"], ["DRIVE", "Carro"]].map(([k, lbl]) => `
+              <button type="button" class="${st.mode === k ? "on" : ""}" data-c30-mode="${k}">${lbl}</button>
+            `).join("")}
+          </div>
+
           <div class="v30-actions-2">
             <a class="v30-act-pri" href="${esc(copilot.mapsUrl)}" target="_blank" rel="noopener">Traçar rota ↗</a>
             ${altNext
               ? `<button type="button" class="v30-act-sec" id="v30AltBtn">Outra opção</button>`
-              : `<button type="button" class="v30-act-sec" data-v21done="${esc(next.id)}">✓ Marcar feito</button>`}
+              : `<button type="button" class="v30-act-sec" id="v30AskBtn">Pedir ideia</button>`}
           </div>
 
           <details class="v30-why">
@@ -284,7 +313,6 @@ export function renderCityLive({
         ` : `
           <p class="v21-live-empty">Nenhuma atividade pendente neste dia. Peça ideias ao Concierge ou abra suas dicas dos Reels.</p>
         `}
-        ${next ? `<div id="v21LiveTransit"></div>` : ""}
       </section>
 
       <section class="v21-live-grid">
@@ -299,7 +327,7 @@ export function renderCityLive({
           <div class="v21-live-kicker">ROTEIRO DO DIA (${doneCount}/${ag.length})</div>
           <div class="v21-live-list">
             ${ag.map(item => `
-              <div class="v21-live-row ${item.done ? "done" : ""} ${next && item.id === next.id ? "is-next" : ""}">
+              <div class="v21-live-row ${item.done ? "done" : ""} ${target && item.id === target.id ? "is-next" : ""}">
                 <span class="t">${item.t ? esc(item.t) : "•"}</span>
                 <span class="tx">${esc(item.txt)}${typeof whoBadge === "function" ? whoBadge(item) : ""}</span>
                 <button type="button" class="ckb" data-v21done="${esc(item.id)}" aria-label="Marcar como concluído">${item.done ? "✓" : ""}</button>
@@ -310,26 +338,10 @@ export function renderCityLive({
     </div>
   `;
 
-  const trHost = root.querySelector("#v21LiveTransit");
-  if (trHost && next && pending.length) {
-    mountDayTransitCard({
-      host: trHost,
-      day: d,
-      isToday,
-      nowHM,
-      agenda: ag,
-      placeQ,
-      parkList,
-      getToken,
-      showToast,
-      stateScope: "live",
-      defaultOpen: false,
-    });
-  }
-
   root.querySelector("#v21LiveDay")?.addEventListener("change", e => onSelectDay(e.target.value));
   root.querySelector("#v21GoPark")?.addEventListener("click", () => onOpenPark(d.id));
   root.querySelector("#v21LiveClara")?.addEventListener("click", () => onOpenConcierge(d));
+  root.querySelector("#v30AskBtn")?.addEventListener("click", () => onOpenConcierge(d));
   root.querySelector("#v21LiveMap")?.addEventListener("click", () => onOpenMap(d.id));
   root.querySelector("#v21LiveReels")?.addEventListener("click", () => onOpenReels());
   root.querySelector("#v21LiveEdit")?.addEventListener("click", () => onEditDay(d.id));
@@ -337,9 +349,15 @@ export function renderCityLive({
   root.querySelector("#v29LiveRot")?.addEventListener("click", () => onOpenRoteiro?.());
   root.querySelector("#v29LiveNextDay")?.addEventListener("click", () => { if (nextDay) onSelectDay(nextDay.id); });
   root.querySelector("#v30AltBtn")?.addEventListener("click", () => {
-    if (!altNext) return;
-    showToast(`Alternativa: ${altNext.txt}${altNext.t ? ` (${altNext.t})` : ""} — toque no mapa ou em Editar dia para priorizar.`);
-    onOpenMap(d.id);
+    st.idx = (st.idx + 1) % pending.length;
+    renderCityLive(ctx);
+  });
+  root.querySelectorAll("[data-c30-mode]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      st.mode = btn.dataset.c30Mode;
+      try { sessionStorage.setItem("v25-tmode-" + (d.city || "").toLowerCase(), st.mode); } catch {}
+      renderCityLive(ctx);
+    });
   });
   root.querySelectorAll("[data-v21done]").forEach(btn => {
     btn.addEventListener("click", () => onToggleDone(d.id, btn.dataset.v21done));

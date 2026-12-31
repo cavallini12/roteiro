@@ -12,7 +12,7 @@
    ========================================================= */
 import {
   evaluateParkDecision, findKbPark, findKbRide, normParkText, classifyParkActivity,
-  typicalWaitForHour, fmtMinutes, parseHHMM, isDisneyPark, extractNextAgendaAnchor,
+  walkMinutes, typicalWaitForHour, fmtMinutes, parseHHMM, isDisneyPark, extractNextAgendaAnchor,
 } from "./park-engine.js";
 import { loadParkKB, queryHybridRag, buildHumanGuideSpeech } from "./park-rag.js";
 import { PARK_GPS_ANCHORS, haversineMeters, freshnessLabel } from "./group-presence.js";
@@ -398,9 +398,16 @@ export function mountParkLive(ctx) {
           </div>
 
           <div class="v27-sheet-toggles">
-            <button type="button" class="v27-tog-pill ${s.kids ? "on" : ""}" id="v27PlanKids" ${canEdit ? "" : "disabled"}>
-              👶 Crianças menores de 1,20 m ${s.kids ? "· Ativo" : ""}
-            </button>
+            <div class="v312-plan-height">
+              <span>👶 Altura de crianças</span>
+              <select id="v27PlanHeight" ${canEdit ? "" : "disabled"} aria-label="Altura máxima para filtro infantil">
+                ${[0, 97, 102, 107, 112, 122, 130].map(h => {
+                  const effH = Number(s.minChildHeightCm) || (s.kids ? 120 : 0);
+                  const sel = (h === 0 && effH === 0) || (h === effH) || (h === 122 && effH === 120);
+                  return `<option value="${h}" ${sel ? "selected" : ""}>${h === 0 ? "Sem restrição" : `Até ${h} cm`}</option>`;
+                }).join("")}
+              </select>
+            </div>
             ${!isDisney ? `
               <button type="button" class="v27-tog-pill ${s.singleRider ? "on" : ""}" id="v27PlanSingle" ${canEdit ? "" : "disabled"}>
                 ⚡ Aceitar Single Rider ${s.singleRider ? "· Ativo" : ""}
@@ -560,7 +567,8 @@ export function mountParkLive(ctx) {
       weather: isRain ? "rain" : s.crisis === "high_heat" ? "heat" : "clear",
       crisis: isRain ? "rain_storm" : s.crisis,
       profile: {
-        kidsUnder120: s.kids,
+        kidsUnder120: !!s.kids,
+        minChildHeightCm: Number(s.minChildHeightCm) || Number(parkProfile?.minChildHeightCm) || (s.kids ? 120 : 0),
         singleRiderOk: s.singleRider,
         maxWait: parkProfile?.completed ? Math.min(maxWait, parkProfile.strategy?.engineHints?.maxWait || maxWait) : maxWait,
         fatigue: s.crisis === "tired_group" ? 8 : Math.min(8, s.done.length),
@@ -587,7 +595,7 @@ export function mountParkLive(ctx) {
       land: packet.primary?.land || currentLand || "",
       crisis: packet.crisis,
       weather: isRain ? "rain" : "clear",
-      profile: { kidsUnder120: s.kids, singleRiderOk: s.singleRider },
+      profile: { kidsUnder120: !!s.kids, minChildHeightCm: Number(s.minChildHeightCm) || Number(parkProfile?.minChildHeightCm) || (s.kids ? 120 : 0), singleRiderOk: s.singleRider },
       ragTags: packet.ragTags,
       getToken: (!isSim && s.active) ? getToken : null,
       onUsage,
@@ -626,6 +634,7 @@ export function mountParkLive(ctx) {
         isSim,
         canEdit: meta.canEdit,
         initialFilter,
+        initialHeightCm: Number(s.minChildHeightCm) || Number(parkProfile?.minChildHeightCm) || (s.kids ? 120 : 0),
         loadParkMapData,
         loadMapLibre,
         mapStyles,
@@ -1135,8 +1144,8 @@ export function mountParkLive(ctx) {
         </section>
 
         ${(() => {
-          const anchorMinV = packet.anchorInfo?.minutes;
-          if (!Number.isFinite(anchorMinV) || !isToday()) return "";
+          const anchorMinV = packet.anchorInfo?.min;
+          if (!Number.isFinite(anchorMinV) || (!isToday() && !isSim)) return "";
           const walkToAnch = Number.isFinite(p?.walkToAnchor) ? p.walkToAnchor : 8;
           const leaveIn = anchorMinV - nowMin - walkToAnch - 12;
           if (leaveIn > 25 || leaveIn < -15) return "";
@@ -1159,14 +1168,16 @@ export function mountParkLive(ctx) {
 
         ${(() => {
           if (isClosed || !items.length) return "";
+          const effHeight = Number(s.minChildHeightCm) || Number(parkProfile?.minChildHeightCm) || (s.kids ? 120 : 0);
           const cands = items
             .filter(it => !it.done && !it.skip && it.status === "OPERATING" && (!p || it.id !== p.id))
             .filter(it => !(isRain && it.kbRide?.weatherSensitive))
-            .filter(it => !(s.kids && (it.heightCm || it.kbRide?.heightCm || 0) > 120 && !(it.kbRide?.childSwap)))
+            .filter(it => !(effHeight > 0 && Number(it.heightCm || it.kbRide?.heightCm || 0) > effHeight && !(it.kbRide?.childSwap)))
             .map(it => {
               const wMin = (currentLand && it.land) ? (walkMinutes(kbPark, currentLand, it.land) ?? 6) : 6;
               const waitV = Number.isFinite(it.wait) ? it.wait : null;
-              return { ...it, _wMin: wMin, _waitV: waitV, _score: wMin * 2 + (waitV ?? 35) };
+              const hCm = Number(it.heightCm || it.kbRide?.heightCm || 0);
+              return { ...it, _wMin: wMin, _waitV: waitV, _hCm: hCm, _score: wMin * 2 + (waitV ?? 35) };
             })
             .sort((a, b) => a._score - b._score)
             .slice(0, 3);
@@ -1180,7 +1191,7 @@ export function mountParkLive(ctx) {
               <div class="v30-nb-list">
                 ${cands.map(c => `
                   <button type="button" class="v30-nb-item" data-v30-reroute="${esc(c.id)}" ${meta.canEdit ? "" : "disabled"}>
-                    <span class="v30-nb-t"><b>${esc(c.name)}</b><small>${c._wMin} min a pé${c._waitV !== null ? ` · ${c._waitV} min fila` : ""}</small></span>
+                    <span class="v30-nb-t"><b>${esc(c.name)}</b><small>${c._wMin} min a pé${c._waitV !== null ? ` · ${c._waitV} min fila` : ""}${c._hCm > 0 ? ` · ${c._hCm} cm` : ""}</small></span>
                     <span class="v30-nb-go">Ir nessa</span>
                   </button>
                 `).join("")}
@@ -1223,15 +1234,27 @@ export function mountParkLive(ctx) {
 
         <details class="v27-drawer" id="v27RoteiroDrawer">
           <summary><span>Roteiro do parque (${s.done.length}/${sourceRows.length} concluídas)</span><span>▾</span></summary>
-          <div class="v27-rlist">
-            ${sourceRows.map(r => {
+          ${(() => {
+            const effH = Number(s.minChildHeightCm) || Number(parkProfile?.minChildHeightCm) || (s.kids ? 120 : 0);
+            const hBar = `
+              <div class="v312-rheight-bar">
+                <span>Filtrar por altura:</span>
+                <select id="v312DrawerHeight" ${meta.canEdit ? "" : "disabled"} aria-label="Filtrar roteiro por altura">
+                  ${[0, 97, 102, 107, 112, 122, 130].map(h => `<option value="${h}" ${(h === effH) || (h === 122 && effH === 120) ? "selected" : ""}>${h === 0 ? "Todas as alturas" : `Até ${h} cm`}</option>`).join("")}
+                </select>
+              </div>`;
+            const rowsHtml = sourceRows.map(r => {
+              const kbR = findKbRide(kbPark, r.txt);
+              const hCm = Number(kbR?.heightCm || 0);
+              const overH = effH > 0 && hCm > effH;
+              if (overH && !kbR?.childSwap && !s.done.includes(r.id)) return "";
               const done = s.done.includes(r.id) || !!r.doneFromAgenda;
               const skip = s.skip.includes(r.id);
               const isCur = p && p.id === r.id;
               return `<div class="v27-ritem ${done ? "done" : ""} ${isCur ? "cur" : ""}">
                 <div>
                   <b>${done ? "✓ " : skip ? "– " : ""}${esc(r.txt)}</b>
-                  ${isCur ? `<small>Sugestão atual</small>` : ""}
+                  ${isCur ? `<small>Sugestão atual</small>` : (hCm > 0 ? `<small>Altura mín. ${hCm} cm${overH ? " · Rider Switch" : ""}</small>` : "")}
                 </div>
                 ${meta.canEdit ? `
                   <div class="v27-ritem-acts">
@@ -1239,8 +1262,9 @@ export function mountParkLive(ctx) {
                     <button type="button" data-toggle="${esc(r.id)}">${done ? "Desfazer" : skip ? "Incluir" : "Pular"}</button>
                   </div>` : ""}
               </div>`;
-            }).join("")}
-          </div>
+            }).join("");
+            return hBar + `<div class="v27-rlist">${rowsHtml}</div>`;
+          })()}
           ${p && packet.status === "RECOMMEND" && meta.canEdit ? `
             <button type="button" class="v27-btn-sec full" style="margin-top:10px" data-done-now>Marcar "${esc(p.name)}" como concluída</button>` : ""}
         </details>
@@ -1348,6 +1372,11 @@ export function mountParkLive(ctx) {
     };
     root.querySelector("#v27OpenPlans").onclick = () => { haptic(); changePlansOpen = true; render(); };
     root.querySelector("#v27AskClara").onclick = () => { haptic(); openConcierge(kbPark?.name || parkName); };
+    root.querySelector("#v312DrawerHeight")?.addEventListener("change", e => {
+      haptic();
+      const cm = Number(e.target.value) || 0;
+      session.patchShared({ minChildHeightCm: cm, kids: cm > 0 && cm <= 122 }, cm > 0 ? `altura até ${cm} cm` : "sem restrição de altura", { isSim });
+    });
     root.querySelectorAll("[data-v30-reroute]").forEach(btn => {
       btn.addEventListener("click", () => {
         if (!meta.canEdit) return;
@@ -1380,6 +1409,10 @@ export function mountParkLive(ctx) {
         tripId, uid: myUid, meName, readOnly: !canAnswerQuiz, db, fs,
         onComplete: prof => {
           parkProfile = prof;
+          if (meta.canEdit && Number.isFinite(Number(prof?.minChildHeightCm))) {
+            const cm = Number(prof.minChildHeightCm);
+            session.patchShared({ minChildHeightCm: cm, kids: cm > 0 && cm <= 122 }, cm > 0 ? `altura até ${cm} cm` : "sem restrição de altura", { isSim });
+          }
           showToast("Estratégia aplicada para todo o grupo");
           render();
         },
@@ -1483,9 +1516,10 @@ export function mountParkLive(ctx) {
         session.patchShared({ crisis: nextC, pin: null, step: "idle" }, nextC ? "mudou planos" : "voltou ao plano normal", { isSim });
       };
     });
-    root.querySelector("#v27PlanKids")?.addEventListener("click", () => {
+    root.querySelector("#v27PlanHeight")?.addEventListener("change", e => {
       haptic();
-      session.patchShared({ kids: !s.kids }, "ajustou filtro infantil", { isSim });
+      const cm = Number(e.target.value) || 0;
+      session.patchShared({ minChildHeightCm: cm, kids: cm > 0 && cm <= 122 }, cm > 0 ? `altura até ${cm} cm` : "sem restrição de altura", { isSim });
     });
     root.querySelector("#v27PlanSingle")?.addEventListener("click", () => {
       haptic();

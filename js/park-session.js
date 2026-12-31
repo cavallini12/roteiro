@@ -17,6 +17,7 @@ export const DEFAULT_SHARED_STATE = {
   queueStartAt: 0,
   crisis: null,
   kids: false,
+  minChildHeightCm: 0,
   singleRider: true,
   lightningLanes: [], // [{ id, rideName, startMin, endMin, type: "multi"|"single", used: false }]
   leaderOnly: false,
@@ -46,6 +47,8 @@ function sanitizeShared(raw = {}) {
     queueStartAt: Number(raw.queueStartAt) || 0,
     crisis: raw.crisis || null,
     kids: !!raw.kids,
+    minChildHeightCm: Number.isFinite(Number(raw.minChildHeightCm)) && Number(raw.minChildHeightCm) > 0
+      ? Math.min(200, Math.round(Number(raw.minChildHeightCm))) : 0,
     singleRider: raw.singleRider !== false,
     lightningLanes: Array.isArray(raw.lightningLanes)
       ? raw.lightningLanes

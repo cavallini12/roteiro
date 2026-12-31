@@ -1073,18 +1073,27 @@ export function loadParkProfileLocal(tripId, parkId) {
 }
 
 export function findResortCarryover(tripId, currentParkId) {
+  const out = {};
+  const allPids = Object.keys(PARK_QUIZZES).filter(pid => pid !== currentParkId);
   const otherUniversal = currentParkId === "ioa" ? ["usf", "epic"] : currentParkId === "usf" ? ["ioa", "epic"] : [];
   for (const pid of otherUniversal) {
     const p = loadParkProfileLocal(tripId, pid);
     if (p?.completed && p?.affinities?.harry_potter != null) {
-      return {
-        fromParkName: PARK_QUIZZES[pid]?.name || pid,
-        harry_potter: p.affinities.harry_potter,
-        simulatorTolerance: p.dimensions?.simulatorTolerance?.score ?? null,
-      };
+      out.fromParkName = PARK_QUIZZES[pid]?.name || pid;
+      out.harry_potter = p.affinities.harry_potter;
+      out.simulatorTolerance = p.dimensions?.simulatorTolerance?.score ?? null;
+      break;
     }
   }
-  return null;
+  for (const pid of allPids) {
+    const p = loadParkProfileLocal(tripId, pid);
+    if (p?.completed && Number.isFinite(Number(p.minChildHeightCm))) {
+      out.minChildHeightCm = Number(p.minChildHeightCm);
+      out.heightFromPark = PARK_QUIZZES[pid]?.name || pid;
+      break;
+    }
+  }
+  return Object.keys(out).length ? out : null;
 }
 
 export async function loadParkProfileCloud({ db, fs, tripId, parkId }) {
@@ -1241,7 +1250,7 @@ function buildStrategyNarrative(parkId, answers, dims, affinities, hints) {
   return { openingMove, pacingRule, diningRule, nightRule };
 }
 
-export function buildParkProfile({ parkId, answers = {}, carryover = null, skipped = false, answeredByUid = "", answeredByName = "" }) {
+export function buildParkProfile({ parkId, answers = {}, carryover = null, skipped = false, answeredByUid = "", answeredByName = "", minChildHeightCm = 0 }) {
   const quiz = PARK_QUIZZES[parkId];
   const baseDims = [
     "thrill", "immersion", "exploration", "pace", "entertainment",
@@ -1307,13 +1316,21 @@ export function buildParkProfile({ parkId, answers = {}, carryover = null, skipp
 
   const narrative = buildStrategyNarrative(parkId, answers, dimensions, affinities, hints);
 
+  const cleanHeightCm = Number.isFinite(Number(minChildHeightCm)) && Number(minChildHeightCm) > 0
+    ? Math.min(200, Math.round(Number(minChildHeightCm)))
+    : 0;
+  const finalTags = cleanHeightCm > 0
+    ? [`Altura ≤ ${cleanHeightCm} cm`, ...tags].slice(0, 4)
+    : tags.slice(0, 4);
+
   return {
-    schema_version: "2.3.1",
+    schema_version: "2.4.0",
     scope: "group_owner_only",
     answeredByUid: answeredByUid || "",
     answeredByName: answeredByName || "",
     parkId,
     parkName: quiz?.name || parkId,
+    minChildHeightCm: cleanHeightCm,
     completed: !skipped && Object.keys(answers).length > 0,
     skipped: !!skipped,
     updatedAt: Date.now(),
@@ -1322,10 +1339,11 @@ export function buildParkProfile({ parkId, answers = {}, carryover = null, skipp
     affinities,
     relativePreferences,
     strategy: {
-      tags: tags.slice(0, 4),
+      tags: finalTags,
       ...narrative,
       engineHints: {
         ...hints,
+        minChildHeightCm: cleanHeightCm,
         boostKeywords: [...boostSet],
         deprioritizeKeywords: [...deprioritizeSet],
       },
@@ -1362,14 +1380,20 @@ export function openParkQuizModal({
 
   const questions = quiz.questions;
   const answers = existingProfile?.answers ? JSON.parse(JSON.stringify(existingProfile.answers)) : {};
-  let stepIdx = 0; // 0..questions.length-1 = quiz, questions.length = result
+  let childHeightCm = Number.isFinite(Number(existingProfile?.minChildHeightCm))
+    ? Number(existingProfile.minChildHeightCm)
+    : (Number.isFinite(Number(carryover?.minChildHeightCm)) ? Number(carryover.minChildHeightCm) : 0);
+  let kidsPicked = childHeightCm > 0;
+  const heightStepIdx = questions.length;
+  const totalSteps = questions.length + 1;
+  let stepIdx = 0; // 0..questions.length-1 = A/B, heightStepIdx = crianças/altura, totalSteps = result
   let stepShownAt = Date.now();
   let busyAdvance = false;
 
   if (readOnly && !existingProfile?.completed) return;
   // Se já completou antes (ou está em modo leitura), abre direto no resumo da estratégia
   if (readOnly || existingProfile?.completed) {
-    stepIdx = questions.length;
+    stepIdx = totalSteps;
   }
 
   const overlay = document.createElement("div");
@@ -1383,13 +1407,18 @@ export function openParkQuizModal({
 
   function render() {
     if (!overlay.isConnected) return;
-    const total = questions.length;
+    const total = totalSteps;
     const isResult = stepIdx >= total;
+    const isHeightStep = stepIdx === heightStepIdx;
 
     if (isResult) {
       const prof = readOnly
         ? existingProfile
-        : buildParkProfile({ parkId, answers, carryover, skipped: false, answeredByUid: uid, answeredByName: meName });
+        : buildParkProfile({
+            parkId, answers, carryover, skipped: false,
+            answeredByUid: uid, answeredByName: meName,
+            minChildHeightCm: childHeightCm,
+          });
       const st = prof.strategy;
       const byLbl = prof.answeredByName ? `Definida por ${prof.answeredByName} para o grupo` : "Estratégia pronta e conectada ao Concierge e às filas ao vivo";
       overlay.innerHTML = `
@@ -1450,6 +1479,102 @@ export function openParkQuizModal({
       return;
     }
 
+    if (isHeightStep) {
+      const pct = 100;
+      const presets = [
+        { cm: 90, lbl: "< 97 cm" },
+        { cm: 97, lbl: "97 cm" },
+        { cm: 102, lbl: "102 cm" },
+        { cm: 107, lbl: "107 cm" },
+        { cm: 112, lbl: "112 cm" },
+        { cm: 122, lbl: "122 cm" },
+        { cm: 130, lbl: "130 cm" },
+      ];
+      overlay.innerHTML = `
+        <div class="v23-quiz-card" style="--qa:${esc(quiz.accent)}">
+          <div class="v23-q-top">
+            <button type="button" class="v23-q-back" id="v23Back">‹ Voltar</button>
+            <span class="v23-q-cnt">${total} de ${total}</span>
+            <button type="button" class="v23-q-skip" id="v23Skip">Pular</button>
+          </div>
+          <div class="v23-q-bar"><i style="width:${pct}%"></i></div>
+          ${carryover?.heightFromPark && childHeightCm > 0 ? `<div class="v23-q-carry">👶 Trouxemos a altura (${childHeightCm} cm) configurada em ${esc(carryover.heightFromPark)} — confirme ou ajuste:</div>` : ""}
+          <h3 class="v23-q-prompt">Tem crianças pequenas no grupo?</h3>
+          <div class="v23-q-opts">
+            <button type="button" class="v23-opt ${!kidsPicked ? "sel" : ""}" id="v23KidsNo" style="--opt-bg:linear-gradient(135deg,#0f766e,#14b8a6)">
+              <span class="v23-opt-em">✓</span>
+              <span class="v23-opt-tx">
+                <b>Não · sem restrição de altura</b>
+                <small>Todos podem ir em qualquer atração do parque</small>
+              </span>
+              <span class="v23-opt-ck">${!kidsPicked ? "✓" : "›"}</span>
+            </button>
+            <button type="button" class="v23-opt ${kidsPicked ? "sel" : ""}" id="v23KidsYes" style="--opt-bg:linear-gradient(135deg,#4f46e5,#6366f1)">
+              <span class="v23-opt-em">👶</span>
+              <span class="v23-opt-tx">
+                <b>Sim · ajustar pela menor altura</b>
+                <small>Filtramos brinquedos no roteiro e no mapa automaticamente</small>
+              </span>
+              <span class="v23-opt-ck">${kidsPicked ? "✓" : "›"}</span>
+            </button>
+          </div>
+          <div class="v312-qheight ${kidsPicked ? "" : "hidden"}" id="v23HeightBox">
+            <div class="v312-qh-lbl">Altura da criança mais baixa:</div>
+            <div class="v312-qh-chips">
+              ${presets.map(pr => `<button type="button" class="v312-qhc ${childHeightCm === pr.cm ? "on" : ""}" data-qhcm="${pr.cm}">${esc(pr.lbl)}</button>`).join("")}
+            </div>
+            <div class="v312-qh-custom">
+              <input type="number" id="v23HeightInput" min="60" max="160" inputmode="numeric" value="${childHeightCm > 0 ? childHeightCm : ""}" placeholder="Ou digite em cm (ex.: 105)">
+              <button type="button" class="v23-btn-pri" id="v23HeightDone">Continuar</button>
+            </div>
+          </div>
+          <div class="v23-q-foot">Você pode alterar a altura depois no mapa ou em Mudar planos</div>
+        </div>
+      `;
+
+      overlay.querySelector("#v23Back")?.addEventListener("click", () => {
+        haptic(8);
+        stepIdx = Math.max(0, stepIdx - 1);
+        render();
+      });
+      overlay.querySelector("#v23Skip")?.addEventListener("click", () => {
+        haptic(8);
+        stepIdx = totalSteps;
+        render();
+      });
+      overlay.querySelector("#v23KidsNo")?.addEventListener("click", () => {
+        haptic(14);
+        kidsPicked = false;
+        childHeightCm = 0;
+        stepIdx = totalSteps;
+        render();
+      });
+      overlay.querySelector("#v23KidsYes")?.addEventListener("click", () => {
+        haptic(12);
+        kidsPicked = true;
+        if (!childHeightCm) childHeightCm = 107;
+        render();
+      });
+      overlay.querySelectorAll("[data-qhcm]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          haptic(14);
+          kidsPicked = true;
+          childHeightCm = Number(btn.dataset.qhcm) || 107;
+          stepIdx = totalSteps;
+          render();
+        });
+      });
+      overlay.querySelector("#v23HeightDone")?.addEventListener("click", () => {
+        haptic(14);
+        const v = Number(overlay.querySelector("#v23HeightInput")?.value);
+        if (Number.isFinite(v) && v >= 60 && v <= 160) childHeightCm = Math.round(v);
+        else if (!childHeightCm) childHeightCm = 107;
+        stepIdx = totalSteps;
+        render();
+      });
+      return;
+    }
+
     const q = questions[stepIdx];
     const picked = answers[q.id]?.choice || null;
     const pct = Math.round(((stepIdx + 1) / total) * 100);
@@ -1500,7 +1625,7 @@ export function openParkQuizModal({
 
     overlay.querySelector("#v23Skip")?.addEventListener("click", async () => {
       haptic(10);
-      const partial = buildParkProfile({ parkId, answers, carryover, skipped: true, answeredByUid: uid, answeredByName: meName });
+      const partial = buildParkProfile({ parkId, answers, carryover, skipped: true, answeredByUid: uid, answeredByName: meName, minChildHeightCm: childHeightCm });
       await saveParkProfile({ db, fs, tripId, parkId, profile: partial });
       closeParkQuizModal();
       onSkip?.(partial);

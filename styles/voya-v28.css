@@ -6437,14 +6437,143 @@ body.voya-walking-mode .toast {
 
 
 /* =========================================================
-   VOYA v30.0.0 — BLOCO 1: AGORA COPILOTO + HORA DE SAIR + PERTO DE VOCÊ
+   VOYA v31.2.0 — BLOCOS 1 + 2 + 3 + BARRA ENXUTA DO ROTEIRO
    ========================================================= */
+
+/* 1. ROTEIRO: 1 linha só — cidades pequenas à esquerda (scroll horizontal) + caixinha de vidro só com ícones à direita */
+.v312-rbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 8px 0 10px;
+}
+.v312-rbar .filters.v312-cities {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  gap: 6px !important;
+  overflow-x: auto !important;
+  padding: 2px 2px !important;
+  margin: 0 !important;
+  position: static !important;
+  background: transparent !important;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.v312-rbar .filters.v312-cities::-webkit-scrollbar {
+  display: none;
+}
+.v312-cpill {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background .16s ease, border-color .16s ease, color .16s ease, opacity .16s ease;
+}
+.v312-cpill i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+}
+.v312-cpill.colored {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--cp, var(--blue)) 16%, var(--card));
+  border: 1px solid color-mix(in srgb, var(--cp, var(--blue)) 36%, var(--line));
+}
+.v312-cpill.colored i {
+  background: var(--cp, var(--blue));
+}
+.v312-cpill.colored.selected {
+  background: color-mix(in srgb, var(--cp, var(--blue)) 26%, var(--card));
+  border-color: var(--cp, var(--blue));
+  box-shadow: 0 2px 10px -4px color-mix(in srgb, var(--cp, var(--blue)) 65%, transparent);
+}
+.v312-cpill.muted {
+  color: var(--muted);
+  background: var(--soft);
+  border: 1px solid var(--line);
+  opacity: .72;
+}
+.v312-cpill.muted i {
+  background: #94a3b8;
+}
+[data-theme="dark"] .v312-cpill.colored {
+  color: #f1f5ff;
+  background: color-mix(in srgb, var(--cp, #818cf8) 26%, rgba(16, 27, 51, .86));
+  border-color: color-mix(in srgb, var(--cp, #818cf8) 50%, rgba(255, 255, 255, .14));
+}
+[data-theme="dark"] .v312-cpill.muted {
+  color: #94a3b8;
+  background: rgba(255, 255, 255, .05);
+  border-color: rgba(255, 255, 255, .10);
+}
+
+/* Caixinha de vidro compacta na direita — somente ícones Lista | Calendário */
+.v312-glass-seg {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, .64) !important;
+  backdrop-filter: blur(12px) saturate(140%);
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
+  border: 1px solid rgba(15, 23, 42, .10) !important;
+  box-shadow: 0 4px 14px -8px rgba(15, 23, 42, .22), inset 0 1px 0 rgba(255, 255, 255, .75);
+}
+[data-theme="dark"] .v312-glass-seg {
+  background: rgba(19, 31, 56, .66) !important;
+  border-color: rgba(148, 178, 224, .22) !important;
+  box-shadow: 0 6px 18px -8px rgba(0, 0, 0, .55), inset 0 1px 0 rgba(255, 255, 255, .12);
+}
+.v312-glass-seg button {
+  width: 34px !important;
+  height: 30px !important;
+  min-height: 30px !important;
+  padding: 0 !important;
+  border-radius: 9px !important;
+  display: grid !important;
+  place-items: center !important;
+}
+.v312-glass-seg button svg.ic {
+  width: 15px !important;
+  height: 15px !important;
+}
+
+/* 2. AGORA CIDADE COPILOTO + HORA DE SAIR */
+.v30-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.v30-step-cnt {
+  font-family: var(--v-mono);
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--muted);
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--soft);
+}
 .v30-alert-strip {
   padding: 8px 12px;
   border-radius: 12px;
   font-size: 12.5px;
   font-weight: 700;
-  margin-bottom: 10px;
+  margin: 6px 0 10px;
   border: 1px solid var(--line);
 }
 .v30-alert-strip.soon {
@@ -6467,6 +6596,7 @@ body.voya-walking-mode .toast {
   align-items: flex-start;
   justify-content: space-between;
   gap: 10px;
+  margin-top: 4px;
 }
 .v30-dh-main b {
   display: block;
@@ -6479,16 +6609,6 @@ body.voya-walking-mode .toast {
   font-size: 12.5px;
   color: var(--muted);
   margin-top: 3px;
-}
-.v30-time-pill {
-  flex: 0 0 auto;
-  padding: 5px 10px;
-  border-radius: 999px;
-  background: var(--soft2);
-  color: var(--ink);
-  font-family: var(--v-mono);
-  font-size: 12px;
-  font-weight: 800;
 }
 .v30-metrics-3 {
   display: grid;
@@ -6505,7 +6625,7 @@ body.voya-walking-mode .toast {
 }
 .v30-metrics-3 b {
   display: block;
-  font-size: 16px;
+  font-size: 15.5px;
   font-weight: 900;
   color: var(--ink);
   line-height: 1.15;
@@ -6517,11 +6637,36 @@ body.voya-walking-mode .toast {
   color: var(--muted);
   margin-top: 2px;
 }
+.v30-mode-bar {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  padding: 3px;
+  margin-top: 10px;
+  border-radius: 12px;
+  background: var(--soft);
+  border: 1px solid var(--line);
+}
+.v30-mode-bar button {
+  min-height: 32px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.v30-mode-bar button.on {
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: 0 1px 4px rgba(15, 23, 42, .10);
+}
 .v30-actions-2 {
   display: grid;
   grid-template-columns: 1.35fr 1fr;
   gap: 8px;
-  margin-top: 12px;
+  margin-top: 10px;
 }
 .v30-act-pri,
 .v30-act-sec {
@@ -6570,6 +6715,7 @@ body.voya-walking-mode .toast {
   background: color-mix(in srgb, var(--blue) 7%, transparent);
 }
 
+/* 3. PARQUES: HORA DE SAIR + PERTO DE VOCÊ + FILTRO DE ALTURA (QUIZ, ROTEIRO, MAPA) */
 .v30-park-leave {
   padding: 9px 12px;
   border-radius: 12px;
@@ -6629,4 +6775,230 @@ body.voya-walking-mode .toast {
   font-size: 11.5px;
   font-weight: 800;
   color: var(--blue);
+}
+
+.v312-plan-height,
+.v312-rheight-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.v312-rheight-bar { margin-bottom: 8px; }
+.v312-plan-height select,
+.v312-rheight-bar select {
+  min-height: 34px;
+  padding: 4px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 800;
+}
+
+.v312-qheight {
+  margin-top: 12px;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  display: grid;
+  gap: 10px;
+}
+.v312-qheight.hidden { display: none; }
+.v312-qh-lbl { font-size: 12.5px; font-weight: 800; color: var(--ink); }
+.v312-qh-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.v312-qhc {
+  min-height: 36px;
+  padding: 0 11px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.v312-qhc.on {
+  background: var(--blue);
+  color: #ffffff;
+  border-color: var(--blue);
+}
+.v312-qh-custom {
+  display: flex;
+  gap: 8px;
+}
+.v312-qh-custom input {
+  flex: 1;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 11px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+  font-size: 13.5px;
+}
+.v312-qh-custom .v23-btn-pri {
+  width: auto !important;
+  padding: 0 16px !important;
+  min-height: 40px !important;
+}
+
+/* Mapa de parques: filtro altura + popover "Partir de…" */
+.vpm-hchip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+}
+.vpm-hchip select {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+  outline: none;
+}
+.vpm-mfab.on {
+  background: #2563eb !important;
+  color: #ffffff !important;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, .35) !important;
+}
+.vpm-tag.height {
+  background: rgba(245, 158, 11, .16);
+  color: #b45309;
+}
+[data-theme="dark"] .vpm-tag.height { color: #fde68a; }
+
+.vpm-origin-pop {
+  position: absolute;
+  right: 58px;
+  top: 126px;
+  z-index: 26;
+  width: min(260px, calc(100vw - 80px));
+  padding: 12px;
+  border-radius: 16px;
+  background: var(--card);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  box-shadow: 0 16px 40px -12px rgba(2, 6, 23, .45);
+  display: grid;
+  gap: 8px;
+}
+.vpm-origin-pop[hidden] { display: none !important; }
+.vpm-op-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.vpm-op-head b { font-size: 13px; }
+.vpm-op-head button {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--soft);
+  color: var(--ink);
+  cursor: pointer;
+}
+.vpm-op-sub { font-size: 11.5px; color: var(--muted); }
+.vpm-op-acts { display: flex; flex-wrap: wrap; gap: 6px; }
+.vpm-op-tap,
+.vpm-op-rst {
+  flex: 1 1 auto;
+  min-height: 34px;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--soft);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.vpm-op-tap.on {
+  background: #2563eb;
+  color: #ffffff;
+  border-color: #2563eb;
+}
+.vpm-op-lands {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  max-height: 150px;
+  overflow-y: auto;
+}
+.vpm-op-lands button {
+  min-height: 30px;
+  padding: 3px 9px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: var(--soft);
+  color: var(--text2);
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.vpm-op-lands button.on {
+  background: var(--blue);
+  color: #ffffff;
+  border-color: var(--blue);
+}
+
+/* 4. GOOGLE MAPS BAR (CIDADE) */
+.v31-gmaps-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 12px;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  margin-bottom: 8px;
+}
+.v31-gm-modes { display: inline-flex; gap: 4px; }
+.v31-gm-modes button {
+  min-height: 30px;
+  padding: 0 9px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.v31-gm-modes button.on {
+  background: var(--card);
+  color: var(--ink);
+  border-color: var(--line);
+}
+.v31-gm-meta {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.v31-gm-cfg {
+  min-height: 30px;
+  padding: 0 11px;
+  border-radius: 9px;
+  border: 1px solid var(--v-cta-border);
+  background: var(--v-cta-grad);
+  color: var(--v-cta-ink);
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
 }
