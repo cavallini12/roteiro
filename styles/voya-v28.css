@@ -7002,3 +7002,347 @@ body.voya-walking-mode .toast {
   font-weight: 800;
   cursor: pointer;
 }
+
+
+/* =========================================================
+   VOYA v31.3.0 — HEADER WORDMARK + VOOS + CALENDÁRIO QUADRADO
+                  + CHATBOX 3 LINHAS (SEM TECLADO AUTO) + BOTÕES FOCO
+   ========================================================= */
+
+/* 1. TOPO: Wordmark "voya" centralizado + nome do roteiro discreto à esquerda + sem cidades */
+#tripView .hero .hero-inner {
+  padding: calc(10px + env(safe-area-inset-top)) 14px 8px !important;
+}
+#tripView .hero-top {
+  position: relative !important;
+  display: grid !important;
+  grid-template-columns: 1fr auto 1fr !important;
+  align-items: center !important;
+  gap: 8px !important;
+}
+#tripView .hz-left {
+  flex: none !important;
+  justify-self: start;
+}
+#tripView .hero-btns {
+  justify-self: end;
+}
+.v313-brand {
+  justify-self: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink);
+  line-height: 1;
+}
+.v313-wordmark {
+  height: 24px;
+  width: auto;
+  display: block;
+}
+.v313-trip-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 6px;
+  padding: 0 2px;
+}
+.v313-trip-name {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.v313-trip-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--muted);
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+.v313-trip-meta .dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #fbbf24;
+  display: inline-block;
+  flex: 0 0 auto;
+  box-shadow: none;
+}
+.v313-trip-meta .dot.live { background: #22c55e; }
+.v313-trip-meta .dot.err  { background: #ef4444; }
+
+/* 2. VOOS DIFERENCIADOS NA PROGRAMAÇÃO (cartão de embarque discreto + ícone avião) */
+#focus .fc-ag .v313-flight-row,
+.agenda .v313-ag-flight {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 10px !important;
+  margin: 4px -6px !important;
+  border-radius: 12px !important;
+  background: color-mix(in srgb, #0284c7 9%, var(--card)) !important;
+  border: 1px dashed color-mix(in srgb, #0284c7 38%, var(--line)) !important;
+}
+[data-theme="dark"] #focus .fc-ag .v313-flight-row,
+[data-theme="dark"] .agenda .v313-ag-flight {
+  background: rgba(56, 189, 248, .10) !important;
+  border-color: rgba(56, 189, 248, .34) !important;
+}
+.v313-fl-badge,
+.v313-fl-ic {
+  width: 24px;
+  height: 24px;
+  border-radius: 8px;
+  background: color-mix(in srgb, #0284c7 18%, var(--card));
+  color: #0369a1;
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+}
+[data-theme="dark"] .v313-fl-badge,
+[data-theme="dark"] .v313-fl-ic {
+  background: rgba(56, 189, 248, .18);
+  color: #7dd3fc;
+}
+.v313-fl-badge svg.ic,
+.v313-fl-ic svg.ic {
+  width: 14px;
+  height: 14px;
+}
+.v313-fl-tag {
+  display: inline-block;
+  font-size: 9.5px;
+  font-weight: 900;
+  letter-spacing: .06em;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: #0284c7;
+  color: #ffffff;
+  vertical-align: middle;
+  margin-right: 3px;
+}
+.v313-fl-status {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+  min-height: 28px !important;
+  min-width: auto !important;
+  padding: 3px 8px !important;
+  border-radius: 999px !important;
+  background: color-mix(in srgb, #0284c7 14%, var(--card)) !important;
+  border: 1px solid color-mix(in srgb, #0284c7 34%, var(--line)) !important;
+  color: #0369a1 !important;
+  font-size: 11px !important;
+  font-weight: 800 !important;
+  text-decoration: none !important;
+  white-space: nowrap !important;
+  flex: 0 0 auto;
+}
+[data-theme="dark"] .v313-fl-status {
+  background: rgba(56, 189, 248, .16) !important;
+  border-color: rgba(56, 189, 248, .38) !important;
+  color: #7dd3fc !important;
+}
+.v313-fl-status svg.ic {
+  width: 12px;
+  height: 12px;
+}
+.v313-fl-muted {
+  color: #0284c7;
+  opacity: .75;
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+}
+.v313-fl-muted svg.ic { width: 14px; height: 14px; }
+
+/* 3. CALENDÁRIO QUADRADO 1:1 CONTÍNUO + TAG DISCRETA DO PRÓXIMO MÊS */
+.v291-cal-grid {
+  gap: 4px !important;
+}
+.v291-cpad,
+.v291-cday {
+  aspect-ratio: 1 / 1 !important;
+  min-height: 0 !important;
+  height: auto !important;
+  padding: 4px 4px 5px !important;
+  border-radius: 10px !important;
+  justify-content: space-between !important;
+  gap: 0 !important;
+}
+.v291-cday .v291-cnum b {
+  font-size: 12.5px !important;
+}
+.v291-ccity {
+  font-size: 10.5px !important;
+  font-weight: 800 !important;
+  line-height: 1.1 !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  display: block !important;
+  -webkit-line-clamp: unset !important;
+}
+.v313-mtag {
+  font-size: 8.5px;
+  font-weight: 900;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--ink) 12%, transparent);
+  color: var(--ink);
+  line-height: 1.15;
+}
+[data-theme="dark"] .v313-mtag {
+  background: rgba(255, 255, 255, .16);
+  color: #f8fafc;
+}
+.v291-cday.mstart,
+.v291-cpad.mstart {
+  border-top: 2px solid color-mix(in srgb, var(--ink) 34%, var(--line)) !important;
+}
+
+/* 4. CHATBOX CONCIERGE: 3 linhas + dicas compactas + adaptação limpa ao teclado */
+.cgb-bd {
+  height: var(--v313-vvh, 100dvh);
+  bottom: auto;
+}
+.cgb-bd.kb-open {
+  align-items: flex-end;
+  padding: 10px;
+}
+.cgb-box {
+  width: min(468px, 100%) !important;
+  min-height: auto !important;
+  max-height: min(82dvh, calc(var(--v313-vvh, 100dvh) - 24px), 660px) !important;
+  padding: 14px 15px 15px !important;
+  gap: 10px !important;
+}
+.cgb-form {
+  align-items: flex-end !important;
+  gap: 8px !important;
+}
+.cgb-form textarea#cgBoxIn {
+  flex: 1;
+  min-width: 0;
+  min-height: 76px;
+  max-height: 140px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1.5px solid var(--line);
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.38;
+  resize: none;
+  outline: none;
+}
+.cgb-form textarea#cgBoxIn:focus {
+  border-color: var(--blue);
+}
+.cgb-fbtns {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+.cgb-fbtns .cgb-mic,
+.cgb-fbtns .cgb-send {
+  width: 40px !important;
+  height: 35px !important;
+  border-radius: 11px !important;
+}
+.cgb-ghost {
+  justify-content: flex-start !important;
+  gap: 6px !important;
+  padding: 2px 0 !important;
+}
+.cgb-ghost-item {
+  padding: 7px 10px !important;
+  gap: 8px !important;
+  border-radius: 11px !important;
+}
+.cgb-ghost-tx b { font-size: 12px !important; }
+.cgb-ghost-tx em { font-size: 11.5px !important; line-height: 1.28 !important; }
+
+/* 5. CARTÃO DO DIA (PROGRAMAÇÃO): 2 linhas limpas em dia de parque + Editar/Anexo só ícone + PRO colorido na borda */
+#focus .fc-btns {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  justify-content: flex-end !important;
+  gap: 8px !important;
+  margin-top: 12px !important;
+  overflow: visible !important;
+}
+#focus .fc-btns .fc-btn.v17-live {
+  flex: 1 0 100% !important;
+  width: 100% !important;
+  margin: 0 !important;
+  justify-content: center !important;
+}
+#focus .fc-btns .fc-btn.v285-chk-link {
+  position: relative !important;
+  overflow: visible !important;
+  flex: 1 1 auto !important;
+  margin: 0 !important;
+  justify-content: center !important;
+  min-height: 40px !important;
+}
+#focus .fc-btns .fc-btn.v313-icon-btn {
+  position: relative !important;
+  flex: 0 0 auto !important;
+  width: 40px !important;
+  min-width: 40px !important;
+  height: 40px !important;
+  min-height: 40px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  display: inline-grid !important;
+  place-items: center !important;
+}
+.v313-clip-cnt {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--blue);
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+  line-height: 1;
+}
+
+/* Selo PRO unificado (Programação + Explorar): pequeno, colorido, sobre a borda superior do botão */
+.v285-pro-tag,
+[data-theme="dark"] .v285-pro-tag {
+  position: absolute !important;
+  top: -7px !important;
+  right: 8px !important;
+  font-size: 8.5px !important;
+  font-weight: 900 !important;
+  letter-spacing: .07em !important;
+  padding: 1.5px 6px !important;
+  border-radius: 999px !important;
+  background: linear-gradient(135deg, #b794f6, #1ce3b5) !important;
+  color: #091740 !important;
+  border: 1px solid rgba(255, 255, 255, .65) !important;
+  box-shadow: 0 3px 8px -2px rgba(9, 23, 64, .35) !important;
+  line-height: 1.25 !important;
+  pointer-events: none;
+}

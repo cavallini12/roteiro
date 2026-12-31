@@ -16,7 +16,7 @@ import { getGoogleMapsKey, saveGoogleMapsKeyLocal, ensureGoogleMap, renderGoogle
 import { renderTrendsPanel, cityToDestSlug } from "./js/trends-feed.js";
 import { createOnboardingTour } from "./js/onboarding-tour.js";
 import { initInstagramClipboardWatcher, extractInstagramUrl, getClipboardPermState } from "./js/ig-clipboard.js";
-const APP_VERSION = "31.2.0";
+const APP_VERSION = "31.3.0";
 const FIREBASE_CONFIG = {
   apiKey: "AIzaSyAWgv7yMRXnpURGJ-m6kpI-iajEYYdvD90",
   authDomain: "roteiro-eua.firebaseapp.com",
@@ -64,6 +64,7 @@ const ICON_PATHS = {
   trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
   alert:'<path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17.5v.5"/>',
   plane:'<path d="M2 16l20-6-20-6 4 6-4 6z"/><path d="M6 10h8"/>',
+  flight:'<path d="M2.5 19.5h19"/><path d="M4.2 14.2l14.6-4.6a1.6 1.6 0 0 0-.9-3l-4.6 1.4-4-4-1.7.6 1.9 4.5-3.4 1.1-1.9-1.5-1.3.5 2.1 5z"/>',
   ride:'<circle cx="12" cy="10" r="7"/><path d="M12 3v14M5 10h14M7 15l-2 6h14l-2-6"/>',
   bag:'<path d="M5 8h14l-1 13H6L5 8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>',
   fork:'<path d="M7 3v8a2 2 0 0 0 4 0V3M9 13v8M17 3c-2 0-3 2-3 5v5h3v8"/>',
@@ -648,9 +649,19 @@ function agendaWhoBadge(x){
   const dots = ids.slice(0,4).map(id => `<i style="background:${pColor(id)}"></i>`).join("");
   return ` <span class="v291-who-tag" title="Somente: ${esc(full)}"><span class="v291-wdots" aria-hidden="true">${dots}</span><span>${esc(short)}</span></span>`;
 }
+function isFlightAgendaItem(x){
+  const txt = String(x?.txt || "").trim();
+  return /^voo\b|\bvoo\s+[a-z0-9]{2}\d{2,4}|\b[A-Z]{3}\s*(?:→|->|–)\s*[A-Z]{3}/i.test(txt);
+}
 function agendaHtml(d){
   const a = agOrder(d.agenda); if(!a.length) return "";
-  return `<div class="agenda">${a.map(x => `<div><span class="t ${x.t?"":"nt"}">${x.t?esc(x.t):"•"}</span><span class="ag-tx">${esc(x.txt)}${agendaWhoBadge(x)}</span>${pin(placeQ(x,d.city))}</div>`).join("")}</div>`;
+  return `<div class="agenda">${a.map(x => {
+    if(isFlightAgendaItem(x)){
+      const fl = typeof fnoLink === "function" ? fnoLink(x.txt) : "";
+      return `<div class="v313-ag-flight"><span class="v313-fl-ic" aria-hidden="true">${ic("flight")}</span><span class="t ${x.t?"":"nt"}">${x.t?esc(x.t):"•"}</span><span class="ag-tx">${esc(x.txt)}${agendaWhoBadge(x)}</span>${fl}</div>`;
+    }
+    return `<div><span class="t ${x.t?"":"nt"}">${x.t?esc(x.t):"•"}</span><span class="ag-tx">${esc(x.txt)}${agendaWhoBadge(x)}</span>${pin(placeQ(x,d.city))}</div>`;
+  }).join("")}</div>`;
 }
 function dayRouteUrl(d){
   const a = agOrder(d.agenda);
@@ -798,10 +809,24 @@ function renderFocus(){
 }
 function focusProgHtml(d, isToday, i){
   const ag = agOrder(d.agenda), now = nowHM();
-  return `${ag.length ? `<div class="fc-ag">${ag.map(x => `<div class="v25-ag-row ${isToday && x.t && x.t < now ? "past" : ""}" data-agstop="${esc(x.txt)}"><span class="t">${x.t?esc(x.t):"•"}</span><span class="v291-ag-body">${x.done?"✓ ":""}${esc(x.txt)}${agendaWhoBadge(x)}</span>${fnoLink(x.txt)}${pin(placeQ(x,d.city))}</div>`).join("")}</div>`
+  const docCount = docsOf(d.id).length;
+  const rowsHtml = ag.map(x => {
+    const pastCls = isToday && x.t && x.t < now ? "past" : "";
+    if(isFlightAgendaItem(x)){
+      const fl = fnoLink(x.txt);
+      return `<div class="v25-ag-row v313-flight-row ${pastCls}" data-agstop="${esc(x.txt)}">
+        <span class="v313-fl-badge" title="Voo" aria-hidden="true">${ic("flight")}</span>
+        <span class="t">${x.t?esc(x.t):"•"}</span>
+        <span class="v291-ag-body"><span class="v313-fl-tag">VOO</span> ${x.done?"✓ ":""}${esc(x.txt)}${agendaWhoBadge(x)}</span>
+        ${fl || `<span class="v313-fl-muted" aria-hidden="true">${ic("plane")}</span>`}
+      </div>`;
+    }
+    return `<div class="v25-ag-row ${pastCls}" data-agstop="${esc(x.txt)}"><span class="t">${x.t?esc(x.t):"•"}</span><span class="v291-ag-body">${x.done?"✓ ":""}${esc(x.txt)}${agendaWhoBadge(x)}</span>${fnoLink(x.txt)}${pin(placeQ(x,d.city))}</div>`;
+  }).join("");
+  return `${ag.length ? `<div class="fc-ag">${rowsHtml}</div>`
       : `<div class="fc-empty">${d.detail ? esc(d.detail) : "Sem programação ainda."}</div>`}
     ${notesHtml(d.id,false)}
-    <div class="fc-btns">${ag.length ? `<button type="button" class="fc-btn sec v285-chk-link" data-go-checkup="${d.id}" title="Executar conferência do dia (PRO)">${ic("searchCheck")}<span>Conferir o dia</span><span class="v22-pro-pill">PRO</span></button>` : ""}${docsOf(d.id).length ? `<button class="fc-btn sec" data-dclip="${d.id}" aria-label="Documentos do dia">${ic("clip")}${docsOf(d.id).length}</button>` : ""}<button class="fc-btn v25-edit-btn" data-open="${d.id}">${ic("pencil")}Editar</button></div>`;
+    <div class="fc-btns">${ag.length ? `<button type="button" class="fc-btn sec v285-chk-link" data-go-checkup="${d.id}" title="Executar conferência do dia (PRO)">${ic("searchCheck")}<span>Conferir o dia</span><span class="v285-pro-tag">PRO</span></button>` : ""}${docCount ? `<button type="button" class="fc-btn sec v313-icon-btn" data-dclip="${d.id}" aria-label="Documentos do dia (${docCount})" title="${docCount} documento(s)">${ic("clip")}<span class="v313-clip-cnt">${docCount}</span></button>` : ""}<button type="button" class="fc-btn v25-edit-btn v313-icon-btn" data-open="${d.id}" aria-label="Editar dia" title="Editar dia">${ic("pencil")}</button></div>`;
 }
 // documentos com as pessoas — só no cartão do dia
 function focusDocsBlock(d){
@@ -5129,12 +5154,30 @@ ICON_PATHS.pencil = '<path d="M4 20h4L18.5 9.5a2.1 2.1 0 0 0-3-3L5 17v3z"/><path
   #viewRoteiro .hz-sum #stats{margin:0 !important;position:static !important;transform:none !important}
   `;
   document.head.appendChild(css);
-  // barra fina: título + linha (dia, cidade, período) no lugar do topo grande
+  // barra superior: Voltar (esq) · Wordmark "voya" centralizado · Botões (dir)
+  // linha discreta logo abaixo: Nome do roteiro (esq) · status/contagem regressiva sem cidades (dir)
+  const topRow = $("#tripView .hero-top");
   const left = $("#backBtn").parentNode;
   left.classList.add("hz-left"); left.removeAttribute("style");
-  const tt = document.createElement("div"); tt.className = "hz-tt";
-  tt.innerHTML = `<b id="hzTitle"></b><small><span id="hzDotSlot"></span><span id="hzLine"></span></small>`;
-  left.appendChild(tt);
+
+  const brand = document.createElement("div");
+  brand.className = "v313-brand";
+  brand.setAttribute("aria-label", "Voya");
+  brand.innerHTML = `<svg class="v313-wordmark" viewBox="112 346 306 122" role="img" aria-label="voya">
+    <g fill="none" stroke="currentColor" stroke-width="23" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M 128 362 L 152 418 L 176 362"/>
+      <circle cx="223" cy="390" r="28"/>
+      <path d="M 277 362 L 301 416 M 325 362 L 290 442 C 286 450, 280 452, 274 451"/>
+      <circle cx="372" cy="390" r="27"/>
+      <path d="M 399 363 L 399 417"/>
+    </g>
+  </svg>`;
+  topRow.insertBefore(brand, topRow.querySelector(".hero-btns"));
+
+  const strip = document.createElement("div");
+  strip.className = "v313-trip-strip";
+  strip.innerHTML = `<span class="v313-trip-name" id="hzTitle"></span><small class="v313-trip-meta"><span id="hzDotSlot"></span><span id="hzLine"></span></small>`;
+  topRow.after(strip);
   $("#hzDotSlot").replaceWith($("#syncDot"));
   // resumo (dias, parques, compras, livres) desce para o fim da lista
   const sum = document.createElement("section"); sum.className = "hz-sum";
@@ -5147,10 +5190,9 @@ function heroLine(){
   if(!trip || !days.length) return "";
   const t = todayId(), s = days[0].id, e = days[days.length-1].id, per = `${shortDate(s)}–${shortDate(e)}`;
   const diff = Math.round((dt(s) - dt(t))/864e5);
-  const cs = [...new Set(days.map(d => d.city))], cities = cs.length > 1 ? cs.slice(0,-1).join(", ") + " e " + cs[cs.length-1] : (cs[0] || "");
-  if(diff > 1) return `Faltam ${diff} dias · ${cities} · ${per}`;
-  if(diff === 1) return `Embarque amanhã · ${cities} · ${per}`;
-  if(t <= e){ const k = days.findIndex(d => d.id >= t), d = days[k < 0 ? days.length-1 : k]; return `Dia ${(k<0?days.length-1:k)+1} de ${days.length} · ${d.city} · ${per}`; }
+  if(diff > 1) return `Faltam ${diff} dias · ${per}`;
+  if(diff === 1) return `Embarque amanhã · ${per}`;
+  if(t <= e){ const k = days.findIndex(d => d.id >= t); return `Dia ${(k<0?days.length-1:k)+1} de ${days.length} · ${per}`; }
   return `Viagem concluída · ${per}`;
 }
 const hzOrigRenderHero = renderHero;
@@ -5183,8 +5225,9 @@ function flightNo(a){
   return ns.length===1 ? ns[0] : "";
 }
 function fnoLink(txt){
-  if(!/^voo\b/i.test(txt||"")) return "";
-  const n = fnoFrom(txt); return n ? `<a class="doc-link" href="${flightUrl(n)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">status ↗</a>` : "";
+  if(!isFlightAgendaItem({ txt })) return "";
+  const n = fnoFrom(txt);
+  return n ? `<a class="doc-link v313-fl-status" href="${flightUrl(n)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Consultar status do voo ${esc(n)}">${ic("flight")}<span>status ↗</span></a>` : "";
 }
 function agDup(list, n){ const f = fnoFrom(n.txt); return (list||[]).some(x => norm(x.txt)===norm(n.txt) || (f && /^voo\b/i.test(x.txt) && fnoFrom(x.txt)===f)); }
 (function inject116(){
@@ -6276,62 +6319,124 @@ function syncRouteViewBar(visCount){
     btn.setAttribute("aria-selected", on ? "true" : "false");
   });
 }
+const CITY_ABBR = {
+  orlando: "ORL",
+  kissimmee: "ORL",
+  miami: "MIA",
+  "miami beach": "MIA",
+  "nova york": "NY",
+  "nova iorque": "NY",
+  "new york": "NY",
+  "new york city": "NY",
+  nyc: "NY",
+  paris: "Paris",
+  londres: "LON",
+  london: "LON",
+  roma: "Roma",
+  lisboa: "LIS",
+  porto: "Porto",
+  madri: "MAD",
+  madrid: "MAD",
+  barcelona: "BCN",
+  amsterda: "AMS",
+  amsterdam: "AMS",
+  toquio: "TYO",
+  tokyo: "TYO",
+  "buenos aires": "BUE",
+  santiago: "SCL",
+  cancun: "CUN",
+  "las vegas": "Vegas",
+  "los angeles": "LA",
+  "san francisco": "SF",
+  "sao francisco": "SF",
+  chicago: "CHI",
+  boston: "BOS",
+  dubai: "Dubai",
+  "punta cana": "Punta",
+  bariloche: "BRC",
+  "rio de janeiro": "Rio",
+  "sao paulo": "SP",
+  brasilia: "BSB",
+  gramado: "Gram.",
+  florianopolis: "Flor.",
+  fortaleza: "FOR",
+  maceio: "MCZ",
+  salvador: "SSA",
+  "foz do iguacu": "Foz",
+};
+function shortCityLabel(city){
+  const raw = String(city || "").trim();
+  if(!raw) return "";
+  const k = norm(raw);
+  if(CITY_ABBR[k]) return CITY_ABBR[k];
+  if(raw.length <= 5) return raw;
+  const words = raw.split(/\s+/).filter(Boolean);
+  if(words.length >= 2) return words.map(w => w[0]).join("").toUpperCase().slice(0, 3);
+  return raw.slice(0, 4) + ".";
+}
 function renderCalendarHtml(){
   if(!days.length) return `<div class="empty-box">Nenhum dia ainda.</div>`;
   const today = todayId();
   const byId = new Map(days.map(d => [d.id, d]));
-  const months = new Map();
-  days.forEach(d => {
-    const ym = d.id.slice(0, 7);
-    if(!months.has(ym)) months.set(ym, []);
-    months.get(ym).push(d);
-  });
   const MONTH_NAMES = ["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"];
+  const MONTH_SHORT = ["Jan","Fev","Mar","Abr","Mai","Jun","Jul","Ago","Set","Out","Nov","Dez"];
   const WDAYS = ["Dom","Seg","Ter","Qua","Qui","Sex","Sáb"];
-  const cities = [...new Set(days.map(d => d.city).filter(Boolean))];
-  const legend = "";
 
-  const blocks = [...months.entries()].map(([ym, mDays]) => {
-    const [yr, mo] = ym.split("-").map(Number);
-    const firstDate = dt(mDays[0].id);
-    const lastDate = dt(mDays[mDays.length - 1].id);
-    const gridStart = new Date(firstDate);
-    gridStart.setDate(gridStart.getDate() - gridStart.getDay());
-    const gridEnd = new Date(lastDate);
-    gridEnd.setDate(gridEnd.getDate() + (6 - gridEnd.getDay()));
+  const firstDate = dt(days[0].id);
+  const lastDate = dt(days[days.length - 1].id);
+  const firstMo = firstDate.getMonth();
+  const lastMo = lastDate.getMonth();
+  const firstYr = firstDate.getFullYear();
+  const lastYr = lastDate.getFullYear();
 
-    const cells = [];
-    for(const cur = new Date(gridStart); cur <= gridEnd; cur.setDate(cur.getDate() + 1)){
-      const y = cur.getFullYear(), m = cur.getMonth() + 1, dayNum = cur.getDate();
-      const id = `${y}-${String(m).padStart(2,"0")}-${String(dayNum).padStart(2,"0")}`;
-      const d = byId.get(id);
-      const inMonth = m === mo;
-      if(!d){
-        cells.push(`<div class="v291-cpad ${inMonth ? "" : "out"}" aria-hidden="true"><span>${dayNum}</span></div>`);
-        continue;
-      }
-      const cp = typeof v17CityPastel === "function" ? v17CityPastel(d.city) : cityColor(d.city);
-      const isToday = id === today;
-      const isFocus = id === focusDay;
-      const dim = filter !== "Todas" && d.city !== filter;
-      const parks = parkList(d);
-      const hasFlight = !!routeOf(d);
-      const agCount = (d.agenda || []).length;
-      const subLbl = parks.length ? parks[0].replace(/^Disney'?s\s+|^Universal'?s\s+/i, "") : (hasFlight ? "Voo" : (agCount ? `${agCount} ${agCount > 1 ? "itens" : "item"}` : ""));
-      cells.push(`<button type="button" class="v291-cday ${isToday ? "today" : ""} ${isFocus ? "on" : ""} ${dim ? "dim" : ""}" data-dsel="${id}" style="--cp:${cp}" aria-label="${esc(weekday(id))}, ${shortDate(id)} · ${esc(d.city)}">
-        <span class="v291-cnum"><b>${dayNum}</b>${isToday ? `<i class="v291-ctoday" title="Hoje"></i>` : (parks.length ? `<i class="v291-cpark" title="Parque"></i>` : (hasFlight ? `<i class="v291-cfly" title="Voo"></i>` : ""))}</span>
-        <span class="v291-ccity">${esc(d.city)}</span>
-        ${subLbl ? `<span class="v291-csub">${esc(subLbl)}</span>` : ""}
-      </button>`);
+  const titleTxt = firstMo === lastMo && firstYr === lastYr
+    ? MONTH_NAMES[firstMo]
+    : `${MONTH_SHORT[firstMo]} – ${MONTH_SHORT[lastMo]}`;
+  const yearTxt = firstYr === lastYr ? String(firstYr) : `${firstYr}/${String(lastYr).slice(-2)}`;
+
+  const gridStart = new Date(firstDate);
+  gridStart.setDate(gridStart.getDate() - gridStart.getDay());
+  const gridEnd = new Date(lastDate);
+  gridEnd.setDate(gridEnd.getDate() + (6 - gridEnd.getDay()));
+
+  const cells = [];
+  let idx = 0;
+  for(const cur = new Date(gridStart); cur <= gridEnd; cur.setDate(cur.getDate() + 1)){
+    const y = cur.getFullYear(), m = cur.getMonth() + 1, dayNum = cur.getDate();
+    const id = `${y}-${String(m).padStart(2,"0")}-${String(dayNum).padStart(2,"0")}`;
+    const d = byId.get(id);
+    const isMonthStart = dayNum === 1 && idx > 0;
+    const mTag = isMonthStart ? `<span class="v313-mtag">${MONTH_SHORT[m - 1]}</span>` : "";
+    idx++;
+
+    if(!d){
+      cells.push(`<div class="v291-cpad ${isMonthStart ? "mstart" : ""}" aria-hidden="true"><span class="v291-cnum"><span>${dayNum}</span>${mTag}</span></div>`);
+      continue;
     }
-    return `<section class="v291-cal-month">
-      <header class="v291-cal-head"><b>${MONTH_NAMES[mo - 1]}</b><span>${yr}</span></header>
+    const cp = typeof v17CityPastel === "function" ? v17CityPastel(d.city) : cityColor(d.city);
+    const isToday = id === today;
+    const isFocus = id === focusDay;
+    const dim = filter !== "Todas" && d.city !== filter;
+    const parks = parkList(d);
+    const hasFlight = !!routeOf(d) || (d.agenda || []).some(isFlightAgendaItem);
+    const abbr = shortCityLabel(d.city);
+    const dot = isToday
+      ? `<i class="v291-ctoday" title="Hoje"></i>`
+      : (parks.length ? `<i class="v291-cpark" title="Parque"></i>` : (hasFlight ? `<i class="v291-cfly" title="Voo"></i>` : ""));
+
+    cells.push(`<button type="button" class="v291-cday ${isToday ? "today" : ""} ${isFocus ? "on" : ""} ${dim ? "dim" : ""} ${isMonthStart ? "mstart" : ""}" data-dsel="${id}" style="--cp:${cp}" aria-label="${esc(weekday(id))}, ${shortDate(id)} · ${esc(d.city)}">
+      <span class="v291-cnum"><b>${dayNum}</b>${mTag || dot}</span>
+      <span class="v291-ccity">${esc(abbr)}</span>
+    </button>`);
+  }
+
+  return `<div class="v291-cal-wrap">
+    <section class="v291-cal-month">
+      <header class="v291-cal-head"><b>${esc(titleTxt)}</b><span>${esc(yearTxt)}</span></header>
       <div class="v291-cal-wk">${WDAYS.map(w => `<span>${w}</span>`).join("")}</div>
       <div class="v291-cal-grid">${cells.join("")}</div>
-    </section>`;
-  }).join("");
-
-  return `<div class="v291-cal-wrap">${legend}${blocks}</div>`;
+    </section>
+  </div>`;
 }
 $("#routeViewBar")?.addEventListener("click", e => {
   const b = e.target.closest("[data-rview]");
@@ -6500,7 +6605,7 @@ ${q}`;
   if(txt){ const msg281=cxDecode(txt); if(msg281.r==="a")msg281.rag281=ragResult281.diag; chatMsgs.push(msg281); try{ localStorage.setItem(qKey(), String(chatUsed() + 1)); }catch{} }
   else chatMsgs.push({ r:"e", t: isQuotaErr(errText(lastErr)) ? "A IA está ocupada agora. Tente de novo em alguns minutos." : aiErrMsg(lastErr).split("<small>")[0].replace(/<[^>]+>/g, "").trim() });
   chatSave(); drawCgTop();
-  setTimeout(() => { if(cgBoxIsOpen) $("#cgBoxIn")?.focus(); else $("#cgAskIn")?.focus(); }, 50);
+  setTimeout(() => { const mob = matchMedia("(pointer: coarse)").matches; if(mob) return; if(cgBoxIsOpen) $("#cgBoxIn")?.focus(); else $("#cgAskIn")?.focus(); }, 50);
 }
 $("#cgList").addEventListener("submit", e => { if(e.target.id!=="cgAskF") return; e.preventDefault(); const v = $("#cgAskIn").value; if(v.trim()) $("#cgAskIn").value=""; chatAsk(v); });
 $("#cgList").addEventListener("click", e => {
@@ -6699,68 +6804,33 @@ function cgBoxRender(){
       const parkModeNow = onLivePark || isPark;
       const caps = inAgora
         ? (parkModeNow ? [
-            { ico: "clock", cap: "Hora de sair sem perder reserva", lead: "Pergunte:", ex: `Que horas precisamos sair do ${firstPark || cityLbl} para a próxima reserva?` },
-            { ico: "refresh", cap: "Desvio e recálculo de fila", lead: "Pergunte:", ex: "A fila caiu agora — vale trocar de atração ou atrasa nosso plano?" },
-            { ico: "users", cap: "Crianças e altura no parque", lead: "Pergunte:", ex: "Qual a melhor atração perto daqui para crianças com altura restrita?" },
-            { ico: "fork", cap: "Pausa rápida no ar-condicionado", lead: "Peça:", ex: "Onde comer rápido perto daqui com Mobile Order se chover?" },
-            { ico: "zap", cap: "Single Rider e fim de dia", lead: "Pergunte:", ex: `O que ainda dá tempo de fazer antes de fechar o ${firstPark || "parque"}?` },
+            { ico: "clock", cap: "Hora de sair", ex: `Que horas sair do ${firstPark || "parque"} para a próxima reserva?` },
+            { ico: "refresh", cap: "Trocar de fila", ex: "A fila caiu agora — vale desviar ou atrasa o plano?" },
+            { ico: "fork", cap: "Pausa ou altura", ex: "Onde comer no ar ou qual atração cabe na nossa altura?" },
           ] : [
-            { ico: "clock", cap: "Hora de sair para o compromisso", lead: "Pergunte:", ex: `Que horas precisamos sair para a próxima parada em ${cityLbl}?` },
-            { ico: "alert", cap: "Plano B de chuva ou atraso", lead: "Pergunte:", ex: "Se chover ou atrasarmos agora, o que encaixa antes da reserva?" },
-            { ico: "compass", cap: "Janela livre por perto", lead: "Pergunte:", ex: `Sobrou tempo agora em ${cityLbl} — o que vale fazer a pé?` },
-            { ico: "car", cap: "Transporte ideal no momento", lead: "Pergunte:", ex: "Melhor ir de metrô, a pé ou carro até a próxima parada?" },
-            { ico: "users", cap: "Divisão rápida e reencontro", lead: "Peça:", ex: `Sugira duas opções próximas em ${cityLbl} e um ponto de reencontro` },
+            { ico: "clock", cap: "Hora de sair", ex: `Que horas sair para a próxima parada em ${cityLbl}?` },
+            { ico: "alert", cap: "Plano B agora", ex: "Se chover ou atrasar, o que encaixa antes da reserva?" },
+            { ico: "compass", cap: "Rota e folga", ex: `Melhor ir a pé ou metrô? O que fazer perto em ${cityLbl}?` },
           ])
         : [
-        {
-          ico: "edit",
-          cap: "Editar e mover o roteiro",
-          lead: "Peça:",
-          ex: `Adicione jantar às 19h30 em ${cityLbl} e reorganize o dia`,
-        },
-        {
-          ico: "searchCheck",
-          cap: "Conferir ritmo, horários e distâncias",
-          lead: "Pergunte:",
-          ex: `O dia ${curD ? shortDate(curD.id) + " em " + cityLbl : "de hoje"} está apertado ou sobra tempo?`,
-        },
-        firstPark ? {
-          ico: "ride",
-          cap: "Estratégia tática de parques",
-          lead: "Pergunte:",
-          ex: `Qual a melhor estratégia na abertura do ${firstPark} ou se chover?`,
-        } : {
-          ico: "compass",
-          cap: "Plano B e logística local",
-          lead: "Pergunte:",
-          ex: `Se chover em ${cityLbl}, o que fazer perto da nossa programação?`,
-        },
-        {
-          ico: "wallet",
-          cap: "Contas e saldos do grupo",
-          lead: "Pergunte:",
-          ex: "Quanto eu gastei até agora e qual é o meu saldo?",
-        },
-        {
-          ico: "spark",
-          cap: "Sugestões sob medida (texto ou áudio)",
-          lead: "Peça:",
-          ex: `Sugira um restaurante bom em ${cityLbl} perto da última parada`,
-        },
-      ];
+            { ico: "edit", cap: "Ajustar roteiro", ex: `Adicione jantar às 19h30 em ${cityLbl} e organize o dia` },
+            { ico: "searchCheck", cap: "Conferir o dia", ex: `O dia ${curD ? shortDate(curD.id) : "de hoje"} está apertado ou sobra tempo?` },
+            firstPark
+              ? { ico: "ride", cap: "Parques e contas", ex: `Melhor estratégia no ${firstPark} — ou quanto já gastei?` }
+              : { ico: "wallet", cap: "Contas e dicas", ex: `Quanto gastei até agora? Sugira algo perto em ${cityLbl}` },
+          ];
       ghostEl.innerHTML = `
-        <div class="cgb-ghost-k">O que você pode pedir ao Concierge</div>
+        <div class="cgb-ghost-k">Ideias rápidas</div>
         <div class="cgb-ghost-list">
           ${caps.map(c => `
             <button type="button" class="cgb-ghost-item" data-cgg="${esc(c.ex)}">
               <span class="cgb-ghost-ic" aria-hidden="true">${ic(c.ico)}</span>
               <span class="cgb-ghost-tx">
                 <b>${esc(c.cap)}</b>
-                <em>${esc(c.lead)} “${esc(c.ex)}”</em>
+                <em>“${esc(c.ex)}”</em>
               </span>
             </button>`).join("")}
         </div>
-        <div class="cgb-ghost-hint">É só começar a digitar abaixo, mandar áudio ou tocar em uma ideia.</div>
       `;
     }
   }
@@ -6793,7 +6863,8 @@ function cgBoxOpen(prefill = "", opts = {}){
       inp.value = prefill;
     }
     $('#cgBoxGhost')?.classList.toggle('typing', !!inp.value.trim());
-    if(!opts.autoVoice){
+    const isMobileTouch = matchMedia('(pointer: coarse)').matches || ('ontouchstart' in window && window.innerWidth <= 900);
+    if(!opts.autoVoice && (!isMobileTouch || opts.focus === true)){
       setTimeout(() => {
         inp.focus();
         if(inp.value) inp.setSelectionRange(inp.value.length, inp.value.length);
@@ -6999,9 +7070,11 @@ async function cv27Transcribe(){
       <div class="cgb-ghost" id="cgBoxGhost" aria-label="Exemplos do que pedir ao Concierge"></div>
       <div class="cgb-msgs" id="cgBoxMsgs" aria-live="polite" hidden></div>
       <form class="cgb-form" id="cgBoxForm">
-        <input type="text" id="cgBoxIn" maxlength="1000" autocomplete="off" placeholder="Digite sua pergunta ou toque no microfone…" aria-label="Mensagem ao Concierge">
-        <button type="button" class="cgb-mic" id="cgBoxMic" aria-label="Gravar áudio" title="Gravar áudio">${ic('mic')}</button>
-        <button type="submit" class="cgb-send" id="cgBoxSend" aria-label="Enviar" title="Enviar">${ic('send')}</button>
+        <textarea id="cgBoxIn" rows="3" maxlength="1000" autocomplete="off" placeholder="Digite sua pergunta ou toque no microfone…" aria-label="Mensagem ao Concierge"></textarea>
+        <div class="cgb-fbtns">
+          <button type="button" class="cgb-mic" id="cgBoxMic" aria-label="Gravar áudio" title="Gravar áudio">${ic('mic')}</button>
+          <button type="submit" class="cgb-send" id="cgBoxSend" aria-label="Enviar" title="Enviar">${ic('send')}</button>
+        </div>
       </form>
       <div class="cgb-rec" id="cgBoxRec" hidden>
         <span class="cgb-rec-dot" aria-hidden="true"></span>
@@ -7041,6 +7114,21 @@ async function cv27Transcribe(){
   $('#cgBoxIn').addEventListener('input', e => {
     $('#cgBoxGhost')?.classList.toggle('typing', !!e.target.value.trim());
   });
+  $('#cgBoxIn').addEventListener('keydown', e => {
+    if(e.key === 'Enter' && !e.shiftKey){
+      e.preventDefault();
+      $('#cgBoxForm')?.requestSubmit();
+    }
+  });
+  if(window.visualViewport){
+    const syncVv = () => {
+      const h = Math.round(window.visualViewport.height);
+      bd.style.setProperty('--v313-vvh', h + 'px');
+      bd.classList.toggle('kb-open', h < window.innerHeight - 110);
+    };
+    window.visualViewport.addEventListener('resize', syncVv);
+    syncVv();
+  }
   $('#cgBoxMsgs').addEventListener('click', e => {
     if(typeof cxHandleClick === 'function') cxHandleClick(e);
   });
