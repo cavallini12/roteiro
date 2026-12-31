@@ -1,5 +1,5 @@
-/* Roteiro / Voya v31.3.0 — service worker: offline-first + no-store + safe MIME fallback */
-const V = "roteiro-v31.3.0";
+/* Roteiro / Voya v31.5.1 — service worker: offline-first + no-store + safe MIME fallback */
+const V = "roteiro-v31.5.1";
 const API = "roteiro-api";
 const CORE = [
   "./",
@@ -19,6 +19,7 @@ const CORE = [
   "./js/gmaps-view.js",
   "./js/explore-hub.js",
   "./js/city-live.js",
+  "./js/flight-monitor.js",
   "./js/trends-feed.js",
   "./js/onboarding-tour.js",
   "./js/ig-clipboard.js",

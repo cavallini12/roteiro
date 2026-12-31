@@ -22,7 +22,7 @@ function fmtMin(totalMin) {
   return `${String(Math.floor(v / 60)).padStart(2, "0")}:${String(v % 60).padStart(2, "0")}`;
 }
 
-function computeCityDecision({ isToday, nowHM, target, altNext, wx, isOffline, cityName, mode, placeQ }) {
+function computeCityDecision({ isToday, nowHM, target, altNext, wx, isOffline, cityName, mode, placeQ, liveFlightLeg = null }) {
   if (!target) {
     return {
       state: "empty",
@@ -32,12 +32,16 @@ function computeCityDecision({ isToday, nowHM, target, altNext, wx, isOffline, c
     };
   }
 
-  const targetMin = parseHM(target.t);
+  const revisedLocalHM = liveFlightLeg?.departure?.revisedLocal || "";
+  const rawTargetMin = parseHM(revisedLocalHM || target.t);
+  const flightDelayMin = Number(liveFlightLeg?.delayMin) || 0;
+  const targetMin = rawTargetMin;
   const nowMin = isToday ? parseHM(nowHM) : null;
   const rainProb = Number(wx?.rain ?? 0);
   const isRainRisk = rainProb >= 55;
   const isFixedBooking = /reserv|ingresso|voo|check-?in|show|mirante|embarque|mesa|tour|aeroporto/i.test(`${target.txt} ${target.place || ""}`);
-  const bufferMin = isFixedBooking ? 15 : 10;
+  const isFlight = /^voo\b|\bvoo\s+[a-z0-9]{2}\d{2,4}/i.test(target.txt || "");
+  const bufferMin = isFlight ? 90 : (isFixedBooking ? 15 : 10);
   const estTravelMin = mode === "DRIVE" ? 15 : mode === "TRANSIT" ? 20 : (target.place ? 12 : 8);
   const travelLabel = mode === "DRIVE" ? "De carro" : mode === "TRANSIT" ? "Transporte" : "A pé";
 
@@ -94,6 +98,22 @@ function computeCityDecision({ isToday, nowHM, target, altNext, wx, isOffline, c
     windowMetric = "Sem hora";
     windowLabel = "Janela";
     reasons.push("Atividade sem horário fixo — você decide a ordem e o ritmo.");
+  }
+
+  if (liveFlightLeg) {
+    const gatePart = liveFlightLeg.departure?.gate ? ` · Portão ${liveFlightLeg.departure.gate}` : "";
+    const termPart = liveFlightLeg.departure?.terminal ? ` · Term. ${liveFlightLeg.departure.terminal}` : "";
+    if (flightDelayMin >= 15) {
+      state = "alert";
+      alertBanner = { tone: "soon", text: `Voo ${liveFlightLeg.number}: atraso de +${flightDelayMin} min${termPart}${gatePart}` };
+      reasons.unshift(`Horário recalculado pelo status ao vivo (${liveFlightLeg.departure?.revisedLocal || target.t}).`);
+    } else if (liveFlightLeg.status === "Canceled") {
+      state = "alert";
+      alertBanner = { tone: "late", text: `Voo ${liveFlightLeg.number} marcado como CANCELADO — verifique a companhia.` };
+      reasons.unshift("Status ao vivo aponta cancelamento do voo.");
+    } else {
+      reasons.unshift(`Voo ${liveFlightLeg.number}: ${liveFlightLeg.statusLabel}${termPart}${gatePart}.`);
+    }
   }
 
   if (isRainRisk) {
@@ -158,6 +178,9 @@ export function renderCityLive(ctx) {
     onOpenContas,
     onOpenRoteiro,
     whoBadge,
+    flightCodeOf,
+    cachedFlightOf,
+    onOpenFlight,
   } = ctx;
 
   if (!root || !days.length) return;
@@ -192,6 +215,14 @@ export function renderCityLive(ctx) {
   const reels = (reelsForCity?.(d.city) || []).slice(0, 3);
   const totalCities = new Set(days.map(x => x.city).filter(Boolean)).size;
 
+  const targetFlightCode = (target && typeof flightCodeOf === "function" && /^voo\b|\bvoo\s+[a-z0-9]{2}\d{2,4}/i.test(target.txt || ""))
+    ? flightCodeOf(target.txt)
+    : "";
+  const liveFlightData = (targetFlightCode && typeof cachedFlightOf === "function")
+    ? cachedFlightOf(targetFlightCode, d.id)
+    : null;
+  const liveFlightLeg = liveFlightData?.found ? (liveFlightData.legs?.[0] || null) : null;
+
   const copilot = computeCityDecision({
     isToday,
     nowHM,
@@ -202,6 +233,7 @@ export function renderCityLive(ctx) {
     cityName: d.city,
     mode: st.mode,
     placeQ,
+    liveFlightLeg,
   });
 
   const stateLabel = isTripEnded
@@ -281,10 +313,14 @@ export function renderCityLive(ctx) {
           </div>
 
           <div class="v30-actions-2">
-            <a class="v30-act-pri" href="${esc(copilot.mapsUrl)}" target="_blank" rel="noopener">Traçar rota ↗</a>
-            ${altNext
-              ? `<button type="button" class="v30-act-sec" id="v30AltBtn">Outra opção</button>`
-              : `<button type="button" class="v30-act-sec" id="v30AskBtn">Pedir ideia</button>`}
+            ${targetFlightCode
+              ? `<button type="button" class="v30-act-pri v315-fl-cta" id="v314LiveFlightBtn"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 19.5h19"/><path d="M4.2 14.2l14.6-4.6a1.6 1.6 0 0 0-.9-3l-4.6 1.4-4-4-1.7.6 1.9 4.5-3.4 1.1-1.9-1.5-1.3.5 2.1 5z"/></svg><span>Voo ${esc(targetFlightCode)}</span></button>`
+              : `<a class="v30-act-pri" href="${esc(copilot.mapsUrl)}" target="_blank" rel="noopener">Traçar rota ↗</a>`}
+            ${targetFlightCode
+              ? `<a class="v30-act-sec" href="${esc(copilot.mapsUrl)}" target="_blank" rel="noopener">Rota ↗</a>`
+              : (altNext
+                ? `<button type="button" class="v30-act-sec" id="v30AltBtn">Outra opção</button>`
+                : `<button type="button" class="v30-act-sec" id="v30AskBtn">Pedir ideia</button>`)}
           </div>
 
           <details class="v30-why">
@@ -348,6 +384,11 @@ export function renderCityLive(ctx) {
   root.querySelector("#v29LiveContas")?.addEventListener("click", () => onOpenContas?.());
   root.querySelector("#v29LiveRot")?.addEventListener("click", () => onOpenRoteiro?.());
   root.querySelector("#v29LiveNextDay")?.addEventListener("click", () => { if (nextDay) onSelectDay(nextDay.id); });
+  root.querySelector("#v314LiveFlightBtn")?.addEventListener("click", () => {
+    if (targetFlightCode && typeof onOpenFlight === "function") {
+      onOpenFlight(targetFlightCode, d.id, target?.txt || "", target?.t || "");
+    }
+  });
   root.querySelector("#v30AltBtn")?.addEventListener("click", () => {
     st.idx = (st.idx + 1) % pending.length;
     renderCityLive(ctx);

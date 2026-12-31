@@ -16,7 +16,8 @@ import { getGoogleMapsKey, saveGoogleMapsKeyLocal, ensureGoogleMap, renderGoogle
 import { renderTrendsPanel, cityToDestSlug } from "./js/trends-feed.js";
 import { createOnboardingTour } from "./js/onboarding-tour.js";
 import { initInstagramClipboardWatcher, extractInstagramUrl, getClipboardPermState } from "./js/ig-clipboard.js";
-const APP_VERSION = "31.3.0";
+import { openFlightLiveModal, getCachedFlightStatus } from "./js/flight-monitor.js";
+const APP_VERSION = "31.5.1";
 const FIREBASE_CONFIG = {
   apiKey: "AIzaSyAWgv7yMRXnpURGJ-m6kpI-iajEYYdvD90",
   authDomain: "roteiro-eua.firebaseapp.com",
@@ -657,7 +658,7 @@ function agendaHtml(d){
   const a = agOrder(d.agenda); if(!a.length) return "";
   return `<div class="agenda">${a.map(x => {
     if(isFlightAgendaItem(x)){
-      const fl = typeof fnoLink === "function" ? fnoLink(x.txt) : "";
+      const fl = typeof fnoLink === "function" ? fnoLink(x.txt, d.id, x.t) : "";
       return `<div class="v313-ag-flight"><span class="v313-fl-ic" aria-hidden="true">${ic("flight")}</span><span class="t ${x.t?"":"nt"}">${x.t?esc(x.t):"•"}</span><span class="ag-tx">${esc(x.txt)}${agendaWhoBadge(x)}</span>${fl}</div>`;
     }
     return `<div><span class="t ${x.t?"":"nt"}">${x.t?esc(x.t):"•"}</span><span class="ag-tx">${esc(x.txt)}${agendaWhoBadge(x)}</span>${pin(placeQ(x,d.city))}</div>`;
@@ -813,7 +814,7 @@ function focusProgHtml(d, isToday, i){
   const rowsHtml = ag.map(x => {
     const pastCls = isToday && x.t && x.t < now ? "past" : "";
     if(isFlightAgendaItem(x)){
-      const fl = fnoLink(x.txt);
+      const fl = fnoLink(x.txt, d.id, x.t);
       return `<div class="v25-ag-row v313-flight-row ${pastCls}" data-agstop="${esc(x.txt)}">
         <span class="v313-fl-badge" title="Voo" aria-hidden="true">${ic("flight")}</span>
         <span class="t">${x.t?esc(x.t):"•"}</span>
@@ -821,7 +822,7 @@ function focusProgHtml(d, isToday, i){
         ${fl || `<span class="v313-fl-muted" aria-hidden="true">${ic("plane")}</span>`}
       </div>`;
     }
-    return `<div class="v25-ag-row ${pastCls}" data-agstop="${esc(x.txt)}"><span class="t">${x.t?esc(x.t):"•"}</span><span class="v291-ag-body">${x.done?"✓ ":""}${esc(x.txt)}${agendaWhoBadge(x)}</span>${fnoLink(x.txt)}${pin(placeQ(x,d.city))}</div>`;
+    return `<div class="v25-ag-row ${pastCls}" data-agstop="${esc(x.txt)}"><span class="t">${x.t?esc(x.t):"•"}</span><span class="v291-ag-body">${x.done?"✓ ":""}${esc(x.txt)}${agendaWhoBadge(x)}</span>${fnoLink(x.txt, d.id, x.t)}${pin(placeQ(x,d.city))}</div>`;
   }).join("");
   return `${ag.length ? `<div class="fc-ag">${rowsHtml}</div>`
       : `<div class="fc-empty">${d.detail ? esc(d.detail) : "Sem programação ainda."}</div>`}
@@ -5224,10 +5225,16 @@ function flightNo(a){
   const d = days.find(x => x.id===a.day), ns = [...new Set((d?.agenda||[]).filter(x => /^voo\b/i.test(x.txt)).map(x => fnoFrom(x.txt)).filter(Boolean))];
   return ns.length===1 ? ns[0] : "";
 }
-function fnoLink(txt){
+function fnoLink(txt, dayId = "", schedTime = ""){
   if(!isFlightAgendaItem({ txt })) return "";
   const n = fnoFrom(txt);
-  return n ? `<a class="doc-link v313-fl-status" href="${flightUrl(n)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Consultar status do voo ${esc(n)}">${ic("flight")}<span>status ↗</span></a>` : "";
+  if(!n) return "";
+  const dId = dayId || focusDay || "";
+  const cached = dId ? getCachedFlightStatus(n, dId) : null;
+  const leg0 = cached?.found ? cached.legs?.[0] : null;
+  const lbl = leg0 ? (leg0.departure?.gate ? `${leg0.statusLabel} · P.${leg0.departure.gate}` : leg0.statusLabel) : (cached?.monitored ? "monitorado" : "status");
+  const tone = leg0?.statusTone || (cached?.monitored ? "ok" : "");
+  return `<button type="button" class="doc-link v313-fl-status ${tone ? "t-" + esc(tone) : ""}" data-flcode="${esc(n)}" data-fldate="${esc(dId)}" data-fltime="${esc(schedTime || "")}" data-fltitle="${esc(txt)}" title="Status do voo ${esc(n)}">${ic("flight")}<span>${esc(lbl)}</span></button>`;
 }
 function agDup(list, n){ const f = fnoFrom(n.txt); return (list||[]).some(x => norm(x.txt)===norm(n.txt) || (f && /^voo\b/i.test(x.txt) && fnoFrom(x.txt)===f)); }
 (function inject116(){
@@ -8258,6 +8265,17 @@ function v21DrawLiveView() {
     onOpenRoteiro: () => showTab("Roteiro"),
     whoBadge: agendaWhoBadge,
     isOffline: !navigator.onLine,
+    flightCodeOf: txt => fnoFrom(txt),
+    cachedFlightOf: (code, dayId) => getCachedFlightStatus(code, dayId),
+    onOpenFlight: (code, dayId, txt, schedTime) => openFlightLiveModal({
+      code,
+      date: dayId,
+      schedTime: schedTime || "",
+      title: txt,
+      getToken: user?.getIdToken ? () => user.getIdToken() : null,
+      shortDate,
+      onUpdated: () => { if(!$("#viewLive")?.classList.contains("hidden")) v21DrawLiveView(); renderFocus(); },
+    }),
   });
 }
 
@@ -9383,6 +9401,31 @@ renderAll = function() {
   if (trip?.id && days.length) v292ScheduleDestSync(1500);
   return res;
 };
+
+/* =========================================================
+   v31.4.0 — MONITORAMENTO DE VOOS AO VIVO (AERODATABOX)
+   ========================================================= */
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-flcode]");
+  if (!b) return;
+  e.preventDefault();
+  e.stopPropagation();
+  if (typeof v17Haptic === "function") v17Haptic(12);
+  openFlightLiveModal({
+    code: b.dataset.flcode,
+    date: b.dataset.fldate || focusDay || todayId(),
+    schedTime: b.dataset.fltime || "",
+    title: b.dataset.fltitle || "",
+    getToken: user?.getIdToken ? () => user.getIdToken() : null,
+    shortDate,
+    onUpdated: () => {
+      renderFocus();
+      if (!$("#viewLive")?.classList.contains("hidden") && typeof v21DrawLiveView === "function") {
+        v21DrawLiveView();
+      }
+    },
+  });
+}, true);
 
 boot();
 setTimeout(checkUpdate, 4000);
