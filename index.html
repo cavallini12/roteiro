@@ -14,9 +14,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Voya">
 <script>(function(){var t=localStorage.getItem("tema")||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");document.documentElement.dataset.theme=t;})();</script>
-<link rel="stylesheet" href="styles/tokens.css?v=31.5.1">
-<link rel="stylesheet" href="app.css?v=31.5.1">
-<link rel="stylesheet" href="styles/voya-v28.css?v=31.5.1">
+<link rel="stylesheet" href="styles/tokens.css?v=31.6.0">
+<link rel="stylesheet" href="app.css?v=31.6.0">
+<link rel="stylesheet" href="styles/voya-v28.css?v=31.6.0">
 </head>
 <body>
 <div id="bootView" class="splash" role="status" aria-live="polite">
@@ -302,11 +302,10 @@
     <div class="opts" id="sCities"></div>
     <input type="text" id="sCityOther" class="hidden" placeholder="Qual cidade?" style="margin-top:8px">
   </div>
-  <div class="label">O que fazer</div>
-  <button class="sel" id="selTypes"></button>
-  <div class="sel-panel hidden" id="pTypes">
+  <div class="label lbl-row v316-ed-root-lbl"><span>Tipo do dia</span><button type="button" class="ai-btn" id="aiFromTypes">✨ Sugerir dia</button></div>
+  <button class="sel hidden" id="selTypes" hidden aria-hidden="true"></button>
+  <div class="v316-types-inline" id="pTypes">
     <div class="opts" id="sTypes"></div>
-    <div class="sel-foot"><button class="ai-btn" id="aiFromTypes">✨ Sugerir programação</button><button class="sel-ok" data-closepanel>OK</button></div>
   </div>
   <div id="parkBox" class="hidden">
     <div class="label">Qual parque?</div>
@@ -465,6 +464,6 @@
   </div>
 </aside>
 <div class="toast" id="toast"></div>
-<script type="module" src="app.js?v=31.5.1"></script>
+<script type="module" src="app.js?v=31.6.0"></script>
 </body>
 </html>

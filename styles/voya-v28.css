@@ -7643,3 +7643,247 @@ body.voya-walking-mode .toast {
   font-weight: 700;
   text-decoration: none;
 }
+
+
+/* =========================================================
+   VOYA v31.6.0 — PARÁBOLA DE VOO + EDITOR COM TIPO NO TOPO
+                  + CONFERIR COMPACTO + MAPA NO CARTÃO + PROGRAME O DIA
+   ========================================================= */
+
+/* 1. Cartão minimalista de Voo com arco parabólico no Cartão do Dia */
+#focus .fc-ag .v316-fl-card {
+  display: grid;
+  gap: 6px;
+  padding: 10px 11px !important;
+  margin: 4px -6px !important;
+  border-radius: 14px !important;
+  background: color-mix(in srgb, #0284c7 8%, var(--card)) !important;
+  border: 1px solid color-mix(in srgb, #0284c7 26%, var(--line)) !important;
+}
+[data-theme="dark"] #focus .fc-ag .v316-fl-card {
+  background: rgba(56, 189, 248, .09) !important;
+  border-color: rgba(56, 189, 248, .28) !important;
+}
+.v316-fl-arc-row {
+  display: grid;
+  grid-template-columns: minmax(48px, auto) 1fr minmax(48px, auto) auto;
+  align-items: center;
+  gap: 8px;
+}
+.v316-fl-end {
+  min-width: 0;
+}
+.v316-fl-end.right {
+  text-align: right;
+}
+.v316-fl-end b {
+  display: block;
+  font-family: var(--v-mono);
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--ink);
+  line-height: 1.15;
+}
+.v316-fl-end span {
+  display: block;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 72px;
+}
+.v316-fl-arc {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: #0369a1;
+  min-width: 68px;
+}
+[data-theme="dark"] .v316-fl-arc {
+  color: #7dd3fc;
+}
+.v316-fl-arc svg {
+  width: 100%;
+  max-width: 116px;
+  height: 28px;
+  display: block;
+}
+.v316-fl-arc small {
+  font-family: var(--v-mono);
+  font-size: 10.5px;
+  font-weight: 800;
+  color: var(--muted);
+  margin-top: -4px;
+  line-height: 1;
+}
+.v316-fl-act {
+  flex: 0 0 auto;
+}
+.v316-fl-who {
+  display: flex;
+  align-items: center;
+}
+
+/* 2. Editor do dia: Tipo do dia sempre visível no topo, com seleção nítida */
+.v316-ed-root-lbl {
+  margin-top: 14px !important;
+}
+.v316-ed-root-lbl > span {
+  font-size: 13px !important;
+  font-weight: 800 !important;
+  color: var(--ink) !important;
+}
+.v316-types-inline {
+  margin-top: 8px;
+  padding: 10px;
+  border-radius: 14px;
+  background: var(--soft);
+  border: 1px solid var(--line);
+}
+.v316-types-inline .opts {
+  margin-top: 0;
+  gap: 7px;
+}
+.v316-type-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 36px;
+  padding: 6px 12px;
+  font-weight: 700;
+  transition: transform .12s ease, box-shadow .16s ease;
+}
+.v316-type-chip.on {
+  background: color-mix(in srgb, var(--c, var(--blue)) 22%, var(--card)) !important;
+  border-color: var(--c, var(--blue)) !important;
+  color: var(--ink) !important;
+  box-shadow: 0 0 0 1.5px var(--c, var(--blue));
+}
+[data-theme="dark"] .v316-type-chip.on {
+  background: color-mix(in srgb, var(--c, #818cf8) 32%, #0e182e) !important;
+  color: #f8fafc !important;
+}
+.v316-tck {
+  font-size: 12px;
+  font-weight: 900;
+  color: var(--c, var(--blue));
+}
+[data-theme="dark"] .v316-tck {
+  color: #ffffff;
+}
+
+/* 3. Cartão do Dia: Conferir o dia compacto e fixo + Ícone Mapa ao lado + Anexo/Editar à direita */
+#focus .fc-btns {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  margin-top: 12px !important;
+  overflow: visible !important;
+}
+#focus .fc-btns .fc-btn.v17-live {
+  flex: 1 0 100% !important;
+  width: 100% !important;
+  margin: 0 !important;
+  justify-content: center !important;
+}
+.v316-btns-left,
+.v316-btns-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.v316-btns-right {
+  margin-left: auto;
+}
+#focus .fc-btns .fc-btn.v285-chk-link {
+  position: relative !important;
+  overflow: visible !important;
+  flex: 0 0 auto !important;
+  width: auto !important;
+  margin: 0 !important;
+  padding: 0 13px !important;
+  min-height: 40px !important;
+  font-size: 13px !important;
+}
+
+/* 4. Estado vazio: "Programe o dia" + atalho direto para Concierge */
+.v316-empty-day {
+  padding: 10px 4px 4px !important;
+  text-align: left !important;
+}
+.v316-empty-det {
+  margin: 0 0 8px;
+  font-size: 13.5px;
+  color: var(--text2);
+  white-space: pre-wrap;
+}
+.v316-empty-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 13px;
+  background: var(--soft);
+  border: 1px dashed var(--line);
+}
+.v316-empty-row > span {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text2);
+}
+.v316-empty-cg {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--v-cta-border);
+  background: var(--v-cta-grad);
+  color: var(--v-cta-ink);
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.v316-empty-cg svg.ic {
+  width: 14px;
+  height: 14px;
+}
+
+/* 5. Barra superior limpa com Voltar em #viewMapa (sem precisar do #mapFab flutuante) */
+.v316-mp-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.v316-mp-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 36px;
+  padding: 0 12px 0 8px;
+  border-radius: 11px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.v316-mp-back svg.ic {
+  width: 16px;
+  height: 16px;
+}
+.v316-mp-ttl {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--ink);
+}

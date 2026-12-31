@@ -17,7 +17,7 @@ import { renderTrendsPanel, cityToDestSlug } from "./js/trends-feed.js";
 import { createOnboardingTour } from "./js/onboarding-tour.js";
 import { initInstagramClipboardWatcher, extractInstagramUrl, getClipboardPermState } from "./js/ig-clipboard.js";
 import { openFlightLiveModal, getCachedFlightStatus } from "./js/flight-monitor.js";
-const APP_VERSION = "31.5.1";
+const APP_VERSION = "31.6.0";
 const FIREBASE_CONFIG = {
   apiKey: "AIzaSyAWgv7yMRXnpURGJ-m6kpI-iajEYYdvD90",
   authDomain: "roteiro-eua.firebaseapp.com",
@@ -808,26 +808,97 @@ function renderFocus(){
   el.insertAdjacentHTML("beforeend", focusDots(i));
   if(focusTab==="perto") nearAfterRender(d);
 }
+function parseFlightCardInfo(x, d){
+  const txt = String(x?.txt || "").trim();
+  const code = typeof fnoFrom === "function" ? fnoFrom(txt) : "";
+  const cached = (code && d?.id && typeof getCachedFlightStatus === "function") ? getCachedFlightStatus(code, d.id) : null;
+  const leg0 = cached?.found ? cached.legs?.[0] : null;
+
+  let from = leg0?.departure?.iata || "";
+  let to = leg0?.arrival?.iata || "";
+  if(!from || !to){
+    const mIata = /\b([A-Z]{3})\s*(?:→|->|–|-)\s*([A-Z]{3})\b/.exec(txt);
+    if(mIata){ from = from || mIata[1]; to = to || mIata[2]; }
+    else {
+      const mRoute = /([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ\s]{1,18})\s*(?:→|->)\s*([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ\s]{1,18})/.exec(txt.replace(/^voo(?:\s+de\s+volta)?\s*/i, "").replace(/^[A-Z0-9]{2}\d{1,4}\s*/i, ""));
+      if(mRoute){
+        from = from || mRoute[1].replace(/[()]/g, "").trim();
+        to = to || mRoute[2].replace(/[()]/g, "").trim();
+      } else {
+        const r = routeOf(d);
+        if(r){ from = from || r.from; to = to || r.to; }
+      }
+    }
+  }
+  const depTime = leg0?.departure?.revisedLocal || leg0?.departure?.scheduledLocal || x?.t || "";
+  let arrTime = leg0?.arrival?.revisedLocal || leg0?.arrival?.scheduledLocal || "";
+  if(!arrTime){
+    const mArr = /(?:chega(?:da)?|pouso|arr\.?)\s*(?:às\s*)?([01]?\d:[0-5]\d)/i.exec(txt);
+    if(mArr) arrTime = mArr[1];
+    else {
+      const times = [...txt.matchAll(/\b([01]?\d:[0-5]\d)\b/g)].map(m => m[1]);
+      if(times.length >= 2) arrTime = times[1];
+      else if(times.length === 1 && times[0] !== depTime) arrTime = times[0];
+    }
+  }
+  return { code, from, to, depTime, arrTime };
+}
+function focusFlightRowHtml(x, d, pastCls){
+  const info = parseFlightCardInfo(x, d);
+  const fl = fnoLink(x.txt, d.id, x.t);
+  const who = agendaWhoBadge(x);
+  const hasEndpoints = !!(info.from || info.to);
+  return `<div class="v25-ag-row v316-fl-card ${pastCls}" data-agstop="${esc(x.txt)}">
+    <div class="v316-fl-arc-row">
+      <div class="v316-fl-end">
+        <b>${esc(info.depTime || "—")}</b>
+        <span>${esc(info.from || (hasEndpoints ? "Origem" : x.txt))}</span>
+      </div>
+      <div class="v316-fl-arc" aria-hidden="true">
+        <svg viewBox="0 0 116 32" fill="none">
+          <path d="M8 26 Q58 -4 108 26" stroke="currentColor" stroke-width="1.6" stroke-dasharray="3 3" stroke-linecap="round" opacity=".62"/>
+          <circle cx="8" cy="26" r="2.6" fill="currentColor" opacity=".8"/>
+          <circle cx="108" cy="26" r="2.6" fill="currentColor" opacity=".8"/>
+          <path d="M53.5 9.2l7.6-1.8a.9.9 0 0 1 .4 1.7l-2.5.7 1.8 3.2-1 .3-2.6-2.7-2.6.6-.7 1.7-.9.2.3-2.3-1.4-1.4.8-.2 1.1.7 2.2-.5-1.5-2.6 1-.3 2.7 2.4z" fill="currentColor"/>
+        </svg>
+        ${info.code ? `<small>${esc(info.code)}</small>` : ""}
+      </div>
+      <div class="v316-fl-end right">
+        <b>${esc(info.arrTime || "—")}</b>
+        <span>${esc(info.to || "Destino")}</span>
+      </div>
+      <div class="v316-fl-act">${fl || ""}</div>
+    </div>
+    ${who ? `<div class="v316-fl-who">${who}</div>` : ""}
+  </div>`;
+}
 function focusProgHtml(d, isToday, i){
   const ag = agOrder(d.agenda), now = nowHM();
   const docCount = docsOf(d.id).length;
   const rowsHtml = ag.map(x => {
     const pastCls = isToday && x.t && x.t < now ? "past" : "";
-    if(isFlightAgendaItem(x)){
-      const fl = fnoLink(x.txt, d.id, x.t);
-      return `<div class="v25-ag-row v313-flight-row ${pastCls}" data-agstop="${esc(x.txt)}">
-        <span class="v313-fl-badge" title="Voo" aria-hidden="true">${ic("flight")}</span>
-        <span class="t">${x.t?esc(x.t):"•"}</span>
-        <span class="v291-ag-body"><span class="v313-fl-tag">VOO</span> ${x.done?"✓ ":""}${esc(x.txt)}${agendaWhoBadge(x)}</span>
-        ${fl || `<span class="v313-fl-muted" aria-hidden="true">${ic("plane")}</span>`}
-      </div>`;
-    }
+    if(isFlightAgendaItem(x)) return focusFlightRowHtml(x, d, pastCls);
     return `<div class="v25-ag-row ${pastCls}" data-agstop="${esc(x.txt)}"><span class="t">${x.t?esc(x.t):"•"}</span><span class="v291-ag-body">${x.done?"✓ ":""}${esc(x.txt)}${agendaWhoBadge(x)}</span>${fnoLink(x.txt, d.id, x.t)}${pin(placeQ(x,d.city))}</div>`;
   }).join("");
-  return `${ag.length ? `<div class="fc-ag">${rowsHtml}</div>`
-      : `<div class="fc-empty">${d.detail ? esc(d.detail) : "Sem programação ainda."}</div>`}
+  const emptyHtml = `<div class="fc-empty v316-empty-day">
+      ${d.detail ? `<p class="v316-empty-det">${esc(d.detail)}</p>` : ""}
+      <div class="v316-empty-row">
+        <span>Programe o dia</span>
+        <button type="button" class="v316-empty-cg" data-cg-plan-day="${esc(d.id)}">${ic("spark")}<span>Pedir ao Concierge</span></button>
+      </div>
+    </div>`;
+  return `${ag.length ? `<div class="fc-ag">${rowsHtml}</div>` : emptyHtml}
     ${notesHtml(d.id,false)}
-    <div class="fc-btns">${ag.length ? `<button type="button" class="fc-btn sec v285-chk-link" data-go-checkup="${d.id}" title="Executar conferência do dia (PRO)">${ic("searchCheck")}<span>Conferir o dia</span><span class="v285-pro-tag">PRO</span></button>` : ""}${docCount ? `<button type="button" class="fc-btn sec v313-icon-btn" data-dclip="${d.id}" aria-label="Documentos do dia (${docCount})" title="${docCount} documento(s)">${ic("clip")}<span class="v313-clip-cnt">${docCount}</span></button>` : ""}<button type="button" class="fc-btn v25-edit-btn v313-icon-btn" data-open="${d.id}" aria-label="Editar dia" title="Editar dia">${ic("pencil")}</button></div>`;
+    <div class="fc-btns">
+      <div class="v316-btns-left">
+        ${ag.length ? `<button type="button" class="fc-btn sec v285-chk-link" data-go-checkup="${d.id}" title="Executar conferência do dia (PRO)">${ic("searchCheck")}<span>Conferir o dia</span><span class="v285-pro-tag">PRO</span></button>` : ""}
+        <button type="button" class="fc-btn sec v313-icon-btn v316-day-map" data-daymap="${esc(d.id)}" aria-label="Mapa de deslocamento do dia" title="Ver deslocamento do dia no mapa">${ic("map")}</button>
+      </div>
+      <div class="v316-btns-right">
+        ${docCount ? `<button type="button" class="fc-btn sec v313-icon-btn" data-dclip="${d.id}" aria-label="Documentos do dia (${docCount})" title="${docCount} documento(s)">${ic("clip")}<span class="v313-clip-cnt">${docCount}</span></button>` : ""}
+        <button type="button" class="fc-btn v25-edit-btn v313-icon-btn" data-open="${d.id}" aria-label="Editar dia" title="Editar dia">${ic("pencil")}</button>
+      </div>
+    </div>`;
 }
 // documentos com as pessoas — só no cartão do dia
 function focusDocsBlock(d){
@@ -848,6 +919,20 @@ $("#focus").addEventListener("click", e => {
   const tb = e.target.closest("[data-ftab]"); if(tb){ focusTab = tb.dataset.ftab; renderFocus(); return; }
   const dc = e.target.closest("[data-doc]"); if(dc){ openDoc(dc.dataset.doc); return; }
   const q = e.target.closest("[data-queue]"); if(q){ openQueue(q.dataset.queue); return; }
+  const dm = e.target.closest("[data-daymap]"); if(dm){ if(typeof v17Haptic === "function") v17Haptic(12); mp.day = dm.dataset.daymap; if(typeof v27SyncActiveDay === "function") v27SyncActiveDay(dm.dataset.daymap); showTab("Mapa"); return; }
+  const cp = e.target.closest("[data-cg-plan-day]"); if(cp){
+    if(typeof v17Haptic === "function") v17Haptic(12);
+    const dd = days.find(x => x.id === cp.dataset.cgPlanDay) || days.find(x => x.id === focusDay);
+    if(dd){
+      const pks = parkList(dd);
+      const tLbls = (dd.types || []).map(k => TYPES[k]?.label).filter(Boolean);
+      const extra = pks.length ? ` (${pks.join(" + ")})` : (tLbls.length ? ` — foco em ${tLbls.join(", ")}` : "");
+      cgBoxOpen(`Programe meu dia ${shortDate(dd.id)} (${weekday(dd.id)}) em ${dd.city}${extra}`, { focus: false });
+    } else {
+      cgBoxOpen("Programe este dia da viagem", { focus: false });
+    }
+    return;
+  }
   const o = e.target.closest("[data-open]"); if(o){ openEditor(o.dataset.open); return; }
   if(e.target.closest("[data-near-ai]")){ const dd = days.find(x => x.id===focusDay); if(dd){ v25ExpState(dd.id).ai = true; nearAI(dd, true); } return; }
   if(e.target.closest("[data-near-geo]")){ nearGeo(); return; }
@@ -863,7 +948,7 @@ $("#list").addEventListener("click", e => {
 /* =========================================================
    EDITOR DO DIA
    ========================================================= */
-const PANELS = { selCity:"pCity", selTypes:"pTypes", selParks:"pParks", selFrom:"pFrom", selTo:"pTo" };
+const PANELS = { selCity:"pCity", selParks:"pParks", selFrom:"pFrom", selTo:"pTo" };
 function closePanels(){ Object.entries(PANELS).forEach(([b,p]) => { $("#"+p).classList.add("hidden"); $("#"+b).classList.remove("open"); }); }
 function togglePanel(btn){
   const p = $("#"+PANELS[btn]), willOpen = p.classList.contains("hidden");
@@ -928,8 +1013,11 @@ function drawEditor(){
   $("#sCities").innerHTML = cityNames().map(c => `<button class="opt ${draft.city===c?"on":""}" style="--c:${cityColor(c)}" data-city="${esc(c)}">${cityEmoji(c)} ${esc(c)}</button>`).join("")
     + `<button class="opt ${!known?"on":""}" style="--c:#64748b" data-city="__other">📍 Outra</button>`;
   $("#sCityOther").classList.toggle("hidden", known);
-  $("#selTypes").innerHTML = selLabel(draft.types.filter(k=>TYPES[k]).map(k=>`${TYPES[k].emoji} ${TYPES[k].label}`).join(" · "), "Escolher atividades");
-  $("#sTypes").innerHTML = Object.entries(TYPES).map(([k,v]) => `<button class="opt ${draft.types.includes(k)?"on":""}" style="--c:${v.color}" data-type="${k}">${v.emoji} ${v.label}</button>`).join("");
+  if($("#selTypes")) $("#selTypes").innerHTML = selLabel(draft.types.filter(k=>TYPES[k]).map(k=>`${TYPES[k].emoji} ${TYPES[k].label}`).join(" · "), "Escolher atividades");
+  $("#sTypes").innerHTML = Object.entries(TYPES).map(([k,v]) => {
+    const on = draft.types.includes(k);
+    return `<button type="button" class="opt v316-type-chip ${on?"on":""}" style="--c:${v.color}" data-type="${k}" aria-pressed="${on?"true":"false"}">${on?'<span class="v316-tck" aria-hidden="true">✓</span>':""}${v.emoji} ${v.label}</button>`;
+  }).join("");
   $("#parkBox").classList.toggle("hidden", !draft.types.includes("parque"));
   $("#selParks").innerHTML = selLabel(draft.parks.map(esc).join(" + "), "Escolher parque");
   if(!$("#pParks").classList.contains("hidden")) drawParkPicker();
@@ -5747,7 +5835,8 @@ const mp = { map:null, loading:null, day:null, geo:{}, geoSub:null, cur:[], mark
   ["viewDocs","viewListas"].forEach(id => $("#"+id).insertAdjacentHTML("afterbegin", seg("Docs", [["Docs","Documentos"],["Listas","Listas"]])));
   ["viewContas","viewGift"].forEach(id => $("#"+id).insertAdjacentHTML("afterbegin", seg("Contas", [["Contas","Despesas"],["Gift","Gift cards"]])));
   const v = document.createElement("div"); v.id = "viewMapa"; v.className = "hidden";
-  v.innerHTML = `<div class="mp-map" id="mpMap"><div class="mp-msg" id="mpMsg">Carregando o mapa…</div></div>
+  v.innerHTML = `<div class="v316-mp-top"><button type="button" class="v316-mp-back" id="v316MpBack">${ic("chevl")}<span>Voltar</span></button><b class="v316-mp-ttl">Mapa de deslocamento</b></div>
+    <div class="mp-map" id="mpMap"><div class="mp-msg" id="mpMsg">Carregando o mapa…</div></div>
     <div class="mp-grip" id="mpGrip" role="separator" aria-label="Arraste para ajustar a altura do mapa"><i></i></div>
     <div class="mp-days" id="mpDays"></div><div id="mpList" aria-live="polite"></div>`;
   $("#viewRoteiro").after(v); VIEWS.push("Mapa");
@@ -6149,19 +6238,8 @@ function topIn(el, C){ while(el && el.parentElement !== C) el = el.parentElement
 function reorgEditor(){
   const A = $("#selCity"), G = $("#sAgenda"); if(!A || !G) return;
   const C = commonAnc(A, G); if(!C) return;
-  const kids = () => [...C.children], ix = el => kids().indexOf(el);
-  let dStart = topIn(A, C); const dEnd = topIn($("#routeBox"), C) || topIn($("#parkBox"), C) || topIn($("#selTypes"), C);
-  const aStart = topIn($("#aiFromAgenda"), C) || topIn(G, C), aEnd = topIn($("#sRoute"), C) || topIn(G, C);
-  const prev = dStart?.previousElementSibling;
-  if(prev && prev.classList.contains("label") && !prev.querySelector("button,input")) dStart = prev;
-  if(!(dStart && dEnd && aStart && aEnd && ix(dStart) <= ix(dEnd) && ix(dEnd) < ix(aStart) && ix(aStart) <= ix(aEnd))){ console.warn("Editor: estrutura diferente, mantida como está"); return; }
-  const detNodes = kids().slice(ix(dStart), ix(dEnd) + 1), agNodes = kids().slice(ix(aStart), ix(aEnd) + 1);
-  const det = document.createElement("details"); det.className = "sdet"; det.id = "sDetBox";
-  det.innerHTML = `<summary><b>Detalhes do dia</b><small id="sDetSum"></small></summary>`;
-  C.insertBefore(det, dStart);
-  detNodes.forEach(n => det.appendChild(n));
-  agNodes.forEach(n => C.insertBefore(n, det));
-  // documentos fora do editor: fica só uma linha com o clipe
+  // v31.6.0: Cidade, Tipo do dia, Parque e Trajeto permanecem visíveis no topo (antes da Programação)!
+  // Mantém apenas a faixa compacta de documentos no rodapé do editor.
   const D = commonAnc($("#sDocs") || $("#sDocNew"), G) || C;
   const hide = new Set(["#sDocHint","#sFlightPanel","#sDocs","#sDocNew"].map(s => $(s) && topIn($(s), D)).filter(Boolean));
   let first = null;
@@ -8114,37 +8192,12 @@ let v20LastNonMapTab = "Roteiro";
     pTab.innerHTML = `<span class="ti"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 20h20M3 20V9m6 11v-5m7 5V5m5 15v-8M2 9c4-8 6 10 10 4s5-13 10-1"/></svg><i class="v20-pro-dot" aria-hidden="true"></i></span>Parques`;
   }
 
-  // 3. Cria o mini-FAB de Mapa logo acima do botão flutuante do Concierge (#cgFab)
-  const tripRoot = $("#tripView");
-  if (tripRoot && !$("#mapFab")) {
-    const mFab = document.createElement("button");
-    mFab.type = "button";
-    mFab.id = "mapFab";
-    mFab.setAttribute("aria-label", "Abrir Mapa");
-    mFab.title = "Mapa e Radar do Grupo";
-    mFab.innerHTML = `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20z"/><path d="M9 4v13.5M15 6.5V20"/></svg>`;
-    const cgFab = $("#cgFab");
-    if (cgFab) cgFab.after(mFab);
-    else tripRoot.append(mFab);
-
-    mFab.addEventListener("click", () => {
-      v17Haptic(12);
-      const isMapOpen = !$("#viewMapa")?.classList.contains("hidden");
-      if (isMapOpen) {
-        const backTo = (v20LastNonMapTab === "Parques" && !parkEligible282()) ? "Roteiro" : (v20LastNonMapTab || "Roteiro");
-        showTab(backTo);
-      } else {
-        showTab("Mapa");
-      }
-    });
-
-    // Sincroniza visibilidade do #mapFab com a classe .off do #cgFab (sheets abertos)
-    if (cgFab) {
-      const syncFabOff = () => mFab.classList.toggle("off", cgFab.classList.contains("off"));
-      new MutationObserver(syncFabOff).observe(cgFab, { attributes: true, attributeFilter: ["class"] });
-      syncFabOff();
-    }
-  }
+  // 3. v31.6.0: Mini-FAB de Mapa removido (mapa do dia agora fica no ícone dentro do Cartão do Dia + botão Voltar em #viewMapa)
+  $("#v316MpBack")?.addEventListener("click", () => {
+    v17Haptic(10);
+    const backTo = (v20LastNonMapTab === "Parques" && !parkEligible282()) ? "Roteiro" : (v20LastNonMapTab || "Roteiro");
+    showTab(backTo);
+  });
 })();
 
 // Atualiza estado visual do #mapFab e memoriza última aba ao trocar de view
