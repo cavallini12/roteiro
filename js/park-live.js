@@ -626,7 +626,6 @@ export function mountParkLive(ctx) {
         isSim,
         canEdit: meta.canEdit,
         initialFilter,
-        initialHeightCm: s.minChildHeightCm || (s.kids ? 120 : 0),
         loadParkMapData,
         loadMapLibre,
         mapStyles,
@@ -1163,7 +1162,7 @@ export function mountParkLive(ctx) {
           const cands = items
             .filter(it => !it.done && !it.skip && it.status === "OPERATING" && (!p || it.id !== p.id))
             .filter(it => !(isRain && it.kbRide?.weatherSensitive))
-            .filter(it => { const lim = Number(s.minChildHeightCm) > 0 ? Number(s.minChildHeightCm) : (s.kids ? 120 : 0); return !(lim > 0 && (it.heightCm || it.kbRide?.heightCm || 0) > lim && !(it.kbRide?.childSwap)); })
+            .filter(it => !(s.kids && (it.heightCm || it.kbRide?.heightCm || 0) > 120 && !(it.kbRide?.childSwap)))
             .map(it => {
               const wMin = (currentLand && it.land) ? (walkMinutes(kbPark, currentLand, it.land) ?? 6) : 6;
               const waitV = Number.isFinite(it.wait) ? it.wait : null;

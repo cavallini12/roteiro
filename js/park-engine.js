@@ -447,23 +447,20 @@ export function evaluateParkDecision({
     if ((effectiveCrisis === "tired_group" || fatigue >= 6) && durationMin >= 14 && thrill === 1) {
       score -= 12; reasons.push("Experiência sentada para descansar as pernas.");
     }
-    const childLimitCm = Number(profile.minChildHeightCm) > 0
-      ? Number(profile.minChildHeightCm)
-      : (profile.kidsUnder120 ? 120 : 0);
     let heightWarning = "";
-    if (childLimitCm > 0 && heightCm > childLimitCm) {
+    if (profile.kidsUnder120 && heightCm > 120) {
       if (!kbRide?.childSwap && !activeLL && raw.id !== pinnedId) {
         excluded.push({
           id: raw.id,
           name: raw.name,
-          why: `Altura mínima ${heightCm} cm — acima de ${childLimitCm} cm (confira com o operador)`,
+          why: `Altura mínima ${heightCm} cm — incompatível para crianças abaixo de 1,20 m (confira com o operador)`,
         });
         continue;
       }
       score += kbRide?.childSwap ? 42 : 70;
       heightWarning = kbRide?.childSwap
-        ? `Altura mínima ${heightCm} cm — acima de ${childLimitCm} cm (peça Rider Switch e confirme com o operador).`
-        : `Altura mínima ${heightCm} cm — acima de ${childLimitCm} cm (confira com o operador).`;
+        ? `Altura mínima ${heightCm} cm — crianças abaixo de 1,20 m não entram (peça Rider Switch e confirme com o operador).`
+        : `Altura mínima ${heightCm} cm — incompatível para crianças abaixo de 1,20 m (confira com o operador).`;
       reasons.push(heightWarning);
     }
     if (Number.isFinite(closingMin) && closingMin - nowMin <= 60) {

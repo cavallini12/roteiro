@@ -16,7 +16,7 @@ import { getGoogleMapsKey, saveGoogleMapsKeyLocal, ensureGoogleMap, renderGoogle
 import { renderTrendsPanel, cityToDestSlug } from "./js/trends-feed.js";
 import { createOnboardingTour } from "./js/onboarding-tour.js";
 import { initInstagramClipboardWatcher, extractInstagramUrl, getClipboardPermState } from "./js/ig-clipboard.js";
-const APP_VERSION = "31.0.0";
+const APP_VERSION = "30.0.0";
 const FIREBASE_CONFIG = {
   apiKey: "AIzaSyAWgv7yMRXnpURGJ-m6kpI-iajEYYdvD90",
   authDomain: "roteiro-eua.firebaseapp.com",
@@ -692,8 +692,8 @@ function renderFilters(){
   const cities = ["Todas", ...new Set(days.map(d=>d.city))];
   if(!cities.includes(filter)) filter = "Todas";
   $("#filters").innerHTML = cities.map(c => {
-    const cp = c==="Todas" ? "" : (typeof v17CityPastel === "function" ? v17CityPastel(c) : cityColor(c));
-    return `<button type="button" class="chip v31-city-chip ${c===filter?"on":""}" data-c="${esc(c)}" style="--cp:${cp}">${c==="Todas"?"Todas":`<i></i>${esc(c)}`}</button>`;
+    const count = c==="Todas" ? days.length : days.filter(d=>d.city===c).length;
+    return `<button class="chip ${c===filter?"on":""}" data-c="${esc(c)}">${c==="Todas"?"":`<i class="cdot" style="background:${cityColor(c)}"></i>`}${esc(c)} <span style="opacity:.55">${count}</span></button>`;
   }).join("");
 }
 $("#filters").addEventListener("click", e => { const c = e.target.closest("[data-c]"); if(c){ filter = c.dataset.c; renderFilters(); renderList(); } });
@@ -6254,7 +6254,9 @@ function syncRouteViewBar(visCount){
   bar.classList.toggle("hidden", !days.length);
   const lbl = $("#routeViewLbl");
   if(lbl){
-    lbl.textContent = "";
+    lbl.textContent = filter === "Todas"
+      ? `${days.length} dia${days.length>1?"s":""} no roteiro`
+      : `${visCount} dia${visCount>1?"s":""} em ${filter}`;
   }
   bar.querySelectorAll("[data-rview]").forEach(btn => {
     const on = btn.dataset.rview === routeViewMode;
@@ -6275,7 +6277,11 @@ function renderCalendarHtml(){
   const MONTH_NAMES = ["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"];
   const WDAYS = ["Dom","Seg","Ter","Qua","Qui","Sex","Sáb"];
   const cities = [...new Set(days.map(d => d.city).filter(Boolean))];
-  const legend = "";
+  const legend = cities.length > 1 ? `<div class="v291-cal-leg">${cities.map(c => {
+    const cp = typeof v17CityPastel === "function" ? v17CityPastel(c) : cityColor(c);
+    const dim = filter !== "Todas" && filter !== c;
+    return `<span class="v291-cal-litem ${dim ? "dim" : ""}" style="--cp:${cp}"><i></i>${esc(c)}</span>`;
+  }).join("")}</div>` : "";
 
   const blocks = [...months.entries()].map(([ym, mDays]) => {
     const [yr, mo] = ym.split("-").map(Number);
@@ -8267,44 +8273,25 @@ function v21PromptGoogleMapsKey() {
   mpShow();
 }
 
-let v31MapsMode = "WALK";
-let v31RouteSummaryTxt = "";
 function v21DrawGMapsBar() {
   let bar = $("#v21GMapsBar");
   if (!bar && $("#mpMap")) {
     bar = document.createElement("div");
     bar.id = "v21GMapsBar";
-    bar.className = "v21-gmaps-bar v31-gmaps-bar";
+    bar.className = "v21-gmaps-bar";
     $("#mpMap").before(bar);
   }
   if (!bar) return;
   const key = getGoogleMapsKey(aiCfg?.mapsApiKey);
   const usingG = !!key && isGoogleMapsActive();
+  const isAdmin = !trip || trip.owner === user?.uid;
   if (!usingG) {
     bar.hidden = true;
     bar.innerHTML = "";
     return;
   }
   bar.hidden = false;
-  const modes = [
-    ["WALK", "A pé"],
-    ["TRANSIT", "Metrô/Ônibus"],
-    ["DRIVE", "Carro"],
-  ];
-  bar.innerHTML = `
-    <div class="v31-gm-modes" role="tablist" aria-label="Modo de rota no Google Maps">
-      ${modes.map(([k, l]) => `<button type="button" class="${v31MapsMode === k ? "on" : ""}" data-gm-mode="${k}">${l}</button>`).join("")}
-    </div>
-    <span class="v31-gm-meta">${esc(v31RouteSummaryTxt || "Rotas reais ativas")}</span>
-  `;
-  bar.querySelectorAll("[data-gm-mode]").forEach(btn => {
-    btn.onclick = () => {
-      v31MapsMode = btn.dataset.gmMode;
-      v31RouteSummaryTxt = "";
-      v21DrawGMapsBar();
-      mpMarkers(false);
-    };
-  });
+  bar.innerHTML = `<span>🗺 <b>Google Maps</b> · Radar do grupo pronto</span>`;
 }
 
 const v21MpShowBase = mpShow;
@@ -8350,12 +8337,7 @@ mpMarkers = function(fit) {
     onlyGroup: v18VecOnlyGroup,
     allDays: mp.day === "all",
     selectedIdx: mp.sel,
-    travelMode: v31MapsMode,
     colorOf: mpColor,
-    onRouteSummary: info => {
-      v31RouteSummaryTxt = info?.durationSummary ? `~${info.durationSummary}` : "";
-      v21DrawGMapsBar();
-    },
     fallbackCenter: mpCityCenter(days.find(x => x.id === mp.day)),
     fit,
     dayKey: String(mp.day || ""),

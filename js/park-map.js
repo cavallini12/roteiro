@@ -130,7 +130,6 @@ export async function openPremiumParkMap({
   isSim = false,
   canEdit = true,
   initialFilter = "all",
-  initialHeightCm = 0,
   loadParkMapData,
   loadMapLibre,
   mapStyles = {},
@@ -157,9 +156,6 @@ export async function openPremiumParkMap({
   let allPois = [];
   let selectedPoi = null;
   let filterCat = initialFilter || "all";
-  let heightFilterCm = Number(initialHeightCm) > 0 ? Number(initialHeightCm) : 0;
-  let testOrigin = null;
-  let pickOriginMode = false;
   let searchQuery = "";
   let searchOpen = false;
   let darkStyle = false;
@@ -229,7 +225,6 @@ export async function openPremiumParkMap({
       <!-- RIGHT FLOATING MAP CONTROLS -->
       <div class="vpm-fab-col">
         <button type="button" class="vpm-mfab" id="vpmCenterTarget" title="Focar destino e rota" aria-label="Focar destino">🎯</button>
-        <button type="button" class="vpm-mfab" id="vpmPickOrigin" title="Escolher ponto de partida (modo teste)" aria-label="Escolher ponto de partida">⚑</button>
         <button type="button" class="vpm-mfab" id="vpmCenterGps" title="Minha localização GPS" aria-label="Meu GPS">⌖</button>
         <button type="button" class="vpm-mfab" id="vpmFitAll" title="Ver parque inteiro" aria-label="Ver parque inteiro">⛶</button>
         <button type="button" class="vpm-mfab" id="vpmLegendBtn" title="Legenda de cores" aria-label="Legenda">ⓘ</button>
@@ -276,14 +271,6 @@ export async function openPremiumParkMap({
         return { lat: userGps.lat, lng: userGps.lng, isRealGps: true, label: "Sua posição (GPS)" };
       }
     }
-    if (testOrigin && Number.isFinite(testOrigin.lat) && Number.isFinite(testOrigin.lng)) {
-      return {
-        lat: testOrigin.lat,
-        lng: testOrigin.lng,
-        isRealGps: false,
-        label: testOrigin.label || "Partida (modo teste)",
-      };
-    }
     const landCoords = (kbPark?.id && currentLand && PARK_GPS_ANCHORS[kbPark.id]?.lands?.[currentLand])
       || (kbPark?.id && PARK_GPS_ANCHORS[kbPark.id]?.center)
       || center;
@@ -321,7 +308,6 @@ export async function openPremiumParkMap({
   function matchesFilter(poi) {
     if (filterCat === "group") return false; // só amigos no modo grupo
     if (filterCat !== "all" && poi.cat !== filterCat) return false;
-    if (heightFilterCm > 0 && poi.cat === "ride" && Number(poi.heightCm || 0) > heightFilterCm) return false;
     if (searchQuery) {
       const q = normParkText(searchQuery);
       const hay = normParkText(`${poi.name} ${poi.land || ""}`);
@@ -345,33 +331,11 @@ export async function openPremiumParkMap({
       { id: "show", lbl: `🎭 Shows`, n: counts.show },
       ...(counts.group > 0 ? [{ id: "group", lbl: `👥 Grupo`, n: counts.group }] : []),
     ];
-    const hOpts = [0, 97, 102, 107, 112, 122, 130];
     $m("#vpmFilters").innerHTML = chips.map(c => `
       <button type="button" class="vpm-chip ${filterCat === c.id ? "on" : ""}" data-cat="${c.id}">
         ${c.lbl}${c.n ? ` <span>${c.n}</span>` : ""}
       </button>
-    `).join("") + `
-      <label class="vpm-chip vpm-hchip ${heightFilterCm > 0 ? "on" : ""}" title="Filtrar atrações por altura mínima">
-        <span>Altura</span>
-        <select id="vpmHeightSel" aria-label="Filtrar atrações por altura máxima da criança">
-          ${hOpts.map(h => `<option value="${h}" ${heightFilterCm === h ? "selected" : ""}>${h === 0 ? "Todas" : `≤ ${h} cm`}</option>`).join("")}
-        </select>
-      </label>
-    `;
-    const hSel = $m("#vpmHeightSel");
-    if (hSel) {
-      hSel.onchange = e => {
-        haptic(8);
-        heightFilterCm = Number(e.target.value) || 0;
-        renderFilterChips();
-        syncMarkerVisibility();
-        if (selectedPoi && !matchesFilter(selectedPoi)) {
-          selectedPoi = null;
-          renderDetailCard();
-          updateRouteLine();
-        }
-      };
-    }
+    `).join("");
 
     $m("#vpmFilters").querySelectorAll("[data-cat]").forEach(btn => {
       btn.onclick = () => {
@@ -528,7 +492,6 @@ export async function openPremiumParkMap({
           <span class="vpm-tag ${isPrim ? "pri" : poi.cat}">${esc(catLabel)}</span>
           ${poi.cat === "ride" ? `<span class="vpm-src ${srcDot}"><i></i>${esc(srcText)}</span>` : ""}
           ${poi.vq ? `<span class="vpm-tag vq">Fila Virtual</span>` : ""}
-          ${poi.cat === "ride" && Number(poi.heightCm) > 0 ? `<span class="vpm-tag height">Mín. ${Number(poi.heightCm)} cm</span>` : ""}
         </div>
         <button type="button" class="vpm-c-close" id="vpmCardClose" aria-label="Recolher detalhes">✕</button>
       </div>
@@ -832,12 +795,6 @@ export async function openPremiumParkMap({
   };
   $m("#vpmCenterTarget").onclick = () => { haptic(8); fitTargetAndOrigin(); };
   $m("#vpmFitAll").onclick = () => { haptic(8); if (window.maplibregl) fitParkBounds(window.maplibregl); };
-  $m("#vpmPickOrigin")?.addEventListener("click", () => {
-    haptic(10);
-    pickOriginMode = !pickOriginMode;
-    $m("#vpmPickOrigin").classList.toggle("on", pickOriginMode);
-    showToast(pickOriginMode ? "Toque em qualquer ponto do mapa para definir a partida." : "Seleção de partida cancelada.");
-  });
   $m("#vpmCenterGps").onclick = () => {
     haptic(8);
     if (!window.maplibregl) return;
@@ -938,17 +895,7 @@ export async function openPremiumParkMap({
     });
 
     map.on("zoom", syncZoomLabels);
-    map.on("click", ev => {
-      if (pickOriginMode && ev?.lngLat) {
-        pickOriginMode = false;
-        $m("#vpmPickOrigin")?.classList.remove("on");
-        testOrigin = { lat: ev.lngLat.lat, lng: ev.lngLat.lng, label: "Partida (modo teste)" };
-        renderOriginMarker(L);
-        updateRouteLine();
-        renderDetailCard();
-        showToast("Ponto de partida atualizado.");
-        return;
-      }
+    map.on("click", () => {
       if (selectedPoi) {
         selectedPoi = null;
         syncSelectedClass();
