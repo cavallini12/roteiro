@@ -6434,3 +6434,338 @@ body.voya-walking-mode .toast {
   font-size: 9.5px;
   padding: 2px 6px;
 }
+
+
+/* =========================================================
+   VOYA v30.0.0 — BLOCO 1: AGORA COPILOTO + HORA DE SAIR + PERTO DE VOCÊ
+   ========================================================= */
+.v30-alert-strip {
+  padding: 8px 12px;
+  border-radius: 12px;
+  font-size: 12.5px;
+  font-weight: 700;
+  margin-bottom: 10px;
+  border: 1px solid var(--line);
+}
+.v30-alert-strip.soon {
+  background: rgba(245, 158, 11, .16);
+  border-color: rgba(245, 158, 11, .45);
+  color: #92400e;
+}
+.v30-alert-strip.urgent,
+.v30-alert-strip.late {
+  background: rgba(220, 38, 38, .14);
+  border-color: rgba(220, 38, 38, .45);
+  color: #b91c1c;
+}
+[data-theme="dark"] .v30-alert-strip.soon { color: #fde68a; }
+[data-theme="dark"] .v30-alert-strip.urgent,
+[data-theme="dark"] .v30-alert-strip.late { color: #fca5a5; }
+
+.v30-decision-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+.v30-dh-main b {
+  display: block;
+  font-size: 17px;
+  line-height: 1.25;
+  color: var(--ink);
+}
+.v30-dh-main small {
+  display: block;
+  font-size: 12.5px;
+  color: var(--muted);
+  margin-top: 3px;
+}
+.v30-time-pill {
+  flex: 0 0 auto;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: var(--soft2);
+  color: var(--ink);
+  font-family: var(--v-mono);
+  font-size: 12px;
+  font-weight: 800;
+}
+.v30-metrics-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+.v30-metrics-3 > div {
+  padding: 10px 8px;
+  border-radius: 13px;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  text-align: center;
+}
+.v30-metrics-3 b {
+  display: block;
+  font-size: 16px;
+  font-weight: 900;
+  color: var(--ink);
+  line-height: 1.15;
+}
+.v30-metrics-3 span {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+  margin-top: 2px;
+}
+.v30-actions-2 {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  gap: 8px;
+  margin-top: 12px;
+}
+.v30-act-pri,
+.v30-act-sec {
+  min-height: 44px;
+  border-radius: 13px;
+  font-size: 13.5px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+.v30-act-pri {
+  background: var(--v-cta-grad);
+  color: var(--v-cta-ink);
+  border: 1px solid var(--v-cta-border);
+}
+.v30-act-sec {
+  background: var(--soft);
+  color: var(--ink);
+  border: 1px solid var(--line);
+}
+.v30-why {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--line);
+  font-size: 12.5px;
+  color: var(--text2);
+}
+.v30-why summary {
+  cursor: pointer;
+  font-weight: 700;
+  color: var(--muted);
+}
+.v30-why ul {
+  margin: 6px 0 0 18px;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.v21-live-row.is-next {
+  border-left: 3px solid var(--blue);
+  padding-left: 8px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--blue) 7%, transparent);
+}
+
+.v30-park-leave {
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: rgba(245, 158, 11, .16);
+  border: 1px solid rgba(245, 158, 11, .45);
+  color: #92400e;
+  font-size: 12.5px;
+  font-weight: 800;
+}
+.v30-park-leave.urgent {
+  background: rgba(220, 38, 38, .15);
+  border-color: rgba(220, 38, 38, .48);
+  color: #b91c1c;
+}
+[data-theme="dark"] .v30-park-leave { color: #fde68a; }
+[data-theme="dark"] .v30-park-leave.urgent { color: #fca5a5; }
+
+.v30-nearby-strip {
+  padding: 12px;
+  border-radius: 16px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  display: grid;
+  gap: 8px;
+}
+.v30-nb-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.v30-nb-head b { font-size: 13px; color: var(--ink); }
+.v30-nb-head span { font-size: 11px; color: var(--muted); font-weight: 700; }
+.v30-nb-list { display: grid; gap: 6px; }
+.v30-nb-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--soft);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+.v30-nb-t b { display: block; font-size: 13px; }
+.v30-nb-t small { display: block; font-size: 11.5px; color: var(--muted); }
+.v30-nb-go {
+  flex: 0 0 auto;
+  padding: 6px 10px;
+  border-radius: 9px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--blue);
+}
+
+
+/* =========================================================
+   VOYA v30.1.0 — BLOCO 2: FILTRO ALTURA + ORIGEM MODO TESTE
+   ========================================================= */
+.vpm-hchip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+}
+.vpm-hchip select {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+  outline: none;
+}
+.vpm-mfab.on {
+  background: #2563eb !important;
+  color: #ffffff !important;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, .35) !important;
+}
+.vpm-tag.height {
+  background: rgba(245, 158, 11, .16);
+  color: #b45309;
+}
+[data-theme="dark"] .vpm-tag.height {
+  color: #fde68a;
+}
+
+
+/* =========================================================
+   VOYA v31.0.0 — ROTEIRO ENXUTO (CIDADES + LISTA/CALENDÁRIO) + GOOGLE MAPS
+   ========================================================= */
+#filters {
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  overflow-x: auto !important;
+  scrollbar-width: none;
+  gap: 6px !important;
+  padding: 2px 0 !important;
+  margin: 0 !important;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+#filters::-webkit-scrollbar { display: none; }
+
+.v291-rbar {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  margin: 6px 0 10px !important;
+}
+.v291-rbar-lbl { display: none !important; }
+
+.v31-city-chip {
+  flex: 0 0 auto !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+  min-height: 30px !important;
+  padding: 4px 10px !important;
+  border-radius: 999px !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  background: color-mix(in srgb, var(--cp, var(--blue)) 13%, var(--card)) !important;
+  border: 1px solid color-mix(in srgb, var(--cp, var(--blue)) 32%, var(--line)) !important;
+  color: var(--ink) !important;
+  white-space: nowrap;
+}
+.v31-city-chip i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--cp, var(--blue));
+  flex: 0 0 auto;
+}
+.v31-city-chip.on {
+  background: var(--ink) !important;
+  color: var(--bg) !important;
+  border-color: var(--ink) !important;
+}
+[data-theme="dark"] .v31-city-chip.on {
+  background: #f1f5ff !important;
+  color: #0a1020 !important;
+}
+
+.v291-rseg {
+  flex: 0 0 auto !important;
+  padding: 2px !important;
+  border-radius: 11px !important;
+}
+.v291-rseg button {
+  min-height: 30px !important;
+  padding: 0 9px !important;
+  font-size: 11.5px !important;
+  border-radius: 9px !important;
+}
+
+.v31-gmaps-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 12px;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  margin-bottom: 8px;
+}
+.v31-gm-modes {
+  display: inline-flex;
+  gap: 4px;
+}
+.v31-gm-modes button {
+  min-height: 30px;
+  padding: 0 9px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.v31-gm-modes button.on {
+  background: var(--card);
+  color: var(--ink);
+  border-color: var(--line);
+}
+.v31-gm-meta {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--muted);
+  white-space: nowrap;
+}

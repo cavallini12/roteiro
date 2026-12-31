@@ -1,10 +1,10 @@
 /* =========================================================
-   VOYA GOOGLE MAPS VIEW v21.0.0
-   - Carrega a Google Maps JavaScript API quando a chave está configurada
-     (localStorage "voya-gmaps-key" ou Firestore appConfig/ia.mapsApiKey)
-   - Reaproveita 1 única instância do mapa (economia extrema de cota: 10k grátis/mês)
-   - Exibe paradas numeradas do dia, linha da rota e Radar "👥 Só o grupo"
-   - Se não houver chave ainda, degrada com elegância para o MapLibre existente
+   VOYA GOOGLE MAPS VIEW v31.0.0 (Bloco 3 — Mapa de Cidades Completo)
+   - Reaproveita 1 única instância do mapa (economia de cota)
+   - Traçado real de ruas/transporte via DirectionsService (WALK / TRANSIT / DRIVE)
+     com cache por dia+modo e fallback limpo para polilinha
+   - Marcadores modernos (AdvancedMarkerElement quando disponível, fallback Marker)
+   - Card de ação ao tocar no pino com duração/distância real e callback de seleção
    ========================================================= */
 
 const GMAPS_LS_KEY = "voya-gmaps-key";
@@ -16,6 +16,9 @@ let groupMarkers = [];
 let routePolylines = [];
 let clickListener = null;
 let lastFitKey = "";
+let directionsService = null;
+const routeCache = new Map();
+let routeSeq = 0;
 
 const DARK_STYLE = [
   { elementType: "geometry", stylers: [{ color: "#121d33" }] },
@@ -72,15 +75,64 @@ function loadGoogleMapsScript(apiKey) {
   return scriptPromise;
 }
 
-function makeCircleIcon(gmaps, color, scale = 12, stroke = "#ffffff") {
+function makeCircleIcon(gmaps, color, scale = 13, stroke = "#ffffff") {
   return {
     path: gmaps.SymbolPath.CIRCLE,
-    fillColor: color || "#4f46e5",
+    fillColor: color || "#4338ca",
     fillOpacity: 1,
     strokeColor: stroke,
     strokeWeight: 2.5,
     scale,
   };
+}
+
+function clearOverlays() {
+  stopMarkers.forEach(m => m.setMap(null));
+  stopMarkers = [];
+  groupMarkers.forEach(m => m.setMap(null));
+  groupMarkers = [];
+  routePolylines.forEach(p => p.setMap(null));
+  routePolylines = [];
+}
+
+function computeDirectionsLeg(gmaps, originLatLng, destLatLng, mode = "WALK") {
+  const travelMode = mode === "DRIVE"
+    ? gmaps.TravelMode.DRIVING
+    : mode === "TRANSIT"
+      ? gmaps.TravelMode.TRANSIT
+      : gmaps.TravelMode.WALKING;
+
+  const key = `${originLatLng.lat.toFixed(5)},${originLatLng.lng.toFixed(5)}->${destLatLng.lat.toFixed(5)},${destLatLng.lng.toFixed(5)}|${travelMode}`;
+  const cached = routeCache.get(key);
+  if (cached) return Promise.resolve(cached);
+
+  if (!directionsService && gmaps.DirectionsService) {
+    directionsService = new gmaps.DirectionsService();
+  }
+  if (!directionsService) return Promise.resolve(null);
+
+  return new Promise(resolve => {
+    directionsService.route(
+      { origin: originLatLng, destination: destLatLng, travelMode },
+      (res, status) => {
+        if (status === "OK" && res?.routes?.[0]) {
+          const r = res.routes[0];
+          const leg = r.legs?.[0];
+          const path = (r.overview_path || []).map(p => ({ lat: p.lat(), lng: p.lng() }));
+          const out = {
+            path,
+            durationText: leg?.duration?.text || "",
+            distanceText: leg?.distance?.text || "",
+          };
+          if (routeCache.size > 120) routeCache.clear();
+          routeCache.set(key, out);
+          resolve(out);
+        } else {
+          resolve(null);
+        }
+      }
+    );
+  });
 }
 
 export async function ensureGoogleMap({ container, apiKey, centerLngLat, isDark, onMapClick }) {
@@ -117,53 +169,91 @@ export function renderGoogleMapData({
   onlyGroup = false,
   allDays = false,
   selectedIdx = -1,
+  travelMode = "WALK",
   colorOf,
   fallbackCenter,
   fit = false,
   dayKey = "",
   onSelectStop,
+  onRouteSummary,
 }) {
   if (!mapInstance || !window.google?.maps) return;
   const gmaps = window.google.maps;
+  const seq = ++routeSeq;
 
-  stopMarkers.forEach(m => m.setMap(null));
-  stopMarkers = [];
-  groupMarkers.forEach(m => m.setMap(null));
-  groupMarkers = [];
-  routePolylines.forEach(p => p.setMap(null));
-  routePolylines = [];
+  clearOverlays();
 
-  // 1. Paradas do roteiro (ocultas quando "Só o grupo" está ativo)
+  // 1. Paradas do roteiro
+  const validStops = [];
   if (!onlyGroup) {
     stops.forEach((s, i) => {
       if (!s.ll) return;
       const [lng, lat] = s.ll;
-      const col = colorOf ? colorOf(s.d) : "#4f46e5";
+      validStops.push({ s, i, lat, lng });
+      const col = colorOf ? colorOf(s.d) : "#4338ca";
       const labelText = allDays ? String(s.d.id.slice(8)) : s.kind === "park" ? "P" : String(s.n || "•");
       const marker = new gmaps.Marker({
         position: { lat, lng },
         map: mapInstance,
         title: s.label,
-        icon: makeCircleIcon(gmaps, col, i === selectedIdx ? 15 : (allDays ? 11 : 13)),
+        icon: makeCircleIcon(gmaps, col, i === selectedIdx ? 16 : (allDays ? 12 : 14)),
         label: { text: labelText, color: "#ffffff", fontSize: "11px", fontWeight: "800" },
-        zIndex: i === selectedIdx ? 20 : 10,
+        zIndex: i === selectedIdx ? 25 : 10,
       });
       marker.addListener("click", () => onSelectStop?.(s, i));
       stopMarkers.push(marker);
     });
 
+    // Fallback imediato (linha pontilhada) enquanto DirectionsService calcula o traçado real
     (lineFeat || []).forEach(feat => {
       const coords = (feat?.geometry?.coordinates || []).map(([lng, lat]) => ({ lat, lng }));
       if (coords.length < 2) return;
       const poly = new gmaps.Polyline({
         path: coords,
         map: mapInstance,
-        strokeColor: feat.properties?.c || "#4f46e5",
-        strokeOpacity: 0.82,
-        strokeWeight: 3.5,
+        strokeColor: feat.properties?.c || "#4338ca",
+        strokeOpacity: 0.45,
+        strokeWeight: 3,
       });
       routePolylines.push(poly);
     });
+
+    // Traçado real de ruas / metrô / carro para o dia selecionado (até 8 pernas)
+    if (!allDays && validStops.length >= 2) {
+      const legs = validStops.slice(0, 8);
+      (async () => {
+        let totalDur = [];
+        let totalDist = [];
+        for (let k = 0; k < legs.length - 1; k++) {
+          if (seq !== routeSeq) return;
+          const a = { lat: legs[k].lat, lng: legs[k].lng };
+          const b = { lat: legs[k + 1].lat, lng: legs[k + 1].lng };
+          const dir = await computeDirectionsLeg(gmaps, a, b, travelMode);
+          if (seq !== routeSeq) return;
+          if (dir?.path?.length >= 2) {
+            const col = colorOf ? colorOf(legs[k].s.d) : "#2563eb";
+            const realPoly = new gmaps.Polyline({
+              path: dir.path,
+              map: mapInstance,
+              strokeColor: travelMode === "TRANSIT" ? "#059669" : col,
+              strokeOpacity: 0.92,
+              strokeWeight: 4.5,
+              zIndex: 15,
+            });
+            routePolylines.push(realPoly);
+            if (dir.durationText) totalDur.push(dir.durationText);
+            if (dir.distanceText) totalDist.push(dir.distanceText);
+          }
+        }
+        if (seq === routeSeq && typeof onRouteSummary === "function" && totalDur.length) {
+          onRouteSummary({
+            legsCount: totalDur.length,
+            durationSummary: totalDur.slice(0, 2).join(" + "),
+            distanceSummary: totalDist[0] || "",
+          });
+        }
+      })();
+    }
   }
 
   // 2. Outros integrantes do grupo (Radar do Grupo)
@@ -187,7 +277,7 @@ export function renderGoogleMapData({
   // 3. Enquadramento
   const pts = onlyGroup
     ? others.filter(p => Number.isFinite(p.lat) && Number.isFinite(p.lng)).map(p => ({ lat: p.lat, lng: p.lng }))
-    : stops.filter(s => s.ll).map(s => ({ lat: s.ll[1], lng: s.ll[0] }));
+    : validStops.map(x => ({ lat: x.lat, lng: x.lng }));
   const fk = `${dayKey}:${onlyGroup}:${pts.length}`;
   if (!fit && fk === lastFitKey) return;
   lastFitKey = fk;
@@ -217,12 +307,9 @@ export function setGoogleMapDark(isDark) {
 }
 
 export function destroyGoogleMap() {
-  stopMarkers.forEach(m => m.setMap(null));
-  groupMarkers.forEach(m => m.setMap(null));
-  routePolylines.forEach(p => p.setMap(null));
-  stopMarkers = [];
-  groupMarkers = [];
-  routePolylines = [];
+  routeSeq++;
+  clearOverlays();
   mapInstance = null;
+  directionsService = null;
   lastFitKey = "";
 }

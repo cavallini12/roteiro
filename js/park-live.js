@@ -626,6 +626,7 @@ export function mountParkLive(ctx) {
         isSim,
         canEdit: meta.canEdit,
         initialFilter,
+        initialHeightCm: s.minChildHeightCm || (s.kids ? 120 : 0),
         loadParkMapData,
         loadMapLibre,
         mapStyles,
@@ -1134,6 +1135,18 @@ export function mountParkLive(ctx) {
           </div>
         </section>
 
+        ${(() => {
+          const anchorMinV = packet.anchorInfo?.minutes;
+          if (!Number.isFinite(anchorMinV) || !isToday()) return "";
+          const walkToAnch = Number.isFinite(p?.walkToAnchor) ? p.walkToAnchor : 8;
+          const leaveIn = anchorMinV - nowMin - walkToAnch - 12;
+          if (leaveIn > 25 || leaveIn < -15) return "";
+          const msg = leaveIn <= 0
+            ? `Hora de sair para ${packet.anchorInfo.label} (${packet.anchorInfo.timeText})`
+            : `Saia em ~${leaveIn} min para ${packet.anchorInfo.label} (${packet.anchorInfo.timeText})`;
+          return `<div class="v30-park-leave ${leaveIn <= 5 ? "urgent" : ""}" role="status"><span>${esc(msg)}</span></div>`;
+        })()}
+
         ${packet.upcomingShow ? `
           <div class="v27-info-strip">
             <span>Próximo show: <b>${esc(packet.upcomingShow.name)}</b> às ${esc(packet.upcomingShow.timeText)} (em ${packet.upcomingShow.startsInMin} min)</span>
@@ -1144,6 +1157,37 @@ export function mountParkLive(ctx) {
             <span>${esc(packet.pacingHint.text)}</span>
             ${meta.canEdit ? `<button type="button" data-pacing-act="${esc(packet.pacingHint.crisisAction)}">Ajustar</button>` : ""}
           </div>` : ""}
+
+        ${(() => {
+          if (isClosed || !items.length) return "";
+          const cands = items
+            .filter(it => !it.done && !it.skip && it.status === "OPERATING" && (!p || it.id !== p.id))
+            .filter(it => !(isRain && it.kbRide?.weatherSensitive))
+            .filter(it => { const lim = Number(s.minChildHeightCm) > 0 ? Number(s.minChildHeightCm) : (s.kids ? 120 : 0); return !(lim > 0 && (it.heightCm || it.kbRide?.heightCm || 0) > lim && !(it.kbRide?.childSwap)); })
+            .map(it => {
+              const wMin = (currentLand && it.land) ? (walkMinutes(kbPark, currentLand, it.land) ?? 6) : 6;
+              const waitV = Number.isFinite(it.wait) ? it.wait : null;
+              return { ...it, _wMin: wMin, _waitV: waitV, _score: wMin * 2 + (waitV ?? 35) };
+            })
+            .sort((a, b) => a._score - b._score)
+            .slice(0, 3);
+          if (!cands.length) return "";
+          return `
+            <section class="v30-nearby-strip" aria-label="Atrações próximas agora">
+              <div class="v30-nb-head">
+                <b>Perto de você agora</b>
+                <span>Toque para recalcular rota</span>
+              </div>
+              <div class="v30-nb-list">
+                ${cands.map(c => `
+                  <button type="button" class="v30-nb-item" data-v30-reroute="${esc(c.id)}" ${meta.canEdit ? "" : "disabled"}>
+                    <span class="v30-nb-t"><b>${esc(c.name)}</b><small>${c._wMin} min a pé${c._waitV !== null ? ` · ${c._waitV} min fila` : ""}</small></span>
+                    <span class="v30-nb-go">Ir nessa</span>
+                  </button>
+                `).join("")}
+              </div>
+            </section>`;
+        })()}
 
         <!-- AÇÕES SECUNDÁRIAS LIMPAS (SEM SOBREPOSIÇÃO DE FABS) -->
         <div class="v27-utils" aria-label="Ações do parque">
@@ -1305,6 +1349,22 @@ export function mountParkLive(ctx) {
     };
     root.querySelector("#v27OpenPlans").onclick = () => { haptic(); changePlansOpen = true; render(); };
     root.querySelector("#v27AskClara").onclick = () => { haptic(); openConcierge(kbPark?.name || parkName); };
+    root.querySelectorAll("[data-v30-reroute]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        if (!meta.canEdit) return;
+        const targetId = btn.dataset.v30Reroute;
+        const targetObj = items.find(i => i.id === targetId);
+        if (!targetObj) return;
+        haptic(16);
+        avoid.clear();
+        session.patchShared(
+          { active: true, pin: targetId, prevPin: p?.id || null, step: "idle" },
+          `recalculou para ${targetObj.name}`,
+          { isSim }
+        );
+        showToast(`Rota recalculada para ${targetObj.name}`);
+      });
+    });
     root.querySelector("[data-pacing-act]")?.addEventListener("click", e => {
       haptic();
       const act = e.currentTarget.dataset.pacingAct;
