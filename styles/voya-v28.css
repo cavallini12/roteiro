@@ -8036,3 +8036,52 @@ body.voya-walking-mode .toast {
   background: var(--line);
   flex: 0 0 auto;
 }
+
+
+/* =========================================================
+   VOYA v31.8.0 — GUIA DO PARQUE COMPACTO NO TOPO + MAPA FIXO NA EDIÇÃO
+   ========================================================= */
+#focus .fc-tags {
+  align-items: center !important;
+}
+#focus .fc-tags .v318-park-guide {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 26px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--v-cta-border);
+  background: var(--v-cta-grad);
+  color: var(--v-cta-ink);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -.01em;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 3px 10px -4px rgba(99, 102, 241, .45);
+  transition: transform var(--dur-fast, 140ms) ease;
+}
+#focus .fc-tags .v318-park-guide:active {
+  transform: scale(.96);
+}
+#focus .fc-tags .v318-park-guide svg.ic {
+  width: 13px;
+  height: 13px;
+  flex: 0 0 auto;
+  color: currentColor !important;
+}
+
+/* Barra de ações do Cartão do Dia em linha única estável (Conferir à esq. · Anexo + Mapa + Editar fixos à dir.) */
+#focus .fc-btns {
+  flex-wrap: nowrap !important;
+}
+.v316-btns-left {
+  min-width: 0;
+}
+.v316-btns-right {
+  flex: 0 0 auto;
+  margin-left: auto !important;
+}

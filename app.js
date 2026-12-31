@@ -18,7 +18,7 @@ import { createOnboardingTour } from "./js/onboarding-tour.js";
 import { initInstagramClipboardWatcher, extractInstagramUrl, getClipboardPermState } from "./js/ig-clipboard.js";
 import { openFlightLiveModal, getCachedFlightStatus } from "./js/flight-monitor.js";
 import { cleanPlaceForGeo, buildGeoCandidates, resolveBatchWithPhoton, fetchDayMultiRoute, fmtDistPt, fmtDurPt } from "./js/day-route.js";
-const APP_VERSION = "31.7.0";
+const APP_VERSION = "31.8.0";
 const FIREBASE_CONFIG = {
   apiKey: "AIzaSyAWgv7yMRXnpURGJ-m6kpI-iajEYYdvD90",
   authDomain: "roteiro-eua.firebaseapp.com",
@@ -67,7 +67,7 @@ const ICON_PATHS = {
   alert:'<path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17.5v.5"/>',
   plane:'<path d="M2 16l20-6-20-6 4 6-4 6z"/><path d="M6 10h8"/>',
   flight:'<path d="M2.5 19.5h19"/><path d="M4.2 14.2l14.6-4.6a1.6 1.6 0 0 0-.9-3l-4.6 1.4-4-4-1.7.6 1.9 4.5-3.4 1.1-1.9-1.5-1.3.5 2.1 5z"/>',
-  ride:'<circle cx="12" cy="10" r="7"/><path d="M12 3v14M5 10h14M7 15l-2 6h14l-2-6"/>',
+  ride:'<path d="M2 20h20M4.5 20V8.2M8.5 20V7.6M13.5 20v-4.4M18.5 20V7.2M2 15C5 4 8 4 11 13c2.5 6.5 5.5-1 7.5-6 1.3-2.5 2.5-1.5 3.5 1"/><path d="M5.4 6.2 8.6 5.4l.4 1.6-3.2.8z"/>',
   bag:'<path d="M5 8h14l-1 13H6L5 8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>',
   fork:'<path d="M7 3v8a2 2 0 0 0 4 0V3M9 13v8M17 3c-2 0-3 2-3 5v5h3v8"/>',
   camera:'<path d="M4 7h3l2-3h6l2 3h3v13H4z"/><circle cx="12" cy="13" r="3.5"/>',
@@ -893,10 +893,10 @@ function focusProgHtml(d, isToday, i){
     <div class="fc-btns">
       <div class="v316-btns-left">
         ${ag.length ? `<button type="button" class="fc-btn sec v285-chk-link" data-go-checkup="${d.id}" title="Executar conferência do dia (PRO)">${ic("searchCheck")}<span>Conferir o dia</span><span class="v285-pro-tag">PRO</span></button>` : ""}
-        <button type="button" class="fc-btn sec v313-icon-btn v316-day-map" data-daymap="${esc(d.id)}" aria-label="Mapa de deslocamento do dia" title="Ver deslocamento do dia no mapa">${ic("map")}</button>
       </div>
       <div class="v316-btns-right">
         ${docCount ? `<button type="button" class="fc-btn sec v313-icon-btn" data-dclip="${d.id}" aria-label="Documentos do dia (${docCount})" title="${docCount} documento(s)">${ic("clip")}<span class="v313-clip-cnt">${docCount}</span></button>` : ""}
+        <button type="button" class="fc-btn sec v313-icon-btn v316-day-map" data-daymap="${esc(d.id)}" aria-label="Mapa de deslocamento do dia" title="Ver deslocamento do dia no mapa">${ic("map")}</button>
         <button type="button" class="fc-btn v25-edit-btn v313-icon-btn" data-open="${d.id}" aria-label="Editar dia" title="Editar dia">${ic("pencil")}</button>
       </div>
     </div>`;
@@ -8101,11 +8101,21 @@ renderFocus = function() {
   const fEl = $("#focus");
   if (fEl) fEl.style.setProperty("--cp", cp);
   const i = days.indexOf(d);
-  const btns = $("#focus .fc-btns");
-  if (btns) {
-    // Botão luminoso Guia Live em dias de parque (à esquerda; Editar fica sempre deslocado à direita)
-    if ((d.types.includes("parque") || parkList(d).length) && parkEligible282() && !btns.querySelector(".v17-live")) {
-      btns.insertAdjacentHTML("afterbegin", `<button type="button" class="fc-btn v17-live" data-v17live="${esc(d.id)}">${ic("ride")}Guia do parque</button>`);
+  const isParkDay = (d.types.includes("parque") || parkList(d).length) && parkEligible282();
+  if (isParkDay && fEl && !fEl.querySelector(".v318-park-guide")) {
+    let tagsEl = fEl.querySelector(".fc-tags");
+    if (!tagsEl) {
+      const cityEl = fEl.querySelector(".fc-city");
+      if (cityEl) {
+        cityEl.insertAdjacentHTML("afterend", '<div class="fc-tags"></div>');
+        tagsEl = fEl.querySelector(".fc-tags");
+      }
+    }
+    if (tagsEl) {
+      const parkTag = tagsEl.querySelector('.tag[style*="#8b5cf6"]');
+      const btnHtml = `<button type="button" class="v318-park-guide" data-v17live="${esc(d.id)}" title="Abrir Guia do parque" aria-label="Abrir Guia do parque">${ic("ride")}Guia</button>`;
+      if (parkTag) parkTag.insertAdjacentHTML("afterend", btnHtml);
+      else tagsEl.insertAdjacentHTML("beforeend", btnHtml);
     }
   }
 };
